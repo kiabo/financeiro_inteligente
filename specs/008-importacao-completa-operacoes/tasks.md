@@ -1,0 +1,37 @@
+# Tasks 008 — Importação completa das operações financeiras
+
+- **Status:** rascunho
+- **Plan:** `specs/008-importacao-completa-operacoes/plan.md` (aprovado em 2026-12-24)
+- **Branch:** `feat/008-importacao-completa-operacoes`
+- **Aprovado em:** —
+
+Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(008): descrição (T01)`.
+Antes de cada commit: `npx tsc --noEmit && npm test && npm run build`.
+Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só com contas "ZZ Teste", apagadas ao final.
+
+## Parte 1 — Base (vai para produção sozinha, sem mudança no banco)
+- [ ] T01 — Carregar `transactions` em páginas de 1.000 no navegador e nas leituras do servidor que somam valores. Teste antes. **Pronto quando:** o teste com mais de 1.000 lançamentos devolve todos. (CA10)
+- [ ] T02 — `updateTransaction` (categoria, competência, descrição) e ação "Editar" em Fluxo & Lançamentos. **Pronto quando:** editar a competência muda o mês na DRE; teste verde.
+- [ ] T03 — Publicar a Parte 1 (`dev` → `main`). **Pronto quando:** deploy com sucesso e edição vista no cfo.
+
+## Parte 2 — Extrato em duas camadas e transferência
+- [ ] T04 — Escrever `supabase/migrations/0010_extrato_duas_camadas.sql` (colunas, `statement_line_links` com carga do que já foi conciliado, `statement_rules`, categoria 7.3, `resolve_statement_line`, RLS, GRANTs, rollback comentado). **Pronto quando:** roda duas vezes num Postgres descartável; RLS isola dois tenants; resolver a mesma linha duas vezes é recusado. (CA2, CA3)
+- [ ] T05 — **(usuário)** Autorizar e aplicar a `0010` no Supabase. **Pronto quando:** tabelas, colunas e função conferidas.
+- [ ] T06 — `operationTypes.ts`: lista única, sugestão e ações por tipo. Teste antes. (CA1)
+- [ ] T07 — Funções puras: chave anti-duplicidade, corte pela data de início, saldo do OFX (`LEDGERBAL`) e diferença de saldo. Teste antes. (CA3, CA9)
+- [ ] T08 — `reconciliationPlan.ts`: ligar, criar, ignorar e transferir; inclui a segunda ponta. Teste antes, passando pelo cálculo real de DRE e saldo. (CA2, CA4, CA5)
+- [ ] T09 — Importar pelo modelo novo (chave, tipo, saldo, corte) e confirmar/criar/ignorar pela função do banco. **Pronto quando:** reimportar e importar período sobreposto não duplica. (CA2, CA3)
+- [ ] T10 — Tela: fila de revisão por conta, ação **Transferência** com a conta de destino, painel "saldo do sistema × saldo do banco". **Pronto quando:** funciona com um OFX de teste. (CA4, CA5, CA9)
+- [ ] T11 — Publicar a Parte 2 e conferir no cfo. **Pronto quando:** CA2–CA5 e CA9 vistos com contas "ZZ Teste".
+
+## Parte 3 — Casos especiais e regras
+- [ ] T12 — Despesa de outra empresa, pró-labore, distribuição de lucros (7.3), aporte e empréstimo. Teste antes; depois a tela. (CA6)
+- [ ] T13 — Parcela de empréstimo a partir da linha, com baixa em `debt_installments`. (CA8)
+- [ ] T14 — Fatura do cartão em categorias, pagamento e desconto da garantia. (CA7)
+- [ ] T15 — Sugestão de uma linha para a soma de vários lançamentos. (spec, regra 3)
+- [ ] T16 — Regras: "salvar como regra", aplicação na importação, lista para desativar. (CA2, CA3)
+- [ ] T17 — Teste de privacidade do extrato no contexto de IA e `docs/architecture.md`. (CA11)
+- [ ] T18 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 008`). **Pronto quando:** cada CA tem resultado, evidência e data. (CA1–CA11)
+
+## Notas de execução
+—

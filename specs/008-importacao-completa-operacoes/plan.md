@@ -1,9 +1,9 @@
 # Plan 008 — Importação completa das operações financeiras
 
-- **Status:** rascunho
+- **Status:** aprovado
 - **Spec:** `specs/008-importacao-completa-operacoes/spec.md` (aprovada em 2026-12-24)
 - **Criado em:** 2026-12-24
-- **Aprovado em:** —
+- **Aprovado em:** 2026-12-24
 
 ## Abordagem
 Evoluir a Conciliação Bancária para o modelo de duas camadas. A 008 entrega o motor e a tela funcionando com **arquivos** (OFX/CSV/PDF), então já é utilizável;

@@ -1,8 +1,8 @@
 # Spec 012 — Contas pessoais separadas das empresas
 
-- **Status:** rascunho
+- **Status:** aprovado
 - **Criada em:** 2026-12-24
-- **Aprovada em:** —
+- **Aprovada em:** 2026-12-24
 - **Responsável pela aprovação:** usuário
 
 ## Problema

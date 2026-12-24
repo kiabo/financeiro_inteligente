@@ -46,7 +46,12 @@ export function planRuleActions(input: {
 }): StatementActions | null {
   const { line, account, accounts, categories } = input;
   if (input.hasSuggestion) return null;
-  const rule = findRule(line, account.id, input.rules);
+  // Spec 012: a regra vale só no lado em que nasceu (contas e categorias recebidas são de um lado só)
+  const known = (id: string | null, list: ReadonlyArray<{ id: string }>) => id === null || list.some((item) => item.id === id);
+  const rules = input.rules.filter(
+    (r) => known(r.account_id, accounts) && known(r.category_id, categories) && known(r.other_account_id, accounts)
+  );
+  const rule = findRule(line, account.id, rules);
   if (!rule || (!rule.category_id && !rule.other_account_id)) return null;
 
   const actions = buildStatementActions({

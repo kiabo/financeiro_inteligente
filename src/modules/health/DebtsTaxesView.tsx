@@ -54,6 +54,7 @@ import type {
   TaxType,
   Transaction,
 } from '../core/types';
+import { isPersonalView } from '../core/workspaceSpace';
 import { calculateAmortizationSchedule, roundCurrency } from './healthEngine';
 
 interface DebtsTaxesViewProps {
@@ -119,6 +120,7 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
   onRefresh,
   onNavigate,
 }) => {
+  const personal = isPersonalView(companies);
   const todayISO = getTodayISO();
 
   const { companyIds } = useMemo(
@@ -447,7 +449,7 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
         </div>
         <Card>
           <CardHeader>
-            <CardTitle>Cadastre uma empresa antes de lançar dívidas ou tributos</CardTitle>
+            <CardTitle>{personal ? 'Cadastre uma conta antes de lançar dívidas ou tributos' : 'Cadastre uma empresa antes de lançar dívidas ou tributos'}</CardTitle>
             <CardDescription>
               Cada contrato de dívida tokeniza automaticamente o credor (`CRD_XX`) no Cofre de
               Privacidade e vincula as baixas ao Fluxo de Caixa.
@@ -455,7 +457,7 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
           </CardHeader>
           <CardContent>
             <Button variant="primary" onClick={() => onNavigate('hierarchy')}>
-              Ir para Empresas &amp; Contas
+              {personal ? 'Ir para Minhas Contas' : 'Ir para Empresas & Contas'}
             </Button>
           </CardContent>
         </Card>
@@ -478,8 +480,9 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
             <InfoTooltip glossaryKey="amortizacao_sac_price" />
           </div>
           <p className="text-[14px] leading-5 text-[#42484C] dark:text-[#9DB0C2]">
-            Amortização SAC/Price integrada à DRE (juros em Resultado Financeiro) e apuração de
-            guias fiscais sobre faturamento.
+            {personal
+              ? 'Seus empréstimos, financiamentos, parcelamentos e impostos.'
+              : 'Amortização SAC/Price integrada à DRE (juros em Resultado Financeiro) e apuração de guias fiscais sobre faturamento.'}
           </p>
         </div>
 
@@ -754,7 +757,8 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
                   <CardTitle>Calendário Fiscal &amp; Guias Apuradas</CardTitle>
                   <CardDescription>
                     Ao dar baixa em uma guia, a transação de imposto é lançada automaticamente em{' '}
-                    <span className="font-mono">2.1</span> (Deduções da DRE).
+                    <span className="font-mono">2.1</span>
+                    {personal ? ' (Impostos e Taxas).' : ' (Deduções da DRE).'}
                   </CardDescription>
                 </div>
                 <Button variant="outline" size="sm" onClick={handleOpenTaxModal}>
@@ -778,7 +782,7 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
                         <tr>
                           <th className="px-4 py-2.5">Competência</th>
                           <th className="px-4 py-2.5">Tributo / Guia</th>
-                          <th className="px-4 py-2.5">Empresa</th>
+                          {!personal && <th className="px-4 py-2.5">Empresa</th>}
                           <th className="px-4 py-2.5">Vencimento</th>
                           <th className="px-4 py-2.5 text-right">Base Faturam.</th>
                           <th className="px-4 py-2.5 text-right">Alíq. %</th>
@@ -811,9 +815,11 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
                                   {tax.guide_reference ? ` · ${tax.guide_reference}` : ''}
                                 </p>
                               </td>
-                              <td className="px-4 py-3 text-[12px] text-[#42484C] dark:text-[#9DB0C2]">
-                                {companyNameMap.get(tax.company_id) ?? '—'}
-                              </td>
+                              {!personal && (
+                                <td className="px-4 py-3 text-[12px] text-[#42484C] dark:text-[#9DB0C2]">
+                                  {companyNameMap.get(tax.company_id) ?? '—'}
+                                </td>
+                              )}
                               <td className="px-4 py-3 tabular-nums">
                                 {formatDateBR(tax.due_date)}
                               </td>
@@ -1063,7 +1069,7 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="debt-company">Empresa Tomadora *</Label>
+                <Label htmlFor="debt-company">{personal ? 'Titular' : 'Empresa Tomadora *'}</Label>
                 <Select
                   value={activeDebtCompanyId}
                   onValueChange={(v) => {
@@ -1282,7 +1288,7 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="tax-company">Empresa *</Label>
+                <Label htmlFor="tax-company">{personal ? 'Titular' : 'Empresa *'}</Label>
                 <Select
                   value={activeTaxCompanyId}
                   onValueChange={(v) => {
@@ -1492,10 +1498,10 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
                         settleModal.installment.principal_portion
                       )} + Juros ${formatCurrencyBRL(
                         settleModal.installment.interest_portion
-                      )} (lançados na DRE Linha 8).`
+                      )}${personal ? '.' : ' (lançados na DRE Linha 8).'}`
                     : `${settleModal.tax.tax_name} · Valor ${formatCurrencyBRL(
                         settleModal.tax.amount
-                      )} (lançado em Deduções 2.1 da DRE).`}
+                      )}${personal ? '.' : ' (lançado em Deduções 2.1 da DRE).'}`}
                 </DialogDescription>
               </DialogHeader>
 

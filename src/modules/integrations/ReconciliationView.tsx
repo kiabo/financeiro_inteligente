@@ -54,6 +54,7 @@ import {
 import { balanceDifference, normalizeStatementText } from './statementLines';
 import { CREATED_BY_RULE, type StatementRule } from './statementRules';
 import type { BankStatementImport, ReconciliationItem } from './types';
+import { isPersonalView } from '../core/workspaceSpace';
 
 interface ReconciliationViewProps {
   session: AuthSessionState;
@@ -107,6 +108,13 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   const [items, setItems] = useState<ReconciliationItem[]>([]);
   const [linked, setLinked] = useState<Set<string>>(new Set());
   const [rules, setRules] = useState<StatementRule[]>([]);
+  // Spec 012: cada lado só vê as próprias regras (regra sem conta vale pelo que ela referencia)
+  const sideRules = rules.filter(
+    (r) =>
+      (!r.account_id || accounts.some((a) => a.id === r.account_id)) &&
+      (!r.category_id || categories.some((c) => c.id === r.category_id)) &&
+      (!r.other_account_id || accounts.some((a) => a.id === r.other_account_id))
+  );
   const [filter, setFilter] = useState<Filter>('pending');
   const [busy, setBusy] = useState(false);
   const [busyItem, setBusyItem] = useState<string | null>(null);
@@ -131,7 +139,8 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
     const comp = companies.find((c) => c.id === id);
     return comp?.trade_name || comp?.legal_name || '';
   };
-  const accountLabel = (a: FinancialAccount) => `${a.name} · ${companyName(a.company_id)}`;
+  const accountLabel = (a: FinancialAccount) =>
+    isPersonalView(companies) ? a.name : `${a.name} · ${companyName(a.company_id)}`;
 
   const load = useCallback(async (id: string) => {
     if (!isSupabaseConfigured || !id) return;
@@ -659,7 +668,9 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                   options={otherAccounts.map((a) => ({ value: a.id, label: accountLabel(a) }))}
                                 />
                                 <p className="text-[11px] text-[#72787D]">
-                                  Aporte ou empréstimo entre as suas empresas também é transferência: não entra na DRE.
+                                  {isPersonalView(companies)
+                                    ? 'Transferência entre as suas contas não é renda nem gasto.'
+                                    : 'Aporte ou empréstimo entre as suas empresas também é transferência: não entra na DRE.'}
                                 </p>
                               </div>
                             ) : (
@@ -684,6 +695,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                     )}
                                   </div>
                                 )}
+                                {!isPersonalView(companies) && (
                                 <div className="space-y-1 sm:col-span-2">
                                   <Label htmlFor={`nature-${item.id}`}>Entre empresa e sócios (opcional)</Label>
                                   <NativeSelect
@@ -702,6 +714,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                     ]}
                                   />
                                 </div>
+                                )}
                                 <div className="space-y-1">
                                   <Label>Categoria</Label>
                                   <NativeSelect
@@ -808,14 +821,14 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
           </div>
         )}
 
-        {rules.length > 0 && (
+        {sideRules.length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Regras desta conta</CardTitle>
               <CardDescription>Aplicadas às linhas novas de cada importação.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 pt-0">
-              {rules.map((r) => {
+              {sideRules.map((r) => {
                 const category = categories.find((c) => c.id === r.category_id);
                 const other = accounts.find((a) => a.id === r.other_account_id);
                 return (

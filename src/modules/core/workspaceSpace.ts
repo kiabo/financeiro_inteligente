@@ -15,6 +15,11 @@ export function isPersonal(company: Pick<Company, 'kind'>): boolean {
   return company.kind === 'personal';
 }
 
+/** As telas recebem só um lado: se há o perfil entre as "empresas", a visão é a Pessoal. */
+export function isPersonalView(companies: ReadonlyArray<Pick<Company, 'kind'>>): boolean {
+  return companies.some(isPersonal);
+}
+
 export function splitWorkspace<T extends WorkspaceCfoSource & { aiInsights?: AiInsight[] }>(workspace: T, space: Space): T {
   const personal = space === 'personal';
   const companies = workspace.companies.filter((c) => isPersonal(c) === personal);

@@ -47,7 +47,9 @@ import {
   reopenTransactionPending,
   resolveEffectiveStatus,
   transactionTouchesContext,
+  personalNonResultCategoryIds,
 } from '../repository';
+import { isPersonalView } from '../workspaceSpace';
 import type {
   AccountingRegime,
   ActiveContext,
@@ -93,6 +95,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
   onNavigateHierarchy,
 }) => {
   const todayISO = getTodayISO();
+  const personal = isPersonalView(companies);
   const [regime, setRegime] = useState<AccountingRegime>('cash');
   const [monthKey, setMonthKey] = useState<string>(todayISO.slice(0, 7));
   const [showAllPeriods, setShowAllPeriods] = useState(false);
@@ -129,9 +132,10 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
         regime,
         periodBounds.start,
         periodBounds.end,
-        todayISO
+        todayISO,
+        personalNonResultCategoryIds(companies, categories)
       ),
-    [transactions, companies, accounts, activeContext, regime, periodBounds, todayISO]
+    [transactions, companies, accounts, categories, activeContext, regime, periodBounds, todayISO]
   );
 
   const accountBalances = useMemo(
@@ -490,7 +494,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
               {formatCurrencyBRL(metrics.periodResult)}
             </p>
             <p className="mt-1 text-[11px] text-[#42484C] dark:text-[#9DB0C2]">
-              Exclui transferências internas
+              {personal ? 'Só renda e gasto: sem transferências, aportes, empréstimos e aplicações' : 'Exclui transferências internas'}
             </p>
           </CardContent>
         </Card>
@@ -569,15 +573,16 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
       {companies.length === 0 || accounts.length === 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>Configure ao menos uma Empresa e Conta Financeira</CardTitle>
+            <CardTitle>{personal ? 'Cadastre ao menos uma conta' : 'Configure ao menos uma Empresa e Conta Financeira'}</CardTitle>
             <CardDescription>
-              Para registrar entradas, saídas ou transferências internas, cadastre sua empresa e uma
-              conta bancária ou caixa.
+              {personal
+                ? 'Para registrar entradas, saídas ou transferências, cadastre uma conta, cartão ou carteira.'
+                : 'Para registrar entradas, saídas ou transferências internas, cadastre sua empresa e uma conta bancária ou caixa.'}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Button variant="primary" onClick={onNavigateHierarchy}>
-              Ir para Empresas &amp; Contas
+              {personal ? 'Ir para Minhas Contas' : 'Ir para Empresas & Contas'}
             </Button>
           </CardContent>
         </Card>
@@ -648,6 +653,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
                   </SelectContent>
                 </Select>
 
+                {!personal && (
                 <Select value={productFilter} onValueChange={setProductFilter}>
                   <SelectTrigger>
                     <SelectValue placeholder="Produto / Serviço" />
@@ -661,6 +667,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
                     ))}
                   </SelectContent>
                 </Select>
+                )}
               </div>
             </div>
           </CardHeader>

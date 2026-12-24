@@ -37,6 +37,7 @@ import type {
   Transaction,
   VaultEntry,
 } from '../types';
+import { isPersonalView } from '../workspaceSpace';
 
 interface OverviewViewProps {
   session: AuthSessionState;
@@ -74,6 +75,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onSeedExample,
   seeding,
 }) => {
+  const personal = isPersonalView(companies);
   const scopedData = useMemo(() => {
     if (activeContext.scope === 'group') {
       const grp = groups.find((g) => g.id === activeContext.groupId);
@@ -96,7 +98,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       return {
         title: comp ? (comp.trade_name ?? comp.legal_name) : 'Empresa Isolada',
         subtitle: comp
-          ? `Token ${comp.analytical_token} · CNPJ ${formatCNPJ(comp.cnpj ?? '')} · ${
+          ? personal
+            ? `Token ${comp.analytical_token} · Finanças pessoais`
+            : `Token ${comp.analytical_token} · CNPJ ${formatCNPJ(comp.cnpj ?? '')} · ${
               comp.group_id ? 'Vinculada a grupo' : 'Operação independente'
             }`
           : 'Escopo empresarial',
@@ -111,7 +115,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       return {
         title: acc ? acc.name : 'Conta Financeira',
         subtitle: acc
-          ? `Token ${acc.analytical_token} · ${comp?.trade_name ?? comp?.legal_name ?? 'Empresa'} (${
+          ? personal
+            ? `Token ${acc.analytical_token} · Finanças pessoais`
+            : `Token ${acc.analytical_token} · ${comp?.trade_name ?? comp?.legal_name ?? 'Empresa'} (${
               comp?.analytical_token ?? ''
             })`
           : 'Escopo de conta',
@@ -126,7 +132,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       companies,
       accounts,
     };
-  }, [activeContext, groups, companies, accounts]);
+  }, [activeContext, groups, companies, accounts, personal]);
 
   const activeVaultCount = vault.filter((v) => !v.is_archived).length;
   const independentCompaniesCount = companies.filter((c) => !c.group_id).length;
@@ -186,6 +192,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!personal && (
+            <>
           <Button variant="outline" onClick={() => onNavigate('health')}>
             <Activity className="h-4 w-4 text-[#059669] dark:text-[#68DBA9]" />
             <span>Saúde Financeira</span>
@@ -202,6 +210,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <Package className="h-4 w-4 text-[#0F374A] dark:text-[#A7CBE3]" />
             <span>Produtos &amp; Serviços</span>
           </Button>
+            </>
+          )}
           <Button variant="primary" onClick={() => onNavigate('transactions')}>
             <ArrowLeftRight className="h-4 w-4" />
             <span>Fluxo &amp; Lançamentos</span>
@@ -210,6 +220,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </div>
 
       {/* KPIs estruturais do Módulo 1 (tabular-metric-lg) */}
+      {!personal && (
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
         <Card>
           <CardContent className="p-4 sm:p-5">
@@ -282,10 +293,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </CardContent>
         </Card>
       </div>
+      )}
 
       {/* Resumo Rápido Módulo 2 (Saldo Atual, Projetado e Catálogo) */}
       {companies.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className={`grid grid-cols-1 gap-4 ${personal ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
           <Card>
             <CardContent className="flex items-center justify-between p-4 sm:p-5">
               <div>
@@ -334,6 +346,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             </CardContent>
           </Card>
 
+          {!personal && (
           <Card>
             <CardContent className="flex items-center justify-between p-4 sm:p-5">
               <div>
@@ -353,6 +366,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </Button>
             </CardContent>
           </Card>
+          )}
         </div>
       )}
 
@@ -396,7 +410,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 </span>
                 <CardTitle className="mt-0.5">Mapa da Hierarquia no Escopo</CardTitle>
                 <CardDescription>
-                  Cada entidade possui um token analítico imutável exibido ao lado da razão social.
+                  Cada entidade possui um token analítico imutável exibido ao lado do nome.
                 </CardDescription>
               </div>
               <Button variant="ghost" size="sm" onClick={() => onNavigate('hierarchy')}>
@@ -423,12 +437,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         <StatusChip variant="primary">{company.analytical_token}</StatusChip>
                       </div>
                       <p className="text-[12px] leading-4 text-[#42484C] dark:text-[#9DB0C2]">
-                        {company.legal_name} ·{' '}
-                        <span className="tabular-nums font-medium">{formatCNPJ(company.cnpj ?? '')}</span>
-                        {company.tax_regime ? ` · ${company.tax_regime}` : ''}
+                        {personal ? (
+                          'Finanças pessoais'
+                        ) : (
+                          <>
+                            {company.legal_name} ·{' '}
+                            <span className="tabular-nums font-medium">{formatCNPJ(company.cnpj ?? '')}</span>
+                            {company.tax_regime ? ` · ${company.tax_regime}` : ''}
+                          </>
+                        )}
                       </p>
                     </div>
 
+                    {!personal && (
                     <div className="text-[12px] text-[#42484C] dark:text-[#9DB0C2]">
                       {parentGroup ? (
                         <StatusChip variant="neutral">
@@ -438,6 +459,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                         <StatusChip variant="neutral">Operação Independente</StatusChip>
                       )}
                     </div>
+                    )}
                   </div>
 
                   {compAccounts.length > 0 && (

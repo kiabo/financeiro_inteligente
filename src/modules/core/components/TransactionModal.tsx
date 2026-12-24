@@ -38,6 +38,8 @@ import type {
 } from '../types';
 import { InfoTooltip } from './InfoTooltip';
 
+import { isPersonalView } from '../workspaceSpace';
+
 interface TransactionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -332,6 +334,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
           {/* Empresa e Conta(s) */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {!isPersonalView(companies) && (
             <div className="space-y-1.5">
               <Label htmlFor="tx-company">
                 {txType === 'transfer' ? 'Empresa de Origem *' : 'Empresa *'}
@@ -349,6 +352,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </SelectContent>
               </Select>
             </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="tx-account">
@@ -372,7 +376,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           {txType === 'transfer' && (
             <div className="space-y-1.5">
               <Label htmlFor="tx-dest-account">
-                Conta de Destino (Entra — mesma empresa ou intercompany) *
+                {isPersonalView(companies) ? 'Conta de Destino (Entra) *' : 'Conta de Destino (Entra — mesma empresa ou intercompany) *'}
               </Label>
               <Select value={destinationAccountId} onValueChange={setDestinationAccountId}>
                 <SelectTrigger id="tx-dest-account" className="min-h-[40px]">
@@ -383,8 +387,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     const destComp = companies.find((c) => c.id === a.company_id);
                     return (
                       <SelectItem key={a.id} value={a.id}>
-                        {a.name} ({a.analytical_token}) ·{' '}
-                        {destComp ? destComp.trade_name ?? destComp.legal_name : ''}
+                        {a.name} ({a.analytical_token})
+                        {destComp && !isPersonalView(companies) ? ` · ${destComp.trade_name ?? destComp.legal_name}` : ''}
                       </SelectItem>
                     );
                   })}
@@ -396,6 +400,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           {/* Vínculo com Produto/Serviço (Incentivado em Receitas e Custos Diretos) */}
           {txType !== 'transfer' && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {!isPersonalView(companies) && (
               <div className="space-y-1.5">
                 <Label htmlFor="tx-product" className="flex items-center gap-1.5">
                   <Package className="h-3.5 w-3.5 text-[#0F374A] dark:text-[#A7CBE3]" />
@@ -415,6 +420,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   </SelectContent>
                 </Select>
               </div>
+              )}
 
               <div className="space-y-1.5">
                 <Label htmlFor="tx-category">Categoria (Plano de Contas)</Label>

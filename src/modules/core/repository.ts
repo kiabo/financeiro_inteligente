@@ -1,5 +1,5 @@
 import { addMonthsISO, getTodayISO, isValidCPF, normalizeCNPJ, normalizeCPF } from '../../lib/utils';
-import { PERSONAL_TOKEN } from './workspaceSpace';
+import { PERSONAL_TOKEN, isPersonal } from './workspaceSpace';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 import { normalizeRole } from './roles';
 import { fetchAllRows } from './pagination';
@@ -802,6 +802,14 @@ export function getTransactionReferenceDate(tx: Transaction, regime: AccountingR
   return tx.status === 'paid' && tx.payment_date ? tx.payment_date : tx.due_date;
 }
 
+/** No Pessoal, aporte, empréstimo, aplicação e resgate não entram no resultado; nas empresas, nada muda. */
+export function personalNonResultCategoryIds(companies: readonly Company[], categories: readonly Category[]): Set<string> {
+  const personal = new Set(companies.filter(isPersonal).map((c) => c.id));
+  return new Set(
+    categories.filter((c) => c.group_type === 'financial_movement' && personal.has(c.company_id)).map((c) => c.id)
+  );
+}
+
 export function computePeriodMetrics(
   transactions: readonly Transaction[],
   companies: readonly Company[],
@@ -810,7 +818,9 @@ export function computePeriodMetrics(
   regime: AccountingRegime,
   periodStart: string | null,
   periodEnd: string | null,
-  todayISO: string = getTodayISO()
+  todayISO: string = getTodayISO(),
+  /** Categorias que não são renda nem gasto (spec 012: movimentação financeira no Pessoal). */
+  outOfResult: ReadonlySet<string> = new Set()
 ): PeriodSummaryMetrics {
   const { accountIds } = getScopedIds(companies, accounts, activeContext);
 
@@ -841,6 +851,7 @@ export function computePeriodMetrics(
   let netTransfersInPeriod = 0;
   let overdueCount = 0;
   let overdueAmount = 0;
+  let outOfResultNet = 0;
 
   for (const tx of transactions) {
     if (!transactionTouchesContext(tx, accountIds)) continue;
@@ -888,6 +899,10 @@ export function computePeriodMetrics(
       continue;
     }
 
+    if (tx.category_id && outOfResult.has(tx.category_id)) {
+      outOfResultNet += tx.transaction_type === 'income' ? tx.amount : -tx.amount;
+    }
+
     if (tx.transaction_type === 'income') {
       inflows += tx.amount;
       if (effectiveStatus === 'paid') {
@@ -910,8 +925,8 @@ export function computePeriodMetrics(
     }
   }
 
-  const periodResult = inflows - outflows;
-  const projectedBalance = previousBalance + periodResult + netTransfersInPeriod;
+  const periodResult = inflows - outflows - outOfResultNet;
+  const projectedBalance = previousBalance + inflows - outflows + netTransfersInPeriod;
 
   return {
     previousBalance,

@@ -16,7 +16,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 
 ## Parte 2 — Extrato em duas camadas e transferência
 - [x] T04 — Escrever `supabase/migrations/0010_extrato_duas_camadas.sql` (colunas, `statement_line_links` com carga do que já foi conciliado, `statement_rules`, categoria 7.3, `resolve_statement_line`, RLS, GRANTs, rollback comentado). **Pronto quando:** roda duas vezes num Postgres descartável; RLS isola dois tenants; resolver a mesma linha duas vezes é recusado. (CA2, CA3)
-- [ ] T05 — **(usuário)** Autorizar e aplicar a `0010` no Supabase. **Pronto quando:** tabelas, colunas e função conferidas.
+- [x] T05 — **(usuário)** Autorizar e aplicar a `0010` no Supabase. **Pronto quando:** tabelas, colunas e função conferidas.
 - [ ] T06 — `operationTypes.ts`: lista única, sugestão e ações por tipo. Teste antes. (CA1)
 - [ ] T07 — Funções puras: chave anti-duplicidade, corte pela data de início, saldo do OFX (`LEDGERBAL`) e diferença de saldo. Teste antes. (CA3, CA9)
 - [ ] T08 — `reconciliationPlan.ts`: ligar, criar, ignorar e transferir; inclui a segunda ponta. Teste antes, passando pelo cálculo real de DRE e saldo. (CA2, CA4, CA5)
@@ -34,5 +34,6 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [ ] T18 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 008`). **Pronto quando:** cada CA tem resultado, evidência e data. (CA1–CA11)
 
 ## Notas de execução
+- **T04/T05 (2026-12-24):** 0010 testada em Postgres descartável (`supabase/tests/`, 20 verificações, rodada duas vezes) e aplicada pelo agente no SQL Editor, a pedido do usuário; conferida por consulta. O teste achou um defeito anterior (não dava para excluir um lançamento conciliado), corrigido pela própria 0010.
 - **T01–T03 (2026-12-24):** Parte 1 publicada (2eda1bf). Edição testada na demonstração local; no cfo só foi conferido que o botão aparece, sem alterar dado real. O limite de 1.000 foi validado por teste automático, não com dados reais.
 —

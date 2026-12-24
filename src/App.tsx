@@ -630,6 +630,7 @@ export default function App(): React.JSX.Element {
               projects={view.projects}
               transactions={view.transactions}
               onRefresh={refreshWorkspace}
+              bothSides={snapshot}
             />
           )}
 

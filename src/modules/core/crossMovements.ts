@@ -46,6 +46,19 @@ export type CrossTransaction = NewTransaction & {
   off_statement: boolean;
 };
 
+/** O que uma linha do extrato pode ser: só os tipos em que o banco daquele lado se moveu, nesse sentido. */
+export function crossKindsForLine(side: 'business' | 'personal', amount: number): CrossKind[] {
+  const business: Record<'in' | 'out', CrossKind[]> = {
+    out: ['prolabore', 'profit_distribution', 'contribution_return', 'loan_return', 'company_paid_personal'],
+    in: ['contribution', 'owner_loan'],
+  };
+  const personal: Record<'in' | 'out', CrossKind[]> = {
+    in: ['prolabore', 'profit_distribution', 'contribution_return', 'loan_return'],
+    out: ['contribution', 'owner_loan', 'owner_paid_company'],
+  };
+  return (side === 'personal' ? personal : business)[amount > 0 ? 'in' : 'out'];
+}
+
 export function buildCrossMovement(input: CrossMovementInput): CrossTransaction[] {
   const { kind, companyAccount, personalAccount, categories, date } = input;
   const amount = Math.round(input.amount * 100) / 100;

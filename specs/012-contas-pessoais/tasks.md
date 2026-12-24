@@ -30,7 +30,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 ## Parte 3 — Movimentos entre empresa e Pessoal
 - [x] T12 — `crossMovements.ts` (`buildCrossMovement`). Teste antes, um caso por linha da tabela, passando por DRE e saldo. **Pronto quando:** cada caso produz os lados e categorias do plano. (CA3)
 - [x] T13 — Declaração manual (`CrossMovementModal`) nas duas visões, gravação num único `insert`, aviso ao excluir lançamento, empresa ou perfil com pontas ligadas (com a contagem). **Pronto quando:** declarar, corrigir o valor e excluir não deixa lado sobrando. (CA3)
-- [ ] T14 — Declaração pela linha do extrato, dos dois lados; `off_statement` nunca é sugerido. Teste antes. **Pronto quando:** importar os dois extratos sugere ligar o lançamento espelhado e nada é duplicado. (CA3, CA4)
+- [x] T14 — Declaração pela linha do extrato, dos dois lados; `off_statement` nunca é sugerido. Teste antes. **Pronto quando:** importar os dois extratos sugere ligar o lançamento espelhado e nada é duplicado. (CA3, CA4)
 
 ## Parte 4 — CFO virtual e fechamento
 - [ ] T15 — CFO Virtual na visão Pessoal: perfil inteiro, `profile: 'personal'`, gravação em `PES_01`, instrução de pessoa física. Teste antes. **Pronto quando:** o contexto enviado não tem CPF nem nomes e o das empresas não tem nada pessoal. (CA6)
@@ -50,3 +50,4 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T10 (2026-12-24):** Conferido na demonstração local: despesa, empréstimo e baixa de parcela no Pessoal (principal fora do resultado) sem mudar as empresas. Conciliação depende do banco: regras por lado cobertas por teste; textos ajustados.
 - **T12 (2026-12-24):** Um caso por linha da tabela, conferindo DRE, resultado pessoal e saldos (core/__tests__/crossMovements.test.ts).
 - **T13 (2026-12-24):** Conferido na demonstração local: pró-labore apareceu nos dois lados; excluir no Pessoal (com aviso) removeu o da empresa. Perfil não tem botão de exclusão na tela.
+- **T14 (2026-12-24):** Coberto por teste (integrations/__tests__/crossStatement.test.ts); a tela não existe na demonstração local, só com o banco.

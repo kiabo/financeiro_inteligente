@@ -17,6 +17,7 @@ import type {
   ProductService,
   Project,
   Transaction,
+  CrossKind,
 } from '../core/types';
 import { formatDateBR, ModuleHeader, NativeSelect, Notice, SandboxGate, StatPill } from './components/moduleUi';
 import {
@@ -54,7 +55,8 @@ import {
 import { balanceDifference, normalizeStatementText } from './statementLines';
 import { CREATED_BY_RULE, type StatementRule } from './statementRules';
 import type { BankStatementImport, ReconciliationItem } from './types';
-import { isPersonalView } from '../core/workspaceSpace';
+import { isPersonal, isPersonalView } from '../core/workspaceSpace';
+import { CROSS_KIND_LABELS, CROSS_NATURES, crossKindsForLine, type CrossNature } from '../core/crossMovements';
 
 interface ReconciliationViewProps {
   session: AuthSessionState;
@@ -67,6 +69,8 @@ interface ReconciliationViewProps {
   debts: Debt[];
   debtInstallments: DebtInstallment[];
   onRefresh: () => Promise<void>;
+  /** Spec 012: cadastros dos dois lados, só para o movimento entre empresa e Pessoal. */
+  bothSides?: { companies: Company[]; accounts: FinancialAccount[]; categories: Category[] };
 }
 
 type Filter = 'pending' | 'resolved' | 'all';
@@ -89,7 +93,90 @@ type Editor =
     }
   | { kind: 'transfer'; itemId: string; description: string; otherAccountId: string; saveRule: boolean; ruleText: string }
   | { kind: 'installment'; itemId: string; installmentId: string }
+  | { kind: 'cross'; itemId: string; crossKind: CrossKind; nature: CrossNature | ''; categoryId: string; otherAccountId: string; description: string }
   | { kind: 'card_bill'; itemId: string; cardAccountId: string; competenceDate: string; parts: Array<{ categoryId: string; amount: string }> };
+
+const NATURE_LABELS: Record<CrossNature, string> = {
+  prolabore: 'Pró-labore',
+  profit_distribution: 'Distribuição de lucros',
+  contribution: 'Aporte',
+  owner_loan: 'Empréstimo',
+};
+
+/** Spec 012: campos da linha que é dinheiro entre empresa e Pessoal. */
+function CrossFields({ itemId, editor, amount, side, accountCompanyId, otherAccounts, companies, categories, onChange }: {
+  itemId: string;
+  editor: Extract<Editor, { kind: 'cross' }>;
+  amount: number;
+  side: 'business' | 'personal';
+  accountCompanyId: string;
+  otherAccounts: FinancialAccount[];
+  companies: Company[];
+  categories: Category[];
+  onChange: (patch: Partial<Extract<Editor, { kind: 'cross' }>>) => void;
+}) {
+  const natures = CROSS_NATURES[editor.crossKind];
+  const other = otherAccounts.find((a) => a.id === editor.otherAccountId);
+  // A despesa é sempre do outro lado: o banco desta linha só pagou por ele
+  const debtorCompanyId = natures ? other?.company_id : undefined;
+  const nameOf = (a: FinancialAccount) => {
+    const owner = companies.find((c) => c.id === a.company_id);
+    return side === 'personal' && owner ? `${a.name} · ${owner.trade_name ?? owner.legal_name}` : a.name;
+  };
+  return (
+    <>
+      <div className="space-y-1 sm:col-span-2">
+        <Label htmlFor={`cross-desc-${itemId}`}>Descrição</Label>
+        <Input id={`cross-desc-${itemId}`} value={editor.description} onChange={(e) => onChange({ description: e.target.value })} />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={`cross-kind-${itemId}`}>O que aconteceu</Label>
+        <NativeSelect
+          id={`cross-kind-${itemId}`}
+          value={editor.crossKind}
+          onChange={(e) => onChange({ crossKind: e.target.value as CrossKind, nature: '', categoryId: '' })}
+          options={crossKindsForLine(side, amount).map((k) => ({ value: k, label: CROSS_KIND_LABELS[k] }))}
+        />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={`cross-account-${itemId}`}>{side === 'personal' ? 'Conta da empresa' : 'Conta pessoal'}</Label>
+        <NativeSelect
+          id={`cross-account-${itemId}`}
+          value={editor.otherAccountId}
+          onChange={(e) => onChange({ otherAccountId: e.target.value, categoryId: '' })}
+          placeholder="Escolha a conta"
+          options={otherAccounts.map((a) => ({ value: a.id, label: nameOf(a) }))}
+        />
+      </div>
+      {natures && (
+        <>
+          <div className="space-y-1">
+            <Label htmlFor={`cross-nature-${itemId}`}>Tratar como</Label>
+            <NativeSelect
+              id={`cross-nature-${itemId}`}
+              value={editor.nature}
+              onChange={(e) => onChange({ nature: e.target.value as CrossNature | '' })}
+              placeholder="Escolha"
+              options={natures.map((n) => ({ value: n, label: NATURE_LABELS[n] }))}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`cross-category-${itemId}`}>Categoria da despesa paga</Label>
+            <NativeSelect
+              id={`cross-category-${itemId}`}
+              value={editor.categoryId}
+              onChange={(e) => onChange({ categoryId: e.target.value })}
+              placeholder="Escolha"
+              options={categories
+                .filter((c) => c.company_id === debtorCompanyId && c.company_id !== accountCompanyId && c.parent_id !== null && c.is_active && c.direction === 'outflow')
+                .map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))}
+            />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
 
 export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   session,
@@ -102,7 +189,14 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   debts,
   debtInstallments,
   onRefresh,
+  bothSides,
 }) => {
+  // Contas do outro lado: empresas quando se está no Pessoal, e o contrário
+  const side = isPersonalView(companies) ? 'personal' : 'business';
+  const otherSideAccounts = (bothSides?.accounts ?? []).filter((a) => {
+    const owner = bothSides?.companies.find((c) => c.id === a.company_id);
+    return a.is_active && owner && isPersonal(owner) !== (side === 'personal');
+  });
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? '');
   const [imports, setImports] = useState<BankStatementImport[]>([]);
   const [items, setItems] = useState<ReconciliationItem[]>([]);
@@ -252,6 +346,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
         accounts,
         categories,
         decision,
+        both: bothSides,
       })
     );
   };
@@ -555,6 +650,27 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                               <Plus className="h-3.5 w-3.5" />
                               Criar lançamento
                             </Button>
+                            {otherSideAccounts.length > 0 && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  setEditor({
+                                    kind: 'cross',
+                                    itemId: item.id,
+                                    crossKind: crossKindsForLine(side, item.amount)[0]!,
+                                    nature: '',
+                                    categoryId: '',
+                                    otherAccountId: otherSideAccounts.length === 1 ? otherSideAccounts[0]!.id : '',
+                                    description: item.description,
+                                  })
+                                }
+                              >
+                                <ArrowLeftRight className="h-3.5 w-3.5" />
+                                {side === 'personal' ? 'Movimento com a empresa' : 'Movimento com o Pessoal'}
+                              </Button>
+                            )}
                             <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => void run(item.id, () => resolve(item, { kind: 'ignore' }))}>
                               <XCircle className="h-3.5 w-3.5" />
                               Ignorar
@@ -572,7 +688,19 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 <Input id={`desc-${item.id}`} value={editor.description} onChange={(e) => setEditor({ ...editor, description: e.target.value })} />
                               </div>
                             )}
-                            {editor.kind === 'card_bill' ? (
+                            {editor.kind === 'cross' ? (
+                              <CrossFields
+                                itemId={item.id}
+                                editor={editor}
+                                amount={item.amount}
+                                side={side}
+                                accountCompanyId={companyId}
+                                otherAccounts={otherSideAccounts}
+                                companies={bothSides?.companies ?? []}
+                                categories={bothSides?.categories ?? []}
+                                onChange={(patch) => setEditor({ ...editor, ...patch })}
+                              />
+                            ) : editor.kind === 'card_bill' ? (
                               <>
                                 <div className="space-y-1">
                                   <Label htmlFor={`card-${item.id}`}>Cartão</Label>
@@ -784,12 +912,24 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 isBusy ||
                                 (editor.kind === 'transfer' && !editor.otherAccountId) ||
                                 (editor.kind === 'installment' && !editor.installmentId) ||
+                                (editor.kind === 'cross' &&
+                                  (!editor.otherAccountId || Boolean(CROSS_NATURES[editor.crossKind]) !== Boolean(editor.nature))) ||
                                 (editor.kind === 'card_bill' &&
                                   (!editor.cardAccountId || billRemaining(item.amount) !== 0 || editor.parts.some((p) => !p.categoryId)))
                               }
                               onClick={() =>
                                 void run(item.id, () => {
                                   if (editor.kind === 'installment') return payInstallment(item, editor.installmentId);
+                                  if (editor.kind === 'cross') {
+                                    return resolve(item, {
+                                      kind: 'cross',
+                                      crossKind: editor.crossKind,
+                                      nature: editor.nature || undefined,
+                                      categoryId: editor.categoryId || undefined,
+                                      otherAccountId: editor.otherAccountId,
+                                      description: editor.description,
+                                    });
+                                  }
                                   if (editor.kind === 'card_bill') {
                                     return resolve(item, {
                                       kind: 'card_bill',

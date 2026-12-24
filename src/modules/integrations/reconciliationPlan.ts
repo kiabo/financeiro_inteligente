@@ -2,7 +2,9 @@
  * Spec 008: transforma a decisão do titular sobre uma linha do extrato nas ações que a função
  * `resolve_statement_line` (migration 0010) grava numa única transação.
  */
-import type { Category, FinancialAccount, Transaction } from '../core/types';
+import { buildCrossMovement, crossKindsForLine, type CrossNature } from '../core/crossMovements';
+import type { Category, Company, CrossKind, FinancialAccount, Transaction } from '../core/types';
+import { isPersonal } from '../core/workspaceSpace';
 import type { OperationType } from './operationTypes';
 import { PAID_BY_OTHER_COMPANY } from './reconciliationEngine';
 
@@ -18,6 +20,8 @@ export type StatementDecision =
   | { kind: 'link_many'; transactions: readonly Transaction[] }
   | { kind: 'create'; description: string; categoryId: string | null; productId: string | null; projectId: string | null; otherAccountId?: string }
   | { kind: 'transfer'; otherAccountId: string; description: string }
+  /** Spec 012: a linha é dinheiro entre empresa e Pessoal; `otherAccountId` é a conta do outro lado. */
+  | { kind: 'cross'; crossKind: CrossKind; nature?: CrossNature; categoryId?: string; otherAccountId: string; description: string }
   /** Pagamento (ou desconto da garantia) de uma fatura ainda não lançada, dividida em categorias. */
   | { kind: 'card_bill'; cardAccountId: string; competenceDate: string; parts: Array<{ categoryId: string | null; amount: number }> }
   | { kind: 'ignore' };
@@ -107,6 +111,8 @@ export function buildStatementActions(input: {
   accounts: readonly FinancialAccount[];
   categories: readonly Category[];
   decision: StatementDecision;
+  /** Cadastros dos dois lados; só o movimento entre empresa e Pessoal precisa. */
+  both?: { companies: readonly Company[]; accounts: readonly FinancialAccount[]; categories: readonly Category[] };
 }): StatementActions {
   const { line, account, decision } = input;
   if (decision.kind === 'ignore') return { resolution: 'ignore' };
@@ -177,6 +183,33 @@ export function buildStatementActions(input: {
         { ...transfer(account, owner, decision.description), notes: PAID_BY_OTHER_COMPANY },
         { ...entry, company_id: owner.company_id, account_id: owner.id, notes: PAID_BY_OTHER_COMPANY },
       ],
+    };
+  }
+
+  if (decision.kind === 'cross') {
+    const both = input.both;
+    const other = both?.accounts.find((a) => a.id === decision.otherAccountId);
+    if (!both || !other) throw new Error('Escolha a conta do outro lado.');
+    const owner = both.companies.find((c) => c.id === account.company_id);
+    const side = owner && isPersonal(owner) ? 'personal' : 'business';
+    if (!crossKindsForLine(side, line.amount).includes(decision.crossKind)) {
+      throw new Error('Esse tipo de movimento não combina com esta linha.');
+    }
+    return {
+      resolution: 'apply',
+      link: [],
+      create: buildCrossMovement({
+        kind: decision.crossKind,
+        amount,
+        date: line.date,
+        description: describe(decision.description),
+        companyAccount: side === 'business' ? account : other,
+        personalAccount: side === 'personal' ? account : other,
+        companies: both.companies,
+        categories: both.categories,
+        nature: decision.nature,
+        categoryId: decision.categoryId,
+      }),
     };
   }
 

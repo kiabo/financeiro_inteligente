@@ -1,0 +1,40 @@
+# Tasks 012 — Contas pessoais separadas das empresas
+
+- **Status:** em-andamento
+- **Plan:** `specs/012-contas-pessoais/plan.md` (aprovado em 2026-12-24)
+- **Branch:** `feat/012-contas-pessoais` (sai da `dev`)
+- **Aprovado em:** 2026-12-24
+
+Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(012): descrição (T01)`.
+Antes de cada commit: `npx tsc --noEmit && npm test && npm run build`.
+Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só com dados "ZZ Teste", apagados ao final com a sua confirmação.
+
+**Trava:** nenhum perfil pessoal real é criado antes da T11 (separação já no `cfo`), porque o código atual o mostraria como empresa.
+
+## Parte 1 — Banco e separação (vai para produção antes de existir a tela do Pessoal)
+- [x] T01 — Escrever `supabase/migrations/0011_contas_pessoais.sql` (tipo e CPF em `companies`, um perfil por login, token `PES_01`, CPF no cofre, plano de categorias pessoal, categoria 7.4 nas empresas, colunas do movimento espelhado, triggers de excluir/propagar e de bloqueio de transferência entre os lados, `resolve_statement_line`, rollback comentado) e `supabase/tests/0011_test.sql`. **Pronto quando:** roda duas vezes num Postgres descartável; os testes passam, incluindo isolamento entre dois logins e exclusão de lançamento, perfil e empresa. (CA1, CA3)
+- [ ] T02 — **(usuário)** Autorizar e aplicar a `0011` no Supabase. **Pronto quando:** colunas, categorias, triggers e função conferidos por consulta de leitura, e o cfo atual segue funcionando.
+- [ ] T03 — Tipos (`Company.kind`, `cpf`, `cnpj` opcional, campos espelhados), `isValidCPF`/`formatCPF` e `workspaceSpace.ts` (`splitWorkspace`). Teste antes, com workspace misto. **Pronto quando:** DRE, saúde, saldos e totais são idênticos com e sem os dados pessoais. (CA2)
+- [ ] T04 — Servidor: `loadTenantWorkspace` devolve só o recorte Empresas; alertas de análise ignoram `PES_01`; ponte MCP e leitura de recibo recusam o Pessoal. Teste antes. **Pronto quando:** agenda, resumo semanal, alertas e contexto MCP de um workspace misto não têm nenhum termo pessoal. (CA5)
+- [ ] T05 — Privacidade da IA: CPF como identificador sensível no anonimizador e na verificação de vazamento. Teste antes. **Pronto quando:** CPF com e sem pontuação é mascarado e um vazamento proposital é recusado. (CA6)
+- [ ] T06 — Navegador: `App.tsx` entrega às telas o recorte da visão atual (por enquanto sempre Empresas); ponte MCP e análise diária usam sempre Empresas. **Pronto quando:** com um perfil pessoal na demonstração local, nenhuma tela de empresas o mostra. (CA2, CA5)
+
+## Parte 2 — Perfil e visão Pessoal
+- [ ] T07 — Repositório: `createPersonalProfile`, criar/renomear/desativar categorias, equivalentes da demonstração local. Teste antes. **Pronto quando:** o perfil nasce com o plano pessoal; CPF inválido e segundo perfil são recusados. (CA1)
+- [ ] T08 — Seletor **Empresas | Pessoal**, menu e contexto por visão, seções escondidas voltam à Visão Geral. **Pronto quando:** a troca é lembrada ao recarregar e a lista de telas bate com a tabela do plano. (CA2)
+- [ ] T09 — `PersonalSettingsView`: criar o perfil, contas e categorias. **Pronto quando:** perfil, conta corrente, cartão, investimento e uma categoria nova funcionam na demonstração local. (CA1)
+- [ ] T10 — Visão Geral, Lançamentos, Dívidas e Conciliação no Pessoal: resultado sem a movimentação financeira (7.x), textos sem "empresa", naturezas entre sócios só em Empresas, regras salvas presas ao lado em que nasceram. Teste antes para o cálculo. **Pronto quando:** lançamento, parcela de empréstimo e extrato de teste funcionam no Pessoal sem alterar as empresas. (CA2)
+- [ ] T11 — Publicar as Partes 1 e 2 (`dev` → `main`). **Pronto quando:** deploy com sucesso; CA1 e CA2 vistos no cfo com perfil "ZZ Teste". (CA1, CA2)
+
+## Parte 3 — Movimentos entre empresa e Pessoal
+- [ ] T12 — `crossMovements.ts` (`buildCrossMovement`). Teste antes, um caso por linha da tabela, passando por DRE e saldo. **Pronto quando:** cada caso produz os lados e categorias do plano. (CA3)
+- [ ] T13 — Declaração manual (`CrossMovementModal`) nas duas visões, gravação num único `insert`, aviso ao excluir lançamento, empresa ou perfil com pontas ligadas (com a contagem). **Pronto quando:** declarar, corrigir o valor e excluir não deixa lado sobrando. (CA3)
+- [ ] T14 — Declaração pela linha do extrato, dos dois lados; `off_statement` nunca é sugerido. Teste antes. **Pronto quando:** importar os dois extratos sugere ligar o lançamento espelhado e nada é duplicado. (CA3, CA4)
+
+## Parte 4 — CFO virtual e fechamento
+- [ ] T15 — CFO Virtual na visão Pessoal: perfil inteiro, `profile: 'personal'`, gravação em `PES_01`, instrução de pessoa física. Teste antes. **Pronto quando:** o contexto enviado não tem CPF nem nomes e o das empresas não tem nada pessoal. (CA6)
+- [ ] T16 — Teste de ponta a ponta de privacidade (MCP, e-mail, WhatsApp, agenda, IA) e `docs/architecture.md`. **Pronto quando:** testes verdes e as duas visões descritas. (CA5, CA6)
+- [ ] T17 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 012`). **Pronto quando:** cada CA tem resultado, evidência e data na spec, e os dados "ZZ Teste" foram apagados. (CA1–CA6)
+
+## Notas de execução
+- **T01 (2026-12-24):** `0011` testada em Postgres 17 descartável, rodada duas vezes (28 verificações em `0011_test.sql`); as 20 da `0010` continuam passando com a `0011` aplicada. No teste, excluir uma empresa ou o perfil que tem lançamentos foi aceito e levou junto o outro lado dos movimentos ligados, como o plano previa (o achado do T18 da 008, de que essa exclusão falhava no cfo, não se reproduziu aqui; a causa não foi investigada). O perfil excluído pode ser criado de novo: o `PES_01` arquivado no cofre é substituído.

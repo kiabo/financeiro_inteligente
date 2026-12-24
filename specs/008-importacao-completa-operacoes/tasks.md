@@ -31,7 +31,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T15 — Sugestão de uma linha para a soma de vários lançamentos. (spec, regra 3)
 - [x] T16 — Regras: "salvar como regra", aplicação na importação, lista para desativar. (CA2, CA3)
 - [x] T17 — Teste de privacidade do extrato no contexto de IA e `docs/architecture.md`. (CA11)
-- [ ] T18 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 008`). **Pronto quando:** cada CA tem resultado, evidência e data. (CA1–CA11)
+- [x] T18 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 008`). **Pronto quando:** cada CA tem resultado, evidência e data. (CA1–CA11)
 
 ## Notas de execução
 - **T06:** nas Partes 1 e 2 todas as ações valem para todos os tipos; as ações específicas por tipo (parcela, fatura, outra empresa) entram com a Parte 3.
@@ -44,3 +44,4 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T14 (2026-12-24):** a ação "Fatura do cartão" na linha do pagamento (ou do desconto da garantia) grava numa só operação a transferência para o cartão e as despesas por categoria; a soma precisa fechar com a linha. Fatura já lançada à mão continua sendo quitada por Transferência. O teste achou um resíduo de ponto flutuante no saldo ("-R$ 0,00"), corrigido em `computeAccountBalances`.
 - **T15 (2026-12-24):** sugestão por soma (2 a 6 lançamentos do mesmo sentido, até 5 dias de distância, soma exata). Sempre pede confirmação; não entra no "Confirmar exatas".
 - **T16 (2026-12-24):** regra por conta (sentido + trecho da descrição → categoria, conta de destino ou as duas), salva junto da decisão e aplicada só na importação, em linha sem nenhuma sugestão; o que ela cria fica marcado "Por regra" e a lista permite desativar e reativar. Linhas que já estavam na fila não são reprocessadas. Produto e projeto não entram na regra (a tabela não tem essas colunas).
+- **T18 (2026-12-24):** publicado e verificado; 10 critérios ok e o CA10 sem verificação no cfo (registro na spec). Os três arquivos ficam `em-andamento` até o usuário decidir sobre o CA10. Achado fora do escopo: excluir uma empresa com lançamentos falha mostrando o erro do banco em inglês.

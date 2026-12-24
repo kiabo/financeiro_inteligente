@@ -95,17 +95,17 @@ Cada item vira uma spec própria, nesta ordem, **depois** de aprovada esta visã
 
 ## Critérios de aceite
 Verificáveis nesta spec (o modelo e as regras); os de cada fonte ficam nas specs 009–011.
-- [ ] CA1: existe uma classificação única de tipos de operação, documentada e testada, usada por todas as fontes.
-- [ ] CA2: uma linha que corresponde a uma cobrança já importada ou a um lançamento manual **não** cria lançamento novo.
-- [ ] CA3: reimportar o mesmo extrato, ou um arquivo com período sobreposto, resulta em 0 lançamentos duplicados.
-- [ ] CA4: declarar uma linha como transferência e informar a outra conta cria **um** lançamento, visível nas duas contas, sem alterar a DRE; importar depois o extrato da outra conta não cria outro.
-- [ ] CA5: linhas sem classificação aparecem na fila de revisão e não entram na DRE.
-- [ ] CA6: cada escolha da tabela "Entre empresas e sócios" produz o efeito na DRE indicado.
-- [ ] CA7: registrar uma fatura em categorias e quitá-la (pela conta pagadora ou pelo desconto da garantia) deixa o cartão zerado e a despesa uma única vez na DRE.
-- [ ] CA8: numa parcela de empréstimo, só juros e encargos entram na DRE.
-- [ ] CA9: com a fila de revisão vazia, a diferença entre o saldo do sistema e o da fonte é 0.
+- [x] CA1: existe uma classificação única de tipos de operação, documentada e testada, usada por todas as fontes.
+- [x] CA2: uma linha que corresponde a uma cobrança já importada ou a um lançamento manual **não** cria lançamento novo.
+- [x] CA3: reimportar o mesmo extrato, ou um arquivo com período sobreposto, resulta em 0 lançamentos duplicados.
+- [x] CA4: declarar uma linha como transferência e informar a outra conta cria **um** lançamento, visível nas duas contas, sem alterar a DRE; importar depois o extrato da outra conta não cria outro.
+- [x] CA5: linhas sem classificação aparecem na fila de revisão e não entram na DRE.
+- [x] CA6: cada escolha da tabela "Entre empresas e sócios" produz o efeito na DRE indicado.
+- [x] CA7: registrar uma fatura em categorias e quitá-la (pela conta pagadora ou pelo desconto da garantia) deixa o cartão zerado e a despesa uma única vez na DRE.
+- [x] CA8: numa parcela de empréstimo, só juros e encargos entram na DRE.
+- [x] CA9: com a fila de revisão vazia, a diferença entre o saldo do sistema e o da fonte é 0.
 - [ ] CA10: os saldos continuam corretos com mais de 1.000 lançamentos.
-- [ ] CA11: nenhum dado identificável (nomes de contrapartes, documentos) sai para IA externa.
+- [x] CA11: nenhum dado identificável (nomes de contrapartes, documentos) sai para IA externa.
 
 ## Fora de escopo
 - Escrever ou movimentar dinheiro nas fontes (só leitura).
@@ -153,4 +153,21 @@ Nenhuma.
 - Saldo devedor entre empresas: precisa ser acompanhado, mas fica para depois.
 
 ## Registro de verificação
-—
+Feita em 2026-12-24 no cfo (deploy da `main` com o commit e53ed98 ou posterior), com `tsc`, 252 testes e build verdes.
+Cenário: empresas "ZZ Teste A" e "ZZ Teste B", quatro contas, uma dívida e OFX fictícios; tudo apagado ao final, com os saldos reais iguais aos de antes.
+
+| CA | Resultado | Evidência | Data |
+|---|---|---|---|
+| CA1 | ok | Cada linha importada mostrou o tipo da lista única (Pix enviado, Empréstimo, Transferência, Outros); lista e sugestão cobertas por teste e descritas em `docs/architecture.md`. Só existem fontes por arquivo por enquanto. | 2026-12-24 |
+| CA2 | ok | Linha de R$ 150 sugerida como soma de duas receitas manuais e confirmada sem criar outra. Par único com lançamento manual visto no T11. Cobrança vinda de integração **não** foi testada na tela (só por teste automático). | 2026-12-24 |
+| CA3 | ok | Mesmo arquivo recusado; período sobreposto: 1 linha nova e 2 já importadas. | 2026-12-24 |
+| CA4 | ok | Transferência A → B de R$ 70 fora da DRE; no extrato de B a linha foi ligada ao mesmo lançamento (diferença R$ 0,00). | 2026-12-24 |
+| CA5 | ok | Com um Pix de R$ 33 pendente, a diferença foi exatamente -R$ 33,00 e ele não apareceu na DRE. | 2026-12-24 |
+| CA6 | ok | DRE de A: pró-labore entrou; distribuição de lucros e empréstimo recebido ficaram fora. Aluguel de B pago por A: -R$ 50 na DRE de B, saldo de B inalterado e sem sugestão no extrato de B. Participação nos lucros (mesma categoria 4.1) só conferida na lista e por teste. | 2026-12-24 |
+| CA7 | ok | Fatura de R$ 300 paga pela conta corrente e de R$ 40 descontada da aplicação: cartão R$ 0,00 e cada despesa uma vez na DRE. Soma que não fecha é recusada. | 2026-12-24 |
+| CA8 | ok | Parcela de R$ 103,01 paga com R$ 108,01: na DRE só juros (R$ 4) e encargo (R$ 5); principal fora. | 2026-12-24 |
+| CA9 | ok | Fila vazia: diferença R$ 0,00 nas três contas importadas. | 2026-12-24 |
+| CA10 | **não verificado no cfo** | Só por teste automático (paginação com mais de 1.000). Testar com dados reais exigiria criar e depois apagar mais de 1.000 lançamentos no banco de produção, um a um. | 2026-12-24 |
+| CA11 | ok | "Auditoria de Privacidade" do CFO Virtual, com nome e CPF fictícios no extrato: o conteúdo não tem nome, CPF, textos do extrato nem nomes de empresas e contas, só os códigos. | 2026-12-24 |
+
+Visto também: regra salva na decisão, aplicada na importação seguinte, marcada "Por regra" e desativada pela lista.

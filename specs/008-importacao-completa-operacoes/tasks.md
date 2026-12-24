@@ -15,7 +15,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T03 — Publicar a Parte 1 (`dev` → `main`). **Pronto quando:** deploy com sucesso e edição vista no cfo.
 
 ## Parte 2 — Extrato em duas camadas e transferência
-- [ ] T04 — Escrever `supabase/migrations/0010_extrato_duas_camadas.sql` (colunas, `statement_line_links` com carga do que já foi conciliado, `statement_rules`, categoria 7.3, `resolve_statement_line`, RLS, GRANTs, rollback comentado). **Pronto quando:** roda duas vezes num Postgres descartável; RLS isola dois tenants; resolver a mesma linha duas vezes é recusado. (CA2, CA3)
+- [x] T04 — Escrever `supabase/migrations/0010_extrato_duas_camadas.sql` (colunas, `statement_line_links` com carga do que já foi conciliado, `statement_rules`, categoria 7.3, `resolve_statement_line`, RLS, GRANTs, rollback comentado). **Pronto quando:** roda duas vezes num Postgres descartável; RLS isola dois tenants; resolver a mesma linha duas vezes é recusado. (CA2, CA3)
 - [ ] T05 — **(usuário)** Autorizar e aplicar a `0010` no Supabase. **Pronto quando:** tabelas, colunas e função conferidas.
 - [ ] T06 — `operationTypes.ts`: lista única, sugestão e ações por tipo. Teste antes. (CA1)
 - [ ] T07 — Funções puras: chave anti-duplicidade, corte pela data de início, saldo do OFX (`LEDGERBAL`) e diferença de saldo. Teste antes. (CA3, CA9)

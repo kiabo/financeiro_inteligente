@@ -288,6 +288,7 @@ export function collectAllSensitiveTerms(
     add(c.legal_name);
     add(c.trade_name);
     add(c.cnpj);
+    add(c.cpf);
   }
   for (const a of input.accounts) {
     add(a.name);
@@ -356,7 +357,7 @@ function buildEffectiveVault(input: BuildAnonymizedContextInput): VaultEntry[] {
 
   for (const g of input.groups) ensureEntry('group', g.id, g.analytical_token, g.name);
   for (const c of input.companies) {
-    ensureEntry('company', c.id, c.analytical_token, c.trade_name ?? c.legal_name, c.cnpj, [
+    ensureEntry('company', c.id, c.analytical_token, c.trade_name ?? c.legal_name, c.cnpj ?? c.cpf ?? null, [
       c.legal_name,
     ]);
   }

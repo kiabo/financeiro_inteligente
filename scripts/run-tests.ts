@@ -29,6 +29,8 @@ import { runWorkspaceSpaceTests } from '../src/modules/core/__tests__/workspaceS
 
 import { runPersonalSeparationTests } from '../server/__tests__/personalSeparation.test.ts';
 
+import { runCpfPrivacyTests } from '../src/modules/vault/__tests__/cpf.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -59,6 +61,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Backup do banco e uso do plano (spec 006)', runDbBackupTests],
   ['Painel Banco e backups · formatação (spec 006)', runDbOpsFormatTests],
   ['Separação Empresas × Pessoal (spec 012)', runWorkspaceSpaceTests],
+  ['CPF fora da IA (spec 012)', runCpfPrivacyTests],
   ['Pessoal fora do MCP e dos avisos (spec 012)', runPersonalSeparationTests],
 ];
 

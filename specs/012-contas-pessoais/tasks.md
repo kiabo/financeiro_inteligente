@@ -16,7 +16,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T02 — **(usuário)** Autorizar e aplicar a `0011` no Supabase. **Pronto quando:** colunas, categorias, triggers e função conferidos por consulta de leitura, e o cfo atual segue funcionando.
 - [x] T03 — Tipos (`Company.kind`, `cpf`, `cnpj` opcional, campos espelhados), `isValidCPF`/`formatCPF` e `workspaceSpace.ts` (`splitWorkspace`). Teste antes, com workspace misto. **Pronto quando:** DRE, saúde, saldos e totais são idênticos com e sem os dados pessoais. (CA2)
 - [x] T04 — Servidor: `loadTenantWorkspace` devolve só o recorte Empresas; alertas de análise ignoram `PES_01`; ponte MCP e leitura de recibo recusam o Pessoal. Teste antes. **Pronto quando:** agenda, resumo semanal, alertas e contexto MCP de um workspace misto não têm nenhum termo pessoal. (CA5)
-- [ ] T05 — Privacidade da IA: CPF como identificador sensível no anonimizador e na verificação de vazamento. Teste antes. **Pronto quando:** CPF com e sem pontuação é mascarado e um vazamento proposital é recusado. (CA6)
+- [x] T05 — Privacidade da IA: CPF como identificador sensível no anonimizador e na verificação de vazamento. Teste antes. **Pronto quando:** CPF com e sem pontuação é mascarado e um vazamento proposital é recusado. (CA6)
 - [ ] T06 — Navegador: `App.tsx` entrega às telas o recorte da visão atual (por enquanto sempre Empresas); ponte MCP e análise diária usam sempre Empresas. **Pronto quando:** com um perfil pessoal na demonstração local, nenhuma tela de empresas o mostra. (CA2, CA5)
 
 ## Parte 2 — Perfil e visão Pessoal
@@ -41,3 +41,4 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T02 (2026-12-24):** autorizada pelo usuário e aplicada pelo agente no SQL Editor (conteúdo do editor conferido por hash com o arquivo). Conferido por consulta: 5 colunas, CNPJ opcional, 4 gatilhos, 2 índices, funções do extrato e do cofre atualizadas; 1 empresa com a 7.4, nenhum perfil pessoal; 41 lançamentos, nenhum com movimento ligado. A tela de lançamentos do cfo abre normalmente depois da aplicação.
 - **T03 (2026-12-24):** o separador é `splitWorkspace` (`core/workspaceSpace.ts`); `Company.kind` é opcional no tipo para os dados antigos da demonstração.
 - **T04 (2026-12-24):** o filtro fica em `loadTenantWorkspace` (o backup usa `selectTenantRows` e segue com tudo). A agenda, os avisos e o resumo semanal passam por ele; o alerta de análise crítica exclui `PES_01` na consulta.
+- **T05 (2026-12-24):** CPF do cofre é trocado pelo token do perfil em qualquer pontuação, sem casar dentro de números maiores; o vazamento é relatado como "CPF", sem repetir o número na mensagem.

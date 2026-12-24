@@ -66,7 +66,7 @@ const HYPOTHESIS_KEYS = new Set([
   'project_hypothesis',
 ]);
 
-const TOKEN_EXTRACTOR = /\b((?:GRP|EMP|CTA|PRD|SRV|PRJ|CRD)_\d{2,}|\[PARCEIRO_\d{2,}\]|\d{1,2}\/\d{1,2})\b/g;
+const TOKEN_EXTRACTOR = /\b((?:GRP|EMP|PES|CTA|PRD|SRV|PRJ|CRD)_\d{2,}|\[PARCEIRO_\d{2,}\]|\d{1,2}\/\d{1,2})\b/g;
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -77,6 +77,15 @@ function buildFlexibleCnpjRegex(digits: string): RegExp {
   const pattern = `${clean.slice(0, 2)}[.\\s]?${clean.slice(2, 5)}[.\\s]?${clean.slice(5, 8)}[\\/\\s]?${clean.slice(8, 12)}[-\\s]?${clean.slice(12, 14)}`;
   return new RegExp(pattern, 'g');
 }
+
+/** CPF do perfil pessoal (spec 012), com ou sem pontuação, sem casar dentro de números maiores. */
+function buildFlexibleCpfRegex(digits: string): RegExp {
+  const d = digits.replace(/\D/g, '');
+  return new RegExp(`(?<!\\d)${d.slice(0, 3)}[.\\s]?${d.slice(3, 6)}[.\\s]?${d.slice(6, 9)}[-\\s]?${d.slice(9, 11)}(?!\\d)`, 'g');
+}
+
+const isCpfIdentifier = (entry: VaultEntry): boolean =>
+  entry.entity_type === 'company' && /^\d{11}$/.test(entry.sensitive_identifier?.trim() ?? '');
 
 function buildTextReplacementRegex(term: string): RegExp {
   const trimmed = term.trim();
@@ -142,7 +151,15 @@ export function buildReplacementRules(
     // 1. Sensitive identifier (CNPJ 14 digits, account last 4, or product SKU)
     if (entry.sensitive_identifier) {
       const digits = normalizeCNPJ(entry.sensitive_identifier);
-      if (entry.entity_type === 'company' && digits.length === 14) {
+      if (isCpfIdentifier(entry)) {
+        rules.push({
+          pattern: buildFlexibleCpfRegex(digits),
+          replacement: entry.analytical_token,
+          rawTerm: digits,
+          token: entry.analytical_token,
+          priorityLength: 1000 + digits.length,
+        });
+      } else if (entry.entity_type === 'company' && digits.length === 14) {
         rules.push({
           pattern: buildFlexibleCnpjRegex(digits),
           replacement: `[CNPJ:${entry.analytical_token}]`,
@@ -371,6 +388,10 @@ export function verifyZeroLeakage(
           leaked.add(term);
         }
       }
+    }
+
+    if (isCpfIdentifier(entry) && buildFlexibleCpfRegex(entry.sensitive_identifier!).test(serialized)) {
+      leaked.add('CPF');
     }
 
     if (entry.entity_type === 'company' && entry.sensitive_identifier) {

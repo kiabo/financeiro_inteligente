@@ -1,9 +1,12 @@
 import { apiFetch, apiJson } from '../core/apiClient';
-import { createTransactionsBatch, markTransactionPaid } from '../core/repository';
+import { createTransactionsBatch } from '../core/repository';
 import { getSupabaseClient, isSupabaseConfigured } from '../core/supabase';
-import type { Transaction } from '../core/types';
+import type { FinancialAccount, Transaction } from '../core/types';
 import { fetchAllRows } from '../core/pagination';
-import type { LineMatchResult, ParsedStatement } from './reconciliationEngine';
+import { suggestOperationType } from './operationTypes';
+import { matchStatementLines, summarizeMatches, type ParsedStatement } from './reconciliationEngine';
+import type { StatementActions } from './reconciliationPlan';
+import { selectNewLines, splitByStartDate } from './statementLines';
 import type {
   AutomationStatus,
   BackupLogRow,
@@ -146,10 +149,11 @@ export async function fetchStatementImports(): Promise<BankStatementImport[]> {
   return (data ?? []) as BankStatementImport[];
 }
 
-export async function fetchReconciliationItems(importId: string): Promise<ReconciliationItem[]> {
+/** Todas as linhas já guardadas de uma conta, de todas as importações (a fila de revisão sai daqui). */
+export async function fetchAccountLines(accountId: string): Promise<ReconciliationItem[]> {
   const sb = requireSupabase();
   const { data, error } = await fetchAllRows<Record<string, unknown>, { message: string }>((from, to) =>
-    sb.from('reconciliation_items').select('*').eq('import_id', importId).order('line_index', { ascending: true }).range(from, to)
+    sb.from('reconciliation_items').select('*').eq('account_id', accountId).order('line_date').order('id').range(from, to)
   );
   if (error) throw new Error(error.message);
   return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
@@ -161,213 +165,101 @@ export async function fetchReconciliationItems(importId: string): Promise<Reconc
   }));
 }
 
-/** IDs de lançamentos já conciliados em importações anteriores desta conta (evita casar duas vezes). */
-export async function fetchReconciledTransactionIds(accountId: string): Promise<Set<string>> {
+/** Lançamentos já cobertos por alguma linha do extrato desta conta (não casam de novo). */
+export async function fetchLinkedTransactionIds(accountId: string): Promise<Set<string>> {
   const sb = requireSupabase();
   const { data, error } = await fetchAllRows((from, to) =>
-    sb
-      .from('reconciliation_items')
-      .select('resolved_transaction_id')
-      .eq('account_id', accountId)
-      .in('resolution', ['confirmed', 'created'])
-      .not('resolved_transaction_id', 'is', null)
-      .order('id')
-      .range(from, to)
+    sb.from('statement_line_links').select('transaction_id').eq('account_id', accountId).order('id').range(from, to)
   );
   if (error) throw new Error(error.message);
-  return new Set(((data ?? []) as Array<{ resolved_transaction_id: string }>).map((r) => r.resolved_transaction_id));
+  return new Set(((data ?? []) as Array<{ transaction_id: string }>).map((r) => r.transaction_id));
 }
 
-export async function fetchKnownFitIds(accountId: string): Promise<Set<string>> {
-  const sb = requireSupabase();
-  const { data, error } = await fetchAllRows((from, to) =>
-    sb.from('reconciliation_items').select('fit_id').eq('account_id', accountId).not('fit_id', 'is', null).order('id').range(from, to)
-  );
-  if (error) throw new Error(error.message);
-  return new Set(((data ?? []) as Array<{ fit_id: string }>).map((r) => r.fit_id));
-}
-
-export async function saveStatementImport(params: {
+export async function importStatement(params: {
   tenantId: string;
-  companyId: string;
-  accountId: string;
+  account: FinancialAccount;
   fileName: string;
   fileSha256: string;
   statement: ParsedStatement;
-  matches: LineMatchResult[];
-  knownFitIds: ReadonlySet<string>;
-}): Promise<{ importRow: BankStatementImport; skippedDuplicates: number }> {
+  transactions: readonly Transaction[];
+}): Promise<{ total: number; skippedDuplicates: number; beforeStart: number }> {
   const sb = requireSupabase();
-  const fresh = params.statement.lines.filter((l) => !l.fitId || !params.knownFitIds.has(l.fitId));
-  const skippedDuplicates = params.statement.lines.length - fresh.length;
-  const matchByLine = new Map(params.matches.map((m) => [m.lineIndex, m]));
-  const counts = { exact: 0, partial: 0, unmatched: 0 };
-  for (const l of fresh) {
-    const s = matchByLine.get(l.index)?.status ?? 'unmatched';
-    if (s === 'exact_match') counts.exact++;
-    else if (s === 'partial_match') counts.partial++;
-    else counts.unmatched++;
-  }
+  const { account, statement } = params;
+  const [stored, linked] = await Promise.all([fetchAccountLines(account.id), fetchLinkedTransactionIds(account.id)]);
+  const { kept, ignored } = splitByStartDate(statement.lines, account.opening_balance_date);
+  const { fresh, skipped } = selectNewLines(kept, stored);
+  const lines = fresh.map((l, index) => ({ ...l, index }));
+  const matches = matchStatementLines(lines, params.transactions, account.id, { alreadyReconciledIds: linked });
+  const counts = summarizeMatches(matches);
 
   const { data: imp, error: impErr } = await sb
     .from('bank_statement_imports')
     .insert({
       tenant_id: params.tenantId,
-      company_id: params.companyId,
-      account_id: params.accountId,
+      company_id: account.company_id,
+      account_id: account.id,
       file_name: params.fileName.slice(0, 255),
-      file_format: params.statement.format,
+      file_format: statement.format,
       file_sha256: params.fileSha256,
-      period_start: params.statement.periodStart,
-      period_end: params.statement.periodEnd,
-      total_lines: fresh.length,
+      period_start: statement.periodStart,
+      period_end: statement.periodEnd,
+      total_lines: lines.length,
       exact_count: counts.exact,
       partial_count: counts.partial,
       unmatched_count: counts.unmatched,
-      status: fresh.length === 0 ? 'completed' : 'reconciling',
+      status: lines.length === 0 ? 'completed' : 'reconciling',
+      source_balance: statement.sourceBalance?.amount ?? null,
+      source_balance_date: statement.sourceBalance?.date ?? null,
     })
-    .select()
+    .select('id')
     .single();
   if (impErr) {
     if (impErr.code === '23505') throw new Error('Este arquivo de extrato já foi importado para esta conta.');
     throw new Error(impErr.message);
   }
-  const importRow = imp as BankStatementImport;
+  const importId = (imp as { id: string }).id;
 
-  if (fresh.length > 0) {
-    const rows = fresh.map((l, i) => {
-      const m = matchByLine.get(l.index);
-      return {
-        tenant_id: params.tenantId,
-        import_id: importRow.id,
-        account_id: params.accountId,
-        line_index: i,
-        line_date: l.date,
-        amount: l.amount,
-        description: l.description,
-        fit_id: l.fitId,
-        match_status: m?.status ?? 'unmatched',
-        matched_transaction_id: m?.transactionId ?? null,
-        match_score: m?.score ?? 0,
-        date_diff_days: m?.dateDiffDays ?? null,
-        amount_diff: m?.amountDiff ?? null,
-        match_reasons: m?.reasons ?? [],
-      };
-    });
-    for (let i = 0; i < rows.length; i += 500) {
-      const { error } = await sb.from('reconciliation_items').insert(rows.slice(i, i + 500));
-      if (error) {
-        await sb.from('bank_statement_imports').delete().eq('id', importRow.id);
-        throw new Error(error.message);
-      }
-    }
-  }
-  return { importRow, skippedDuplicates };
-}
-
-async function markItemResolved(itemId: string, resolution: 'confirmed' | 'created' | 'ignored', transactionId: string | null): Promise<void> {
-  const sb = requireSupabase();
-  const { error } = await sb
-    .from('reconciliation_items')
-    .update({ resolution, resolved_transaction_id: transactionId, resolved_at: new Date().toISOString() })
-    .eq('id', itemId);
-  if (error) throw new Error(error.message);
-}
-
-export type ConfirmMode = 'confirm' | 'adjust_amount' | 'record_fee';
-
-/**
- * Confirma o casamento linha ↔ lançamento.
- *  - confirm:       dá baixa no lançamento com a data do extrato
- *  - adjust_amount: ajusta o valor do lançamento para o valor do extrato e dá baixa
- *  - record_fee:    dá baixa e lança a diferença como despesa de taxa (2.2)
- */
-export async function confirmReconciliationItem(params: {
-  tenantId: string;
-  userEmail: string;
-  item: ReconciliationItem;
-  transaction: Transaction;
-  mode: ConfirmMode;
-  feeCategoryId: string | null;
-}): Promise<void> {
-  const sb = requireSupabase();
-  const { item, transaction } = params;
-  const lineAbs = Math.abs(item.amount);
-
-  if (params.mode === 'adjust_amount' && Math.abs(lineAbs - transaction.amount) >= 0.01) {
-    const { error } = await sb.from('transactions').update({ amount: lineAbs }).eq('id', transaction.id);
-    if (error) throw new Error(error.message);
-  }
-  if (transaction.status !== 'paid' || transaction.payment_date !== item.line_date) {
-    await markTransactionPaid(params.tenantId, params.userEmail, transaction.id, item.line_date);
-  }
-  if (params.mode === 'record_fee') {
-    const diff = Math.round(Math.abs(transaction.amount - lineAbs) * 100) / 100;
-    if (diff >= 0.01) {
-      await createTransactionsBatch(params.tenantId, params.userEmail, {
-        company_id: transaction.company_id,
-        account_id: transaction.account_id,
-        destination_account_id: null,
-        category_id: params.feeCategoryId,
-        product_service_id: transaction.product_service_id,
-        project_id: transaction.project_id,
-        transaction_type: 'expense',
-        status: 'paid',
-        description: `Taxa/diferença conciliação: ${transaction.description}`.slice(0, 240),
-        amount: diff,
-        competence_date: transaction.competence_date,
-        due_date: item.line_date,
-        payment_date: item.line_date,
-        schedule_mode: 'single',
-        notes: `conciliacao:${item.import_id}:${item.line_index}`,
-      });
-    }
-  }
-  await markItemResolved(item.id, 'confirmed', transaction.id);
-}
-
-export async function createTransactionFromItem(params: {
-  tenantId: string;
-  userEmail: string;
-  item: ReconciliationItem;
-  companyId: string;
-  description: string;
-  categoryId: string | null;
-  productServiceId: string | null;
-  projectId: string | null;
-}): Promise<void> {
-  const created = await createTransactionsBatch(params.tenantId, params.userEmail, {
-    company_id: params.companyId,
-    account_id: params.item.account_id,
-    destination_account_id: null,
-    category_id: params.categoryId,
-    product_service_id: params.productServiceId,
-    project_id: params.projectId,
-    transaction_type: params.item.amount > 0 ? 'income' : 'expense',
-    status: 'paid',
-    description: params.description.trim().slice(0, 240) || 'Lançamento do extrato',
-    amount: Math.abs(params.item.amount),
-    competence_date: params.item.line_date,
-    due_date: params.item.line_date,
-    payment_date: params.item.line_date,
-    schedule_mode: 'single',
-    notes: `conciliacao:${params.item.import_id}:${params.item.line_index}`,
+  const rows = lines.map((l, i) => {
+    const m = matches[i];
+    return {
+      tenant_id: params.tenantId,
+      import_id: importId,
+      account_id: account.id,
+      line_index: l.index,
+      line_date: l.date,
+      amount: l.amount,
+      description: l.description,
+      fit_id: l.fitId,
+      line_key: l.lineKey,
+      operation_type: suggestOperationType(l.description, l.amount),
+      match_status: m?.status ?? 'unmatched',
+      matched_transaction_id: m?.transactionId ?? null,
+      match_score: m?.score ?? 0,
+      date_diff_days: m?.dateDiffDays ?? null,
+      amount_diff: m?.amountDiff ?? null,
+      match_reasons: m?.reasons ?? [],
+    };
   });
-  await markItemResolved(params.item.id, 'created', created[0]?.id ?? null);
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await sb.from('reconciliation_items').insert(rows.slice(i, i + 500));
+    if (error) {
+      await sb.from('bank_statement_imports').delete().eq('id', importId);
+      throw new Error(error.message);
+    }
+  }
+  return { total: lines.length, skippedDuplicates: skipped, beforeStart: ignored };
 }
 
-export async function ignoreReconciliationItem(itemId: string): Promise<void> {
-  await markItemResolved(itemId, 'ignored', null);
-}
-
-export async function refreshImportStatus(importId: string): Promise<void> {
+/** Grava a decisão sobre uma linha: lançamentos, ligações e resolução numa só transação (0010). */
+export async function resolveStatementLine(itemId: string, actions: StatementActions): Promise<void> {
   const sb = requireSupabase();
-  const { count } = await sb
-    .from('reconciliation_items')
-    .select('id', { count: 'exact', head: true })
-    .eq('import_id', importId)
-    .eq('resolution', 'pending');
-  await sb.from('bank_statement_imports').update({ status: (count ?? 0) === 0 ? 'completed' : 'reconciling' }).eq('id', importId);
+  const { error } = await sb.rpc('resolve_statement_line', { p_item_id: itemId, p_actions: actions });
+  if (error) {
+    if (error.message.includes('uq_statement_line_links_tx')) {
+      throw new Error('Este lançamento já está ligado a outra linha do extrato desta conta.');
+    }
+    throw new Error(error.message);
+  }
 }
 
 // ============================================================================

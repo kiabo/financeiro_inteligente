@@ -20,8 +20,8 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T06 — `operationTypes.ts`: lista única, sugestão e ações por tipo. Teste antes. (CA1)
 - [x] T07 — Funções puras: chave anti-duplicidade, corte pela data de início, saldo do OFX (`LEDGERBAL`) e diferença de saldo. Teste antes. (CA3, CA9)
 - [x] T08 — `reconciliationPlan.ts`: ligar, criar, ignorar e transferir; inclui a segunda ponta. Teste antes, passando pelo cálculo real de DRE e saldo. (CA2, CA4, CA5)
-- [ ] T09 — Importar pelo modelo novo (chave, tipo, saldo, corte) e confirmar/criar/ignorar pela função do banco. **Pronto quando:** reimportar e importar período sobreposto não duplica. (CA2, CA3)
-- [ ] T10 — Tela: fila de revisão por conta, ação **Transferência** com a conta de destino, painel "saldo do sistema × saldo do banco". **Pronto quando:** funciona com um OFX de teste. (CA4, CA5, CA9)
+- [x] T09 — Importar pelo modelo novo (chave, tipo, saldo, corte) e confirmar/criar/ignorar pela função do banco. **Pronto quando:** reimportar e importar período sobreposto não duplica. (CA2, CA3)
+- [x] T10 — Tela: fila de revisão por conta, ação **Transferência** com a conta de destino, painel "saldo do sistema × saldo do banco". **Pronto quando:** funciona com um OFX de teste. (CA4, CA5, CA9)
 - [ ] T11 — Publicar a Parte 2 e conferir no cfo. **Pronto quando:** CA2–CA5 e CA9 vistos com contas "ZZ Teste".
 
 ## Parte 3 — Casos especiais e regras

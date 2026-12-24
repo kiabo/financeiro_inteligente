@@ -94,6 +94,8 @@ export interface BankStatementImport {
   partial_count: number;
   unmatched_count: number;
   status: 'reconciling' | 'completed';
+  source_balance: number | null;
+  source_balance_date: string | null;
   created_at: string;
 }
 
@@ -118,6 +120,8 @@ export interface ReconciliationItem {
   resolution: ReconciliationResolution;
   resolved_transaction_id: string | null;
   resolved_at: string | null;
+  operation_type: string | null;
+  line_key: string | null;
 }
 
 export interface ReceiptDraft {

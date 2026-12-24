@@ -26,6 +26,8 @@ export interface ParsedStatement {
   periodStart: string | null;
   periodEnd: string | null;
   warnings: string[];
+  /** Saldo informado pelo próprio extrato (hoje só o OFX traz). */
+  sourceBalance?: { amount: number; date: string };
 }
 
 export type MatchStatus = 'exact_match' | 'partial_match' | 'unmatched';
@@ -169,7 +171,12 @@ export function parseOFX(text: string): ParsedStatement {
     lines.push({ index: lines.length, date, amount, description: description.slice(0, 240), fitId: ofxTag(block, 'FITID') });
   });
   if (blocks.length === 0) warnings.push('Nenhuma transação <STMTTRN> encontrada no arquivo OFX.');
-  return { format: 'ofx', lines, ...periodOf(lines), warnings };
+  const ledger = text.split(/<LEDGERBAL>/i)[1]?.split(/<\/LEDGERBAL>/i)[0];
+  const balanceRaw = ledger ? ofxTag(ledger, 'BALAMT') : null;
+  const balance = balanceRaw ? Number(balanceRaw.replace(/\s+/g, '').replace(',', '.')) : NaN;
+  const balanceDate = ledger ? parseStatementDate(ofxTag(ledger, 'DTASOF') ?? '') : null;
+  const sourceBalance = Number.isFinite(balance) && balanceDate ? { amount: round2(balance), date: balanceDate } : undefined;
+  return { format: 'ofx', lines, ...periodOf(lines), warnings, ...(sourceBalance ? { sourceBalance } : {}) };
 }
 
 // ----------------------------------------------------------------------------

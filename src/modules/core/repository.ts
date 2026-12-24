@@ -310,6 +310,7 @@ const DEFAULT_CATEGORY_TREE: CategorySeedSpec[] = [
     children: [
       { code: '7.1', name: 'Transferência Interna entre Contas' },
       { code: '7.2', name: 'Aplicação, Resgate e Amortização de Principal' },
+      { code: '7.3', name: 'Distribuição de Lucros' },
     ],
   },
   {
@@ -356,7 +357,7 @@ function seedCategoriesIntoSandbox(store: SandboxStore, tenantId: string, compan
         const childDirection: CategoryDirection =
           child.code === '8.1'
             ? 'inflow'
-            : child.code === '8.2'
+            : child.code === '8.2' || child.code === '7.3'
               ? 'outflow'
               : root.direction;
 

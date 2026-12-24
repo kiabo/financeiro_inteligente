@@ -1,0 +1,186 @@
+/** Spec 008, Parte 2: tipos de operação, linhas do extrato e decisões que viram lançamentos. */
+import { computeAccountBalances } from '../../core/repository';
+import type { Category, Company, FinancialAccount, Transaction } from '../../core/types';
+import { computeDreReport } from '../../health/healthEngine';
+import { OPERATION_TYPES, suggestOperationType } from '../operationTypes';
+import { matchStatementLines, parseOFX } from '../reconciliationEngine';
+import { buildStatementActions, type StatementActions } from '../reconciliationPlan';
+import { balanceDifference, selectNewLines, splitByStartDate } from '../statementLines';
+
+interface TestResult {
+  name: string;
+  passed: boolean;
+  details: string;
+}
+
+const company = (id: string, token: string): Company => ({
+  id, tenant_id: 't', group_id: null, legal_name: id, trade_name: null, cnpj: '11222333000181',
+  tax_regime: null, analytical_token: token, is_active: true, created_at: '', updated_at: '',
+});
+const account = (id: string, companyId: string, opening = 0): FinancialAccount => ({
+  id, tenant_id: 't', company_id: companyId, name: id, account_type: 'checking', institution_name: null, currency: 'BRL',
+  last_four: null, analytical_token: id, is_active: true, opening_balance: opening, opening_balance_date: '2026-12-01',
+  created_at: '', updated_at: '',
+});
+const category = (companyId: string, code: string, group: Category['group_type'], direction: Category['direction']): Category => ({
+  id: `${companyId}-${code}`, tenant_id: 't', company_id: companyId, parent_id: null, code, name: code,
+  group_type: group, direction, is_system: true, is_active: true, created_at: '', updated_at: '',
+});
+
+const COMPANIES = [company('e1', 'EMP_01'), company('e2', 'EMP_02')];
+const ASAAS = account('asaas', 'e1', 1000);
+const C6 = account('c6', 'e2', 500);
+const ACCOUNTS = [ASAAS, C6];
+const CATEGORIES = [
+  category('e1', '1.1', 'operational_revenue', 'inflow'),
+  category('e1', '2.2', 'tax_deduction', 'outflow'),
+  category('e1', '7.1', 'financial_movement', 'neutral'),
+];
+
+const tx = (over: Partial<Transaction>): Transaction => ({
+  id: 'x', tenant_id: 't', company_id: 'e1', account_id: 'asaas', destination_account_id: null, category_id: null,
+  product_service_id: null, project_id: null, transaction_type: 'expense', status: 'paid', description: 'Teste',
+  counterparty_name: null, amount: 0, competence_date: '2026-12-10', due_date: '2026-12-10', payment_date: '2026-12-10',
+  installment_group_id: null, installment_number: null, installment_total: null, is_recurring: false,
+  recurrence_frequency: null, notes: null, created_at: '', updated_at: '', ...over,
+});
+
+/** Imita `resolve_statement_line` (0010) em memória, para conferir o efeito no saldo e na DRE. */
+function apply(transactions: Transaction[], lineDate: string, actions: StatementActions): Transaction[] {
+  if (actions.resolution === 'ignore') return transactions;
+  const next = transactions.map((t) => {
+    const link = actions.link.find((l) => l.transaction_id === t.id);
+    if (!link) return t;
+    return {
+      ...t,
+      ...(link.settle ? { status: 'paid' as const, payment_date: lineDate } : {}),
+      ...(link.amount === undefined ? {} : { amount: link.amount }),
+    };
+  });
+  return [...next, ...actions.create.map((c, i) => tx({ ...c, id: `novo-${transactions.length + i}` }))];
+}
+
+const balance = (transactions: Transaction[], id: string) =>
+  computeAccountBalances(ACCOUNTS, transactions, COMPANIES, { scope: 'account', accountId: id })[0]?.current_balance;
+
+const dre = (transactions: Transaction[]) =>
+  computeDreReport({
+    transactions, categories: CATEGORIES, companies: COMPANIES, accounts: ACCOUNTS,
+    activeContext: { scope: 'all_independent' }, regime: 'competence', startDate: '2026-12-01', endDate: '2026-12-31',
+    compareStartDate: '2026-11-01', compareEndDate: '2026-11-30',
+  }).netResultCurrent;
+
+const line = (amount: number, date = '2026-12-10', description = 'PIX ENVIADO', fitId: string | null = null) => ({
+  index: 0, date, amount, description, fitId,
+});
+
+export function runExtratoTests(): TestResult[] {
+  const results: TestResult[] = [];
+  const check = (name: string, fn: () => void) => {
+    try {
+      fn();
+      results.push({ name, passed: true, details: '' });
+    } catch (err) {
+      results.push({ name, passed: false, details: err instanceof Error ? err.message : String(err) });
+    }
+  };
+  const expect = (got: unknown, want: unknown, what = '') => {
+    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`${what} esperava ${JSON.stringify(want)}, veio ${JSON.stringify(got)}`);
+  };
+
+  check('lista única de tipos e sugestão pelo texto e sinal (CA1)', () => {
+    expect(Object.keys(OPERATION_TYPES).length, 14);
+    expect(suggestOperationType('TARIFA MENSALIDADE', -10), 'account_fee');
+    expect(suggestOperationType('Taxa de boleto', -1.99), 'fee');
+    expect(suggestOperationType('PIX ENVIADO FULANO', -10), 'pix_sent');
+    expect(suggestOperationType('Cobrança recebida', 10), 'charge_receipt');
+    expect(suggestOperationType('Rendimento aplicação', 1), 'yield');
+    expect(suggestOperationType('APLICACAO CDB', -100), 'investment');
+    expect(suggestOperationType('xyz', -1), 'other');
+  });
+
+  check('reimportar o mesmo extrato ou um período sobreposto não repete linhas (CA3)', () => {
+    const tarifa = line(-5, '2026-12-03', 'Tarifa');
+    const first = selectNewLines([tarifa, tarifa, line(-7, '2026-12-04', 'Outra')], []);
+    expect(first.fresh.length, 3, 'duas linhas iguais no mesmo dia são duas:');
+    const stored = first.fresh.map((l) => ({ line_key: l.lineKey, line_date: l.date, amount: l.amount, description: l.description, fit_id: l.fitId }));
+    const again = selectNewLines([tarifa, tarifa, tarifa, line(-7, '2026-12-04', 'Outra'), line(-9, '2026-12-05', 'Nova')], stored);
+    expect(again.fresh.map((l) => l.amount), [-5, -9]);
+    expect(again.skipped, 3);
+  });
+
+  check('linhas gravadas antes da 0010 (sem chave) também não se repetem (CA3)', () => {
+    const legacy = [
+      { line_key: null, line_date: '2026-12-03', amount: -5, description: 'Tarifa', fit_id: null },
+      { line_key: null, line_date: '2026-12-02', amount: 9, description: 'A', fit_id: 'F1' },
+    ];
+    const out = selectNewLines([line(-5, '2026-12-03', '  TARIFA '), line(9, '2026-12-02', 'outro texto', 'F1')], legacy);
+    expect(out.fresh.length, 0);
+    expect(new Set(out.fresh.map((l) => l.lineKey)).size, 0);
+  });
+
+  check('linhas anteriores à data de início da conta ficam de fora (CA9)', () => {
+    const { kept, ignored } = splitByStartDate([line(1, '2026-11-30'), line(2, '2026-12-01')], '2026-12-01');
+    expect([kept.length, ignored], [1, 1]);
+    expect(splitByStartDate([line(1, '2020-01-01')], null).ignored, 0);
+  });
+
+  check('saldo do OFX é lido e comparado com o do sistema na mesma data (CA9)', () => {
+    const parsed = parseOFX(
+      '<OFX><BANKTRANLIST><STMTTRN><DTPOSTED>20261210<TRNAMT>-30.00<FITID>1<MEMO>x</STMTTRN></BANKTRANLIST>' +
+        '<LEDGERBAL><BALAMT>970,00<DTASOF>20261215</LEDGERBAL></OFX>'
+    );
+    expect(parsed.sourceBalance, { amount: 970, date: '2026-12-15' });
+    const txs = [tx({ amount: 30 }), tx({ id: 'y', amount: 100, payment_date: '2026-12-20', due_date: '2026-12-20' })];
+    expect(balanceDifference(ASAAS, txs, parsed.sourceBalance!), { system: 970, source: 970, difference: 0 });
+  });
+
+  check('transferência é um lançamento só, muda os dois saldos e não entra na DRE (CA4)', () => {
+    const out = buildStatementActions({ line: line(-300), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'transfer', otherAccountId: 'c6', description: 'Para o C6' } });
+    const after = apply([], '2026-12-10', out);
+    expect(after.length, 1);
+    expect([after[0]?.account_id, after[0]?.destination_account_id, after[0]?.category_id], ['asaas', 'c6', 'e1-7.1']);
+    expect([balance(after, 'asaas'), balance(after, 'c6'), dre(after)], [700, 800, 0]);
+
+    // O extrato da outra conta casa com a mesma transferência e não muda nada
+    const [match] = matchStatementLines([line(300, '2026-12-11', 'TED RECEBIDA')], after, 'c6');
+    expect([match?.status, match?.transactionId], ['exact_match', 'novo-0']);
+    const second = buildStatementActions({ line: line(300, '2026-12-11'), account: C6, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'link', transaction: after[0]!, mode: 'confirm', feeCategoryId: null } });
+    const final = apply(after, '2026-12-11', second);
+    expect([final.length, final[0]?.payment_date, balance(final, 'c6')], [1, '2026-12-10', 800]);
+  });
+
+  check('entrada marcada como transferência usa a outra conta como origem (CA4)', () => {
+    const out = buildStatementActions({ line: line(200), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'transfer', otherAccountId: 'c6', description: '' } });
+    const [t] = apply([], '2026-12-10', out);
+    expect([t?.company_id, t?.account_id, t?.destination_account_id, t?.description], ['e2', 'c6', 'asaas', 'PIX ENVIADO']);
+  });
+
+  check('ligar a um lançamento existente dá baixa e não cria outro (CA2)', () => {
+    const pending = tx({ id: 'p', transaction_type: 'income', status: 'pending', amount: 100, payment_date: null, category_id: 'e1-1.1' });
+    const out = buildStatementActions({ line: line(97), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'link', transaction: pending, mode: 'record_fee', feeCategoryId: 'e1-2.2' } });
+    const after = apply([pending], '2026-12-10', out);
+    expect([after.length, after[0]?.status, balance(after, 'asaas'), dre(after)], [2, 'paid', 1097, 97]);
+    const adjusted = apply([pending], '2026-12-10', buildStatementActions({ line: line(97), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'link', transaction: pending, mode: 'adjust_amount', feeCategoryId: null } }));
+    expect([adjusted.length, adjusted[0]?.amount], [1, 97]);
+  });
+
+  check('criar usa a data do extrato como competência; ignorar não cria nada (CA5)', () => {
+    const out = buildStatementActions({ line: line(-40, '2026-12-09'), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'create', description: 'Compra', categoryId: null, productId: null, projectId: null } });
+    const [t] = apply([], '2026-12-09', out);
+    expect([t?.transaction_type, t?.status, t?.amount, t?.competence_date, t?.payment_date], ['expense', 'paid', 40, '2026-12-09', '2026-12-09']);
+    expect(apply([], '2026-12-09', buildStatementActions({ line: line(-40), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'ignore' } })), []);
+  });
+
+  check('transferência exige outra conta', () => {
+    let refused = false;
+    try {
+      buildStatementActions({ line: line(-1), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'transfer', otherAccountId: 'asaas', description: '' } });
+    } catch {
+      refused = true;
+    }
+    expect(refused, true);
+  });
+
+  return results;
+}

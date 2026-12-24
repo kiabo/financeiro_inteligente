@@ -11,12 +11,12 @@ export interface StoredLine {
   fit_id: string | null;
 }
 
-const normalize = (s: string) =>
+export const normalizeStatementText = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 
 /** Sem identificador da fonte, a linha é reconhecida por data, valor e texto. */
 const baseKey = (date: string, amount: number, description: string, fitId: string | null) =>
-  fitId ? `fit:${fitId}` : `${date}|${amount.toFixed(2)}|${normalize(description)}`;
+  fitId ? `fit:${fitId}` : `${date}|${amount.toFixed(2)}|${normalizeStatementText(description)}`;
 
 /**
  * Separa as linhas ainda não guardadas. Linhas idênticas no mesmo dia contam uma a uma: se já há

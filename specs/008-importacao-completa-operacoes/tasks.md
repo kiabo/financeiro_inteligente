@@ -29,7 +29,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T13 — Parcela de empréstimo a partir da linha, com baixa em `debt_installments`. (CA8)
 - [x] T14 — Fatura do cartão em categorias, pagamento e desconto da garantia. (CA7)
 - [x] T15 — Sugestão de uma linha para a soma de vários lançamentos. (spec, regra 3)
-- [ ] T16 — Regras: "salvar como regra", aplicação na importação, lista para desativar. (CA2, CA3)
+- [x] T16 — Regras: "salvar como regra", aplicação na importação, lista para desativar. (CA2, CA3)
 - [ ] T17 — Teste de privacidade do extrato no contexto de IA e `docs/architecture.md`. (CA11)
 - [ ] T18 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 008`). **Pronto quando:** cada CA tem resultado, evidência e data. (CA1–CA11)
 
@@ -43,3 +43,4 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T13 (2026-12-24):** sem mudança no banco: a baixa usa `payDebtInstallment` (principal 7.2 + juros 8.2) e a linha é ligada aos dois; o que o banco cobrar acima da parcela vira encargo 8.2, e valor menor é recusado. São duas gravações: se a segunda falhar, a parcela fica baixada (não paga duas vezes) e a linha continua na fila, onde a sugestão por soma (T15) a liga aos lançamentos.
 - **T14 (2026-12-24):** a ação "Fatura do cartão" na linha do pagamento (ou do desconto da garantia) grava numa só operação a transferência para o cartão e as despesas por categoria; a soma precisa fechar com a linha. Fatura já lançada à mão continua sendo quitada por Transferência. O teste achou um resíduo de ponto flutuante no saldo ("-R$ 0,00"), corrigido em `computeAccountBalances`.
 - **T15 (2026-12-24):** sugestão por soma (2 a 6 lançamentos do mesmo sentido, até 5 dias de distância, soma exata). Sempre pede confirmação; não entra no "Confirmar exatas".
+- **T16 (2026-12-24):** regra por conta (sentido + trecho da descrição → categoria, conta de destino ou as duas), salva junto da decisão e aplicada só na importação, em linha sem nenhuma sugestão; o que ela cria fica marcado "Por regra" e a lista permite desativar e reativar. Linhas que já estavam na fila não são reprocessadas. Produto e projeto não entram na regra (a tabela não tem essas colunas).

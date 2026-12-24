@@ -437,7 +437,7 @@ export const PAID_BY_OTHER_COMPANY = 'Despesa paga por outra empresa';
 
 /** As duas pontas na conta que não pagou se anulam e nunca aparecem no extrato dela. */
 function isOffStatement(tx: Transaction, accountId: string): boolean {
-  if (tx.notes !== PAID_BY_OTHER_COMPANY) return false;
+  if (!tx.notes?.startsWith(PAID_BY_OTHER_COMPANY)) return false;
   return (tx.transaction_type === 'transfer' ? tx.destination_account_id : tx.account_id) === accountId;
 }
 

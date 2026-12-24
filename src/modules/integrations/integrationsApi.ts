@@ -1,12 +1,20 @@
 import { apiFetch, apiJson } from '../core/apiClient';
 import { createTransactionsBatch } from '../core/repository';
 import { getSupabaseClient, isSupabaseConfigured } from '../core/supabase';
-import type { FinancialAccount, Transaction } from '../core/types';
+import type { Category, FinancialAccount, Transaction } from '../core/types';
 import { fetchAllRows } from '../core/pagination';
 import { suggestOperationType } from './operationTypes';
-import { matchStatementLines, summarizeMatches, type ParsedStatement } from './reconciliationEngine';
+import {
+  matchStatementLines,
+  suggestSumMatches,
+  summarizeMatches,
+  type LineMatchResult,
+  type ParsedStatement,
+  type StatementLine,
+} from './reconciliationEngine';
 import type { StatementActions } from './reconciliationPlan';
-import { selectNewLines, splitByStartDate } from './statementLines';
+import { normalizeStatementText, selectNewLines, splitByStartDate } from './statementLines';
+import { planRuleActions, type NewStatementRule, type StatementRule } from './statementRules';
 import type {
   AutomationStatus,
   BackupLogRow,
@@ -182,7 +190,9 @@ export async function importStatement(params: {
   fileSha256: string;
   statement: ParsedStatement;
   transactions: readonly Transaction[];
-}): Promise<{ total: number; skippedDuplicates: number; beforeStart: number }> {
+  accounts: readonly FinancialAccount[];
+  categories: readonly Category[];
+}): Promise<{ total: number; skippedDuplicates: number; beforeStart: number; byRule: number; ruleFailures: number; rulesSkipped: boolean }> {
   const sb = requireSupabase();
   const { account, statement } = params;
   const [stored, linked] = await Promise.all([fetchAccountLines(account.id), fetchLinkedTransactionIds(account.id)]);
@@ -247,7 +257,95 @@ export async function importStatement(params: {
       throw new Error(error.message);
     }
   }
-  return { total: lines.length, skippedDuplicates: skipped, beforeStart: ignored };
+  // A importação já está gravada: erro nas regras não pode parecer falha de importação
+  const applied = await applyRules({ ...params, importId, lines, matches, linked })
+    .then((r) => ({ ...r, rulesSkipped: false }))
+    .catch(() => ({ byRule: 0, ruleFailures: 0, rulesSkipped: true }));
+  return { total: lines.length, skippedDuplicates: skipped, beforeStart: ignored, ...applied };
+}
+
+/** Aplica as regras do titular às linhas novas. Falha numa linha a deixa na fila, sem desfazer a importação. */
+async function applyRules(params: {
+  account: FinancialAccount;
+  accounts: readonly FinancialAccount[];
+  categories: readonly Category[];
+  transactions: readonly Transaction[];
+  importId: string;
+  lines: readonly StatementLine[];
+  matches: readonly LineMatchResult[];
+  linked: ReadonlySet<string>;
+}): Promise<{ byRule: number; ruleFailures: number }> {
+  const out = { byRule: 0, ruleFailures: 0 };
+  const rules = await fetchStatementRules();
+  if (!rules.some((r) => r.is_active)) return out;
+
+  const sb = requireSupabase();
+  const { data, error } = await fetchAllRows<{ id: string; line_index: number }, { message: string }>((from, to) =>
+    sb.from('reconciliation_items').select('id, line_index').eq('import_id', params.importId).order('line_index').range(from, to)
+  );
+  if (error) throw new Error(error.message);
+  const ids = new Map((data ?? []).map((r) => [r.line_index, r.id]));
+  const sums = suggestSumMatches(params.lines, params.matches, params.transactions, params.account.id, params.linked);
+
+  for (const [i, line] of params.lines.entries()) {
+    const id = ids.get(line.index);
+    if (!id) continue;
+    try {
+      const actions = planRuleActions({
+        line,
+        hasSuggestion: params.matches[i]?.status !== 'unmatched' || sums.has(line.index),
+        rules,
+        account: params.account,
+        accounts: params.accounts,
+        categories: params.categories,
+      });
+      if (!actions) continue;
+      await resolveStatementLine(id, actions);
+      out.byRule += 1;
+    } catch {
+      out.ruleFailures += 1;
+    }
+  }
+  return out;
+}
+
+export async function fetchStatementRules(): Promise<StatementRule[]> {
+  const sb = requireSupabase();
+  const { data, error } = await fetchAllRows<StatementRule, { message: string }>((from, to) =>
+    sb.from('statement_rules').select('*').order('created_at').order('id').range(from, to)
+  );
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+/** Cria a regra; a mesma conta, sentido e texto atualiza a que já existe. */
+export async function saveStatementRule(tenantId: string, rule: NewStatementRule): Promise<void> {
+  const sb = requireSupabase();
+  const matchText = normalizeStatementText(rule.match_text).slice(0, 200);
+  if (matchText.length < 3) throw new Error('O texto da regra precisa de ao menos 3 caracteres.');
+  // Lista fechada: o banco concede escrita só a estas colunas (migration 0010)
+  const columns = {
+    account_id: rule.account_id,
+    direction: rule.direction,
+    match_text: matchText,
+    operation_type: rule.operation_type,
+    category_id: rule.category_id,
+    other_account_id: rule.other_account_id,
+    is_active: true,
+  };
+  const { error } = await sb.from('statement_rules').insert({ tenant_id: tenantId, ...columns });
+  if (!error) return;
+  if (error.code !== '23505') throw new Error(error.message);
+  let query = sb.from('statement_rules').update(columns).eq('direction', columns.direction).eq('match_text', matchText);
+  query = columns.account_id ? query.eq('account_id', columns.account_id) : query.is('account_id', null);
+  const { error: updateError } = await query;
+  if (updateError) throw new Error(updateError.message);
+}
+
+export async function setStatementRuleActive(id: string, isActive: boolean): Promise<void> {
+  const sb = requireSupabase();
+  const { error } = await sb.from('statement_rules').update({ is_active: isActive }).eq('id', id);
+  if (error) throw new Error(error.message);
 }
 
 /** Grava a decisão sobre uma linha: lançamentos, ligações e resolução numa só transação (0010). */

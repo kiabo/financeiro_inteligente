@@ -13,6 +13,7 @@ import { OPERATION_TYPES, suggestOperationType } from '../operationTypes';
 import { matchStatementLines, parseOFX, suggestSumMatches } from '../reconciliationEngine';
 import { buildStatementActions, installmentSurcharge, natureCategoryId, STATEMENT_NATURES, type StatementActions } from '../reconciliationPlan';
 import { balanceDifference, selectNewLines, splitByStartDate } from '../statementLines';
+import { CREATED_BY_RULE, planRuleActions, type StatementRule } from '../statementRules';
 
 interface TestResult {
   name: string;
@@ -300,6 +301,37 @@ export async function runExtratoTests(): Promise<TestResult[]> {
     const lines = [line(-30), { ...line(-30), index: 1 }];
     const out = suggestSumMatches(lines, matchStatementLines(lines, txs, 'asaas'), txs, 'asaas');
     expect([out.size, out.get(0)], [1, ['a', 'b']]);
+  });
+
+  const rule = (over: Partial<StatementRule>): StatementRule => ({
+    id: 'r', account_id: 'asaas', direction: 'out', match_text: 'tarifa', operation_type: 'account_fee',
+    category_id: 'e1-4.1', other_account_id: null, is_active: true, ...over,
+  });
+  const byRule = (description: string, amount: number, rules: StatementRule[], hasSuggestion = false) =>
+    planRuleActions({ line: line(amount, '2026-12-10', description), hasSuggestion, rules, account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES });
+
+  check('regra cria o lançamento marcado, mas nunca quando há sugestão de um existente (CA2)', () => {
+    const out = byRule('TARIFA  Mensalidade', -12, [rule({})]);
+    const [t] = apply([], '2026-12-10', out!);
+    expect([t?.category_id, t?.amount, t?.notes], ['e1-4.1', 12, CREATED_BY_RULE]);
+    expect(byRule('TARIFA Mensalidade', -12, [rule({})], true), null);
+  });
+
+  check('regra respeita conta, sentido, desativação e prefere o texto mais específico', () => {
+    expect(byRule('tarifa', 12, [rule({})]), null, 'sentido:');
+    expect(byRule('tarifa', -12, [rule({ is_active: false })]), null, 'desativada:');
+    expect(byRule('tarifa', -12, [rule({ account_id: 'c6' })]), null, 'outra conta:');
+    const out = byRule('PIX para CDB Próprio', -50, [rule({ match_text: 'pix', operation_type: 'pix_sent' }), rule({ match_text: 'pix para cdb', category_id: null, other_account_id: 'c6', operation_type: 'transfer' })]);
+    const [t] = apply([], '2026-12-10', out!);
+    expect([t?.transaction_type, t?.destination_account_id], ['transfer', 'c6']);
+  });
+
+  check('regra de despesa de outra empresa mantém as duas marcas (CA6)', () => {
+    const out = byRule('tarifa', -12, [rule({ category_id: 'e2-4.2', other_account_id: 'c6' })]);
+    const after = apply([], '2026-12-10', out!);
+    expect(after.length, 2);
+    expect(after.every((t) => t.notes?.includes(CREATED_BY_RULE)), true);
+    expect(matchStatementLines([line(-12)], after, 'c6')[0]?.status, 'unmatched');
   });
 
   await (async () => {

@@ -23,8 +23,11 @@ import {
   fetchAccountLines,
   fetchLinkedTransactionIds,
   fetchStatementImports,
+  fetchStatementRules,
   importStatement,
   resolveStatementLine,
+  saveStatementRule,
+  setStatementRuleActive,
   sha256OfBytes,
 } from './integrationsApi';
 import { extractPdfText } from './ocrReceiptParser';
@@ -48,7 +51,8 @@ import {
   type StatementDecision,
   type StatementNature,
 } from './reconciliationPlan';
-import { balanceDifference } from './statementLines';
+import { balanceDifference, normalizeStatementText } from './statementLines';
+import { CREATED_BY_RULE, type StatementRule } from './statementRules';
 import type { BankStatementImport, ReconciliationItem } from './types';
 
 interface ReconciliationViewProps {
@@ -73,6 +77,8 @@ type Editor =
   | {
       kind: 'create';
       itemId: string;
+      saveRule: boolean;
+      ruleText: string;
       description: string;
       otherAccountId: string; // conta da empresa dona da despesa, quando não é a desta conta
       nature: StatementNature | '';
@@ -80,7 +86,7 @@ type Editor =
       productId: string;
       projectId: string;
     }
-  | { kind: 'transfer'; itemId: string; description: string; otherAccountId: string }
+  | { kind: 'transfer'; itemId: string; description: string; otherAccountId: string; saveRule: boolean; ruleText: string }
   | { kind: 'installment'; itemId: string; installmentId: string }
   | { kind: 'card_bill'; itemId: string; cardAccountId: string; competenceDate: string; parts: Array<{ categoryId: string; amount: string }> };
 
@@ -100,6 +106,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   const [imports, setImports] = useState<BankStatementImport[]>([]);
   const [items, setItems] = useState<ReconciliationItem[]>([]);
   const [linked, setLinked] = useState<Set<string>>(new Set());
+  const [rules, setRules] = useState<StatementRule[]>([]);
   const [filter, setFilter] = useState<Filter>('pending');
   const [busy, setBusy] = useState(false);
   const [busyItem, setBusyItem] = useState<string | null>(null);
@@ -128,16 +135,23 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
 
   const load = useCallback(async (id: string) => {
     if (!isSupabaseConfigured || !id) return;
-    const [allImports, lines, ids] = await Promise.all([fetchStatementImports(), fetchAccountLines(id), fetchLinkedTransactionIds(id)]);
+    const [allImports, lines, ids, allRules] = await Promise.all([
+      fetchStatementImports(),
+      fetchAccountLines(id),
+      fetchLinkedTransactionIds(id),
+      fetchStatementRules(),
+    ]);
     if (shownAccount.current !== id) return; // resposta de uma conta que já saiu da tela
     setImports(allImports.filter((i) => i.account_id === id));
     setItems(lines);
     setLinked(ids);
+    setRules(allRules.filter((r) => r.account_id === null || r.account_id === id));
   }, []);
 
   useEffect(() => {
     setItems([]);
     setImports([]);
+    setRules([]);
     setEditor(null);
     load(accountId).catch((err) => setFeedback({ tone: 'error', text: err instanceof Error ? err.message : 'Falha ao carregar o extrato.' }));
   }, [accountId, load]);
@@ -196,12 +210,16 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
         throw new Error(statement.warnings.join(' ') || 'Nenhuma movimentação encontrada no arquivo.');
       }
 
-      const out = await importStatement({ tenantId: session.userId, account, fileName: file.name, fileSha256: hash, statement, transactions });
+      const out = await importStatement({ tenantId: session.userId, account, fileName: file.name, fileSha256: hash, statement, transactions, accounts, categories });
+      if (out.byRule > 0) await onRefresh();
       await load(account.id);
       setFilter('pending');
       const notes = [
         out.skippedDuplicates > 0 ? `${out.skippedDuplicates} já importada(s) antes.` : '',
         out.beforeStart > 0 ? `${out.beforeStart} anterior(es) à data do saldo inicial da conta, deixada(s) de fora.` : '',
+        out.byRule > 0 ? `${out.byRule} resolvida(s) pelas suas regras.` : '',
+        out.rulesSkipped ? 'As regras não puderam ser aplicadas desta vez; as linhas continuam a classificar.' : '',
+        out.ruleFailures > 0 ? `${out.ruleFailures} com regra que não pôde ser aplicada; continuam a classificar.` : '',
         ...statement.warnings,
       ]
         .filter(Boolean)
@@ -245,6 +263,36 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
       operation_type: 'loan',
       link: ids.map((id) => ({ transaction_id: id, settle: false })),
       create: extra,
+    });
+  };
+
+  // Guarda a decisão como regra, para as próximas importações
+  const resolveAndRemember = async (item: ReconciliationItem, current: Extract<Editor, { kind: 'create' | 'transfer' }>) => {
+    if (current.saveRule && normalizeStatementText(current.ruleText).length < 3) {
+      throw new Error('O texto da regra precisa de ao menos 3 caracteres.');
+    }
+    await resolve(
+      item,
+      current.kind === 'transfer'
+        ? { kind: 'transfer', otherAccountId: current.otherAccountId, description: current.description }
+        : {
+            kind: 'create',
+            description: current.description,
+            categoryId: current.categoryId || null,
+            productId: current.productId || null,
+            projectId: current.projectId || null,
+            otherAccountId: current.otherAccountId || undefined,
+          }
+    );
+    if (!current.saveRule) return;
+    await saveStatementRule(session.userId, {
+      account_id: accountId,
+      direction: item.amount > 0 ? 'in' : 'out',
+      match_text: current.ruleText,
+      operation_type:
+        current.kind === 'transfer' ? 'transfer' : ((item.operation_type as OperationType | null) ?? suggestOperationType(item.description, item.amount)),
+      category_id: current.kind === 'create' ? current.categoryId || null : null,
+      other_account_id: current.otherAccountId || null,
     });
   };
 
@@ -422,7 +470,12 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
 
                       <div className="flex flex-wrap gap-2">
                         {item.resolution !== 'pending' ? (
-                          <StatusChip variant="neutral">{RESOLUTION_LABEL[item.resolution]}</StatusChip>
+                          <>
+                            <StatusChip variant="neutral">{RESOLUTION_LABEL[item.resolution]}</StatusChip>
+                            {txById.get(item.resolved_transaction_id ?? '')?.notes?.includes(CREATED_BY_RULE) && (
+                              <StatusChip variant="neutral">Por regra</StatusChip>
+                            )}
+                          </>
                         ) : (
                           <>
                             {sum.length > 0 && (
@@ -448,7 +501,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                               </>
                             )}
                             {otherAccounts.length > 0 && (
-                              <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setEditor({ kind: 'transfer', itemId: item.id, description: item.description, otherAccountId: '' })}>
+                              <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setEditor({ kind: 'transfer', itemId: item.id, description: item.description, otherAccountId: '', saveRule: false, ruleText: normalizeStatementText(item.description) })}>
                                 <ArrowLeftRight className="h-3.5 w-3.5" />
                                 Transferência
                               </Button>
@@ -489,7 +542,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 Fatura do cartão
                               </Button>
                             )}
-                            <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setEditor({ kind: 'create', itemId: item.id, description: item.description, otherAccountId: '', nature: '', categoryId: '', productId: '', projectId: '' })}>
+                            <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setEditor({ kind: 'create', saveRule: false, ruleText: normalizeStatementText(item.description), itemId: item.id, description: item.description, otherAccountId: '', nature: '', categoryId: '', productId: '', projectId: '' })}>
                               <Plus className="h-3.5 w-3.5" />
                               Criar lançamento
                             </Button>
@@ -685,6 +738,29 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                               </>
                             )}
                           </div>
+                          {(editor.kind === 'create' || editor.kind === 'transfer') && (
+                            <div className="space-y-2">
+                              <label className="flex items-center gap-2 text-[13px]">
+                                <input
+                                  type="checkbox"
+                                  checked={editor.saveRule}
+                                  disabled={editor.kind === 'create' && !editor.categoryId}
+                                  onChange={(e) => setEditor({ ...editor, saveRule: e.target.checked })}
+                                />
+                                Salvar como regra para as próximas importações desta conta
+                                {editor.kind === 'create' && !editor.categoryId && <span className="text-[11px] text-[#72787D]">(escolha a categoria)</span>}
+                              </label>
+                              {editor.saveRule && (
+                                <div className="space-y-1">
+                                  <Label htmlFor={`rule-${item.id}`}>Quando a descrição contiver</Label>
+                                  <Input id={`rule-${item.id}`} value={editor.ruleText} onChange={(e) => setEditor({ ...editor, ruleText: e.target.value })} />
+                                  <p className="text-[11px] text-[#72787D]">
+                                    Deixe só a parte que se repete. A regra guarda a categoria ou a conta, e não age quando já existe um lançamento parecido.
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          )}
                           <div className="flex justify-end gap-2">
                             <Button size="sm" variant="ghost" onClick={() => setEditor(null)}>
                               Cancelar
@@ -699,31 +775,18 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                   (!editor.cardAccountId || billRemaining(item.amount) !== 0 || editor.parts.some((p) => !p.categoryId)))
                               }
                               onClick={() =>
-                                void run(item.id, () =>
-                                  editor.kind === 'installment'
-                                    ? payInstallment(item, editor.installmentId)
-                                    : resolve(
-                                        item,
-                                        editor.kind === 'card_bill'
-                                          ? {
-                                              kind: 'card_bill',
-                                              cardAccountId: editor.cardAccountId,
-                                              competenceDate: editor.competenceDate,
-                                              parts: editor.parts.map((p) => ({ categoryId: p.categoryId || null, amount: toDecimal(p.amount) })),
-                                            }
-                                          :
-                                        editor.kind === 'transfer'
-                                          ? { kind: 'transfer', otherAccountId: editor.otherAccountId, description: editor.description }
-                                          : {
-                                              kind: 'create',
-                                              description: editor.description,
-                                              categoryId: editor.categoryId || null,
-                                              productId: editor.productId || null,
-                                              projectId: editor.projectId || null,
-                                              otherAccountId: editor.otherAccountId || undefined,
-                                            }
-                                      )
-                                )
+                                void run(item.id, () => {
+                                  if (editor.kind === 'installment') return payInstallment(item, editor.installmentId);
+                                  if (editor.kind === 'card_bill') {
+                                    return resolve(item, {
+                                      kind: 'card_bill',
+                                      cardAccountId: editor.cardAccountId,
+                                      competenceDate: editor.competenceDate,
+                                      parts: editor.parts.map((p) => ({ categoryId: p.categoryId || null, amount: toDecimal(p.amount) })),
+                                    });
+                                  }
+                                  return resolveAndRemember(item, editor);
+                                })
                               }
                             >
                               {editor.kind === 'card_bill'
@@ -743,6 +806,34 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
               })}
             </div>
           </div>
+        )}
+
+        {rules.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Regras desta conta</CardTitle>
+              <CardDescription>Aplicadas às linhas novas de cada importação.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2 pt-0">
+              {rules.map((r) => {
+                const category = categories.find((c) => c.id === r.category_id);
+                const other = accounts.find((a) => a.id === r.other_account_id);
+                return (
+                  <div key={r.id} className={cn('flex flex-wrap items-center justify-between gap-2 text-[13px]', !r.is_active && 'opacity-60')}>
+                    <span className="min-w-0">
+                      {r.direction === 'in' ? 'Entrada' : 'Saída'} com “{r.match_text}” →{' '}
+                      {[category && `${category.code} ${category.name}`, other && `${category ? 'paga para' : 'transferência com'} ${accountLabel(other)}`]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(null, () => setStatementRuleActive(r.id, !r.is_active))}>
+                      {r.is_active ? 'Desativar' : 'Reativar'}
+                    </Button>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
         )}
       </SandboxGate>
     </div>

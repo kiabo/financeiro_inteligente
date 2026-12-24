@@ -14,7 +14,7 @@
 | `server.ts`, `server/` | Express: `/api/cfo/*`, `/api/mcp`, webhooks, automação; `authMiddleware` valida o JWT |
 | `server/integrations/` | `webhookRoutes`, `webhooks/` (adaptadores Asaas, Mercado Pago, Stripe, JSON custom), `history/` + `historyRoutes` (importação de histórico por API), `dbBackup/` (backup do banco e uso do plano), `authz.ts`, `alerts/`, `google/`, `backupService`, `dailyJobs` |
 | `server/crypto/secretBox.ts` | AES-256-GCM para credenciais e backups |
-| `supabase/migrations/` | `0001`…`0010`, aplicadas manualmente |
+| `supabase/migrations/` | `0001`…`0011`, aplicadas manualmente |
 | `deploy/receive.sh`, `Dockerfile`, `.github/workflows/deploy.yml` | Pipeline de deploy |
 | `scripts/` | Testes (`run-tests.ts`) e restauração de backup |
 
@@ -62,6 +62,13 @@ Conciliação Bancária, toda no navegador com RLS (`src/modules/integrations/`)
 - **Automação:** o casamento (`reconciliationEngine.ts`, um para um ou pela soma) é só sugestão. Sozinhas agem apenas as regras do titular (`statement_rules`, `statementRules.ts`), na importação e em linha sem sugestão.
 - **DRE e saldo:** transferências e o grupo de movimentação financeira (7.x) ficam fora da DRE. Despesa de outra empresa = transferência + despesa na conta dela, marcadas na observação para não serem sugeridas no extrato dessa conta.
 - **Privacidade:** descrições de extrato podem ter nomes; ficam no banco com RLS e entram só na lista de termos proibidos do contexto de IA (CA11).
+
+## Empresas e Pessoal (spec 012)
+O titular tem um perfil **Pessoal** (linha de `companies` com `kind = 'personal'`, CPF no lugar do CNPJ, token `PES_01`, um por login). As duas visões nunca se somam.
+- **Separação:** uma função só, `splitWorkspace` (`core/workspaceSpace.ts`), usada no navegador (telas, ponte MCP, análise diária) e no servidor (`loadTenantWorkspace`, de onde saem MCP, e-mail, WhatsApp e agenda). O cofre vai inteiro, porque é a lista de termos proibidos. O backup cifrado usa `selectTenantRows` e leva tudo, por ser cópia de segurança.
+- **Defesas:** a ponte MCP recusa contexto do Pessoal, o alerta de análise crítica ignora `PES_01` e a leitura de recibo recusa o perfil.
+- **CFO Virtual:** no Pessoal o contexto leva `profile: 'personal'`, o servidor acrescenta a instrução de pessoa física e a análise é gravada com `PES_01`. CPF e nomes são trocados por tokens.
+- **Movimentos entre os lados:** declarados uma vez (`core/crossMovements.ts`), viram lançamentos com o mesmo `cross_movement_id`; o banco exclui e corrige em conjunto. `off_statement` marca as pontas do lado cujo banco não se moveu, que nunca são sugeridas no extrato.
 
 ## Rotinas diárias
 `server/integrations/dailyJobs.ts`, a partir das 7h (America/Sao_Paulo), só com `ENABLE_INTERNAL_SCHEDULER=true`

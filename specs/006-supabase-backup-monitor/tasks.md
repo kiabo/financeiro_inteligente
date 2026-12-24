@@ -64,7 +64,7 @@ Regras duras: a connection string e a senha do banco nunca são lidas, impressas
 - [x] T13 — **(usuário)** Aplicar `0009_alertas_backup_uso.sql` no SQL Editor do Supabase; criar `/opt/financeiro-inteligente/backups` com dono `1000:1000`; colocar `SUPABASE_DB_URL` e `OWNER_TENANT_ID` no `/opt/financeiro-inteligente/env/main.env` (e `DB_BACKUP_HOUR=3` se quiser explícito).
   **Pronto quando:** você confirma os três passos. (CA1, CA5, CA6, CA7, CA8)
 
-- [ ] T14 — Publicar: `npx tsc --noEmit && npm test && npm run build` verdes, PR para `dev`, merge, promoção `dev` → `main` e deploy acompanhado (o primeiro build baixa o cliente do PostgreSQL; pode demorar mais).
+- [x] T14 — Publicar: `npx tsc --noEmit && npm test && npm run build` verdes, PR para `dev`, merge, promoção `dev` → `main` e deploy acompanhado (o primeiro build baixa o cliente do PostgreSQL; pode demorar mais).
   **Pronto quando:** o deploy da `main` termina com sucesso e o cfo responde 200 com a aba nova visível. (todos)
 
 - [ ] T15 — Verificação final no **cfo** contra todos os critérios (`/sdd-verify 006`): números da aba × painel do Supabase (CA4); "Fazer backup do banco agora" cria arquivo no VPS e no Drive (CA1, CA8); arquivo cifrado ilegível (CA3); `deploy/restore-test.sh` com contagens iguais (CA2); senha ausente de logs e da imagem (CA7);
@@ -72,6 +72,7 @@ Regras duras: a connection string e a senha do banco nunca são lidas, impressas
   **Pronto quando:** o "Registro de verificação" tem cada CA com resultado, evidência e data; spec, plan e tasks `concluído`. (CA1–CA8)
 
 ## Notas de execução
+- **T15 (parcial, 2026-12-24):** CA2 ok (`deploy/restore-test.sh`, 11 tabelas iguais; antes foi preciso corrigir o `EAGAIN` do decifrador e criar `citext` no banco temporário); CA3 e CA7 ok; CA6 visto numa falha real do Drive (e-mail enviado, WhatsApp falhou com `Connection Closed`). CA1: primeiro arquivo criado; falta o do dia seguinte e a retenção. CA4: falta comparar com o painel do Supabase. CA5: não testado no cfo. **CA8 falhou:** `Google OAuth: Bad Request`; o usuário precisa reconectar o Google. A aba mostra "Google Drive conectado" mesmo com a integração em erro (a corrigir).
 - **T13 (2026-12-24):** migration 0009 aplicada pelo agente no SQL Editor, a pedido do usuário, e conferida; pasta `backups` criada e `receive.sh` instalado atualizado (cópia `.bak-20261224`); `OWNER_TENANT_ID` gravado pelo agente; `SUPABASE_DB_URL` gravada pelo próprio usuário (senha do banco redefinida), via pooler em modo sessão.
 - **T11:** a aba "Banco e backups" só aparece para `owner`/`admin` **com Supabase configurado no navegador**; no modo de demonstração ela some (não mostra erro nem "não configurado"). O texto da tela não cita nomes de variáveis de ambiente (constituição nº 8); os nomes ficam em `docs/` e `.env.example`.
 - **T09 (desvio do plano):** o agendador do backup do banco ficou num arquivo próprio (`startDbBackupScheduler` em `dbBackupContext.ts`, chamado em `server.ts` ao lado do `startInternalScheduler`) em vez de dentro do `dailyJobs.ts`. Evita dependência circular (`dailyJobs` ↔ alertas) e mantém o horário das 03:00 separado das rotinas das 07:00. O comportamento planejado é o mesmo.

@@ -11,7 +11,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 
 ## Parte 1 — Base (vai para produção sozinha, sem mudança no banco)
 - [x] T01 — Carregar `transactions` em páginas de 1.000 no navegador e nas leituras do servidor que somam valores. Teste antes. **Pronto quando:** o teste com mais de 1.000 lançamentos devolve todos. (CA10)
-- [ ] T02 — `updateTransaction` (categoria, competência, descrição) e ação "Editar" em Fluxo & Lançamentos. **Pronto quando:** editar a competência muda o mês na DRE; teste verde.
+- [x] T02 — `updateTransaction` (categoria, competência, descrição) e ação "Editar" em Fluxo & Lançamentos. **Pronto quando:** editar a competência muda o mês na DRE; teste verde.
 - [ ] T03 — Publicar a Parte 1 (`dev` → `main`). **Pronto quando:** deploy com sucesso e edição vista no cfo.
 
 ## Parte 2 — Extrato em duas camadas e transferência

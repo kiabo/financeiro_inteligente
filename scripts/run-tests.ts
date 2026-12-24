@@ -33,6 +33,7 @@ import { runCpfPrivacyTests } from '../src/modules/vault/__tests__/cpf.test.ts';
 
 import { runPersonalProfileTests } from '../src/modules/core/__tests__/personalProfile.test.ts';
 import { runPersonalResultTests } from '../src/modules/core/__tests__/personalResult.test.ts';
+import { runCrossMovementTests } from '../src/modules/core/__tests__/crossMovements.test.ts';
 
 interface Result {
   name: string;
@@ -66,6 +67,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Separação Empresas × Pessoal (spec 012)', runWorkspaceSpaceTests],
   ['Perfil Pessoal e categorias (spec 012)', runPersonalProfileTests],
   ['Resultado e regras no Pessoal (spec 012)', runPersonalResultTests],
+  ['Movimentos entre empresa e Pessoal (spec 012)', runCrossMovementTests],
   ['CPF fora da IA (spec 012)', runCpfPrivacyTests],
   ['Pessoal fora do MCP e dos avisos (spec 012)', runPersonalSeparationTests],
 ];

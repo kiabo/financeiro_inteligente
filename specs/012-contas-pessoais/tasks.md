@@ -25,9 +25,10 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T09 — `PersonalSettingsView`: criar o perfil, contas e categorias. **Pronto quando:** perfil, conta corrente, cartão, investimento e uma categoria nova funcionam na demonstração local. (CA1)
 - [x] T10 — Visão Geral, Lançamentos, Dívidas e Conciliação no Pessoal: resultado sem a movimentação financeira (7.x), textos sem "empresa", naturezas entre sócios só em Empresas, regras salvas presas ao lado em que nasceram. Teste antes para o cálculo. **Pronto quando:** lançamento, parcela de empréstimo e extrato de teste funcionam no Pessoal sem alterar as empresas. (CA2)
 - [ ] T11 — Publicar as Partes 1 e 2 (`dev` → `main`). **Pronto quando:** deploy com sucesso; CA1 e CA2 vistos no cfo com perfil "ZZ Teste". (CA1, CA2)
+  > 2026-12-24: publicado em `dev` e `main` (deploy ok); no cfo, Empresas inalterada e a visão Pessoal pede a criação do perfil. Falta o usuário criar o perfil (CPF não é digitado pelo agente) para fechar CA1 e CA2.
 
 ## Parte 3 — Movimentos entre empresa e Pessoal
-- [ ] T12 — `crossMovements.ts` (`buildCrossMovement`). Teste antes, um caso por linha da tabela, passando por DRE e saldo. **Pronto quando:** cada caso produz os lados e categorias do plano. (CA3)
+- [x] T12 — `crossMovements.ts` (`buildCrossMovement`). Teste antes, um caso por linha da tabela, passando por DRE e saldo. **Pronto quando:** cada caso produz os lados e categorias do plano. (CA3)
 - [ ] T13 — Declaração manual (`CrossMovementModal`) nas duas visões, gravação num único `insert`, aviso ao excluir lançamento, empresa ou perfil com pontas ligadas (com a contagem). **Pronto quando:** declarar, corrigir o valor e excluir não deixa lado sobrando. (CA3)
 - [ ] T14 — Declaração pela linha do extrato, dos dois lados; `off_statement` nunca é sugerido. Teste antes. **Pronto quando:** importar os dois extratos sugere ligar o lançamento espelhado e nada é duplicado. (CA3, CA4)
 
@@ -47,3 +48,4 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T08 (2026-12-24):** Feito junto com a T09. Regra das telas em core/routes.ts (testada); seletor no topo, lembrado no navegador.
 - **T09 (2026-12-24):** Conferido na demonstração local (perfil, corrente, cartão, investimento, categoria nova) e a visão Empresas não mudou.
 - **T10 (2026-12-24):** Conferido na demonstração local: despesa, empréstimo e baixa de parcela no Pessoal (principal fora do resultado) sem mudar as empresas. Conciliação depende do banco: regras por lado cobertas por teste; textos ajustados.
+- **T12 (2026-12-24):** Um caso por linha da tabela, conferindo DRE, resultado pessoal e saldos (core/__tests__/crossMovements.test.ts).

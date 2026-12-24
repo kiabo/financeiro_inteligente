@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from './components/ui/button';
 import { getTodayISO } from './lib/utils';
 import {
@@ -23,6 +23,7 @@ import { APP_NAME } from './modules/core/brand';
 import { DEFAULT_SECTION, SECTION_TITLES, pathFromSection, sectionFromPath } from './modules/core/routes';
 import type { ActiveContext, AppSection, AuthSessionState } from './modules/core/types';
 import { CashFlowView } from './modules/core/views/CashFlowView';
+import { splitWorkspace } from './modules/core/workspaceSpace';
 import { OverviewView } from './modules/core/views/OverviewView';
 import {
   DebtsTaxesView,
@@ -65,6 +66,8 @@ export default function App(): React.JSX.Element {
   const [session, setSession] = useState<AuthSessionState | null>(null);
   const [initializing, setInitializing] = useState(true);
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(EMPTY_SNAPSHOT);
+  // Spec 012: as telas só recebem o recorte da visão; MCP e análise automática são sempre das empresas
+  const business = useMemo(() => splitWorkspace(snapshot, 'business'), [snapshot]);
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
@@ -222,21 +225,21 @@ export default function App(): React.JSX.Element {
 
   // Ponte MCP: mantém contexto anonimizado e hashes de chaves sincronizados + importa simulações
   useEffect(() => {
-    if (!session?.mfaVerified || snapshot.companies.length === 0) return;
+    if (!session?.mfaVerified || business.companies.length === 0) return;
 
     const runSync = async () => {
       try {
         await syncMcpContextBridge({
           tenantId: session.userId,
-          workspace: snapshot,
+          workspace: business,
           activeContext,
           tokens: snapshot.mcpTokens,
         });
         const imported = await pullAndPersistMcpUpdates({
           tenantId: session.userId,
           userEmail: session.email,
-          companies: snapshot.companies,
-          productsServices: snapshot.productsServices,
+          companies: business.companies,
+          productsServices: business.productsServices,
         });
         if (imported > 0) {
           void refreshWorkspace();
@@ -253,14 +256,14 @@ export default function App(): React.JSX.Element {
       void runSync();
     }, 15000);
     return () => clearInterval(timer);
-  }, [session, snapshot, activeContext, refreshWorkspace]);
+  }, [session, snapshot, business, activeContext, refreshWorkspace]);
 
   // Geração agendada (1x ao dia na abertura) quando configurada pelo usuário
   useEffect(() => {
     if (
       !session?.mfaVerified ||
       autoCadence !== 'daily_open' ||
-      snapshot.companies.length === 0
+      business.companies.length === 0
     ) {
       return;
     }
@@ -277,7 +280,7 @@ export default function App(): React.JSX.Element {
         await runCfoStrategicAnalysis({
           tenantId: session.userId,
           userEmail: session.email,
-          workspace: snapshot,
+          workspace: business,
           activeContext,
           regime: 'cash',
         });
@@ -292,7 +295,7 @@ export default function App(): React.JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [session, autoCadence, snapshot, activeContext, refreshWorkspace]);
+  }, [session, autoCadence, business, activeContext, refreshWorkspace]);
 
   const handleLogout = async () => {
     if (session) {
@@ -331,12 +334,14 @@ export default function App(): React.JSX.Element {
     return <LoginScreen onAuthenticated={(authSession) => setSession(authSession)} />;
   }
 
+  const view = business;
+
   return (
     <AppShell
       session={session}
-      groups={snapshot.groups}
-      companies={snapshot.companies}
-      accounts={snapshot.accounts}
+      groups={view.groups}
+      companies={view.companies}
+      accounts={view.accounts}
       activeContext={activeContext}
       activeSection={activeSection}
       isDark={isDark}
@@ -350,17 +355,17 @@ export default function App(): React.JSX.Element {
         open={receiptOpen}
         onOpenChange={setReceiptOpen}
         session={session}
-        companies={snapshot.companies}
-        accounts={snapshot.accounts}
-        categories={snapshot.categories}
-        productsServices={snapshot.productsServices}
-        projects={snapshot.projects}
+        companies={view.companies}
+        accounts={view.accounts}
+        categories={view.categories}
+        productsServices={view.productsServices}
+        projects={view.projects}
         vault={snapshot.vault}
         defaultCompanyId={
           activeContext.scope === 'company'
             ? activeContext.companyId
             : activeContext.scope === 'account'
-              ? snapshot.accounts.find((a) => a.id === activeContext.accountId)?.company_id ?? null
+              ? view.accounts.find((a) => a.id === activeContext.accountId)?.company_id ?? null
               : null
         }
         onCreated={refreshWorkspace}
@@ -396,12 +401,12 @@ export default function App(): React.JSX.Element {
           {activeSection === 'overview' && (
             <OverviewView
               session={session}
-              groups={snapshot.groups}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              productsServices={snapshot.productsServices}
-              projects={snapshot.projects}
-              transactions={snapshot.transactions}
+              groups={view.groups}
+              companies={view.companies}
+              accounts={view.accounts}
+              productsServices={view.productsServices}
+              projects={view.projects}
+              transactions={view.transactions}
               vault={snapshot.vault}
               activeContext={activeContext}
               onNavigate={navigate}
@@ -413,19 +418,19 @@ export default function App(): React.JSX.Element {
           {activeSection === 'health' && (
             <HealthCommandCenterView
               session={session}
-              groups={snapshot.groups}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              categories={snapshot.categories}
-              productsServices={snapshot.productsServices}
-              projects={snapshot.projects}
-              projectForecastItems={snapshot.projectForecastItems}
-              transactions={snapshot.transactions}
-              debts={snapshot.debts}
-              debtInstallments={snapshot.debtInstallments}
-              taxObligations={snapshot.taxObligations}
+              groups={view.groups}
+              companies={view.companies}
+              accounts={view.accounts}
+              categories={view.categories}
+              productsServices={view.productsServices}
+              projects={view.projects}
+              projectForecastItems={view.projectForecastItems}
+              transactions={view.transactions}
+              debts={view.debts}
+              debtInstallments={view.debtInstallments}
+              taxObligations={view.taxObligations}
               vault={snapshot.vault}
-              aiInsights={snapshot.aiInsights}
+              aiInsights={view.aiInsights}
               activeContext={activeContext}
               onNavigate={navigate}
               onRefresh={refreshWorkspace}
@@ -435,8 +440,8 @@ export default function App(): React.JSX.Element {
           {activeSection === 'ai_cfo' && (
             <AiCfoView
               session={session}
-              workspace={snapshot}
-              aiInsights={snapshot.aiInsights}
+              workspace={view}
+              aiInsights={view.aiInsights}
               activeContext={activeContext}
               onRefresh={refreshWorkspace}
               onNavigate={navigate}
@@ -447,11 +452,11 @@ export default function App(): React.JSX.Element {
 
           {activeSection === 'dre' && (
             <DreView
-              groups={snapshot.groups}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              categories={snapshot.categories}
-              transactions={snapshot.transactions}
+              groups={view.groups}
+              companies={view.companies}
+              accounts={view.accounts}
+              categories={view.categories}
+              transactions={view.transactions}
               activeContext={activeContext}
               onNavigate={navigate}
             />
@@ -460,12 +465,12 @@ export default function App(): React.JSX.Element {
           {activeSection === 'debts_taxes' && (
             <DebtsTaxesView
               session={session}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              transactions={snapshot.transactions}
-              debts={snapshot.debts}
-              debtInstallments={snapshot.debtInstallments}
-              taxObligations={snapshot.taxObligations}
+              companies={view.companies}
+              accounts={view.accounts}
+              transactions={view.transactions}
+              debts={view.debts}
+              debtInstallments={view.debtInstallments}
+              taxObligations={view.taxObligations}
               activeContext={activeContext}
               onRefresh={refreshWorkspace}
               onNavigate={navigate}
@@ -475,13 +480,13 @@ export default function App(): React.JSX.Element {
           {activeSection === 'transactions' && (
             <CashFlowView
               session={session}
-              groups={snapshot.groups}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              categories={snapshot.categories}
-              productsServices={snapshot.productsServices}
-              projects={snapshot.projects}
-              transactions={snapshot.transactions}
+              groups={view.groups}
+              companies={view.companies}
+              accounts={view.accounts}
+              categories={view.categories}
+              productsServices={view.productsServices}
+              projects={view.projects}
+              transactions={view.transactions}
               activeContext={activeContext}
               onRefresh={refreshWorkspace}
               onNavigateHierarchy={() => navigate('hierarchy')}
@@ -491,14 +496,14 @@ export default function App(): React.JSX.Element {
           {activeSection === 'projects' && (
             <ProjectsView
               session={session}
-              groups={snapshot.groups}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              categories={snapshot.categories}
-              productsServices={snapshot.productsServices}
-              projects={snapshot.projects}
-              forecastItems={snapshot.projectForecastItems}
-              transactions={snapshot.transactions}
+              groups={view.groups}
+              companies={view.companies}
+              accounts={view.accounts}
+              categories={view.categories}
+              productsServices={view.productsServices}
+              projects={view.projects}
+              forecastItems={view.projectForecastItems}
+              transactions={view.transactions}
               activeContext={activeContext}
               onRefresh={refreshWorkspace}
               onNavigateHierarchy={() => navigate('hierarchy')}
@@ -508,10 +513,10 @@ export default function App(): React.JSX.Element {
           {activeSection === 'catalog' && (
             <CatalogView
               session={session}
-              groups={snapshot.groups}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              productsServices={snapshot.productsServices}
+              groups={view.groups}
+              companies={view.companies}
+              accounts={view.accounts}
+              productsServices={view.productsServices}
               activeContext={activeContext}
               onRefresh={refreshWorkspace}
               onNavigateHierarchy={() => navigate('hierarchy')}
@@ -521,10 +526,10 @@ export default function App(): React.JSX.Element {
           {activeSection === 'hierarchy' && (
             <HierarchySettingsView
               session={session}
-              groups={snapshot.groups}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              transactions={snapshot.transactions}
+              groups={view.groups}
+              companies={view.companies}
+              accounts={view.accounts}
+              transactions={view.transactions}
               onRefresh={refreshWorkspace}
             />
           )}
@@ -532,11 +537,11 @@ export default function App(): React.JSX.Element {
           {activeSection === 'vault' && (
             <PrivacyVaultView
               session={session}
-              groups={snapshot.groups}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              productsServices={snapshot.productsServices}
-              transactions={snapshot.transactions}
+              groups={view.groups}
+              companies={view.companies}
+              accounts={view.accounts}
+              productsServices={view.productsServices}
+              transactions={view.transactions}
               vault={snapshot.vault}
               onRefresh={refreshWorkspace}
             />
@@ -545,7 +550,7 @@ export default function App(): React.JSX.Element {
           {activeSection === 'mcp_settings' && (
             <McpSettingsView
               session={session}
-              workspace={snapshot}
+              workspace={view}
               mcpTokens={snapshot.mcpTokens}
               mcpCallLogs={snapshot.mcpCallLogs}
               activeContext={activeContext}
@@ -557,10 +562,10 @@ export default function App(): React.JSX.Element {
           {activeSection === 'integrations' && (
             <IntegrationsHubView
               session={session}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              categories={snapshot.categories}
-              productsServices={snapshot.productsServices}
+              companies={view.companies}
+              accounts={view.accounts}
+              categories={view.categories}
+              productsServices={view.productsServices}
               onRefresh={refreshWorkspace}
             />
           )}
@@ -568,14 +573,14 @@ export default function App(): React.JSX.Element {
           {activeSection === 'reconciliation' && (
             <ReconciliationView
               session={session}
-              debts={snapshot.debts}
-              debtInstallments={snapshot.debtInstallments}
-              companies={snapshot.companies}
-              accounts={snapshot.accounts}
-              categories={snapshot.categories}
-              productsServices={snapshot.productsServices}
-              projects={snapshot.projects}
-              transactions={snapshot.transactions}
+              debts={view.debts}
+              debtInstallments={view.debtInstallments}
+              companies={view.companies}
+              accounts={view.accounts}
+              categories={view.categories}
+              productsServices={view.productsServices}
+              projects={view.projects}
+              transactions={view.transactions}
               onRefresh={refreshWorkspace}
             />
           )}

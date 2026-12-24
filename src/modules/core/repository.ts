@@ -1,4 +1,5 @@
-import { addMonthsISO, getTodayISO, normalizeCNPJ } from '../../lib/utils';
+import { addMonthsISO, getTodayISO, isValidCPF, normalizeCNPJ, normalizeCPF } from '../../lib/utils';
+import { PERSONAL_TOKEN } from './workspaceSpace';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 import { normalizeRole } from './roles';
 import { fetchAllRows } from './pagination';
@@ -311,6 +312,7 @@ const DEFAULT_CATEGORY_TREE: CategorySeedSpec[] = [
       { code: '7.1', name: 'Transferência Interna entre Contas' },
       { code: '7.2', name: 'Aplicação, Resgate e Amortização de Principal' },
       { code: '7.3', name: 'Distribuição de Lucros' },
+      { code: '7.4', name: 'Aporte e Empréstimo do Titular' },
     ],
   },
   {
@@ -325,12 +327,33 @@ const DEFAULT_CATEGORY_TREE: CategorySeedSpec[] = [
   },
 ];
 
+/** Plano de pessoa física (spec 012): o mesmo da migration 0011. */
+const PERSONAL_CATEGORY_TREE: CategorySeedSpec[] = [
+  { code: '1.0', name: 'Rendas', group_type: 'operational_revenue', direction: 'inflow', children: [
+    { code: '1.1', name: 'Salário e Pró-labore' }, { code: '1.2', name: 'Lucros Recebidos' }, { code: '1.3', name: 'Outras Rendas' },
+  ] },
+  { code: '2.0', name: 'Impostos', group_type: 'tax_deduction', direction: 'outflow', children: [{ code: '2.1', name: 'Impostos e Taxas' }] },
+  { code: '4.0', name: 'Despesas Fixas', group_type: 'fixed_expense', direction: 'outflow', children: [
+    { code: '4.1', name: 'Moradia' }, { code: '4.2', name: 'Saúde' }, { code: '4.3', name: 'Educação' },
+  ] },
+  { code: '5.0', name: 'Dia a Dia', group_type: 'variable_expense', direction: 'outflow', children: [
+    { code: '5.1', name: 'Mercado e Alimentação' }, { code: '5.2', name: 'Transporte' }, { code: '5.3', name: 'Lazer' }, { code: '5.4', name: 'Outros Gastos' },
+  ] },
+  { code: '7.0', name: 'Movimentação Financeira', group_type: 'financial_movement', direction: 'neutral', children: [
+    { code: '7.1', name: 'Transferência entre Contas' }, { code: '7.2', name: 'Aplicação, Resgate e Principal' }, { code: '7.4', name: 'Aporte e Empréstimo à Empresa' },
+  ] },
+  { code: '8.0', name: 'Resultado Financeiro', group_type: 'financial_expense', direction: 'neutral', children: [
+    { code: '8.1', name: 'Rendimentos' }, { code: '8.2', name: 'Juros, Multas e Encargos' },
+  ] },
+];
+
 function seedCategoriesIntoSandbox(store: SandboxStore, tenantId: string, companyId: string): void {
   const now = new Date().toISOString();
   const hasAny = store.categories.some((c) => c.company_id === companyId);
 
   if (!hasAny) {
-    for (const root of DEFAULT_CATEGORY_TREE) {
+    const personal = store.companies.find((c) => c.id === companyId)?.kind === 'personal';
+    for (const root of personal ? PERSONAL_CATEGORY_TREE : DEFAULT_CATEGORY_TREE) {
       const parentId = crypto.randomUUID();
       store.categories.push({
         id: parentId,
@@ -1336,6 +1359,145 @@ export async function createCompany(
 
   if (error) throw new Error(error.message);
   return data as Company;
+}
+
+export async function createPersonalProfile(
+  tenantId: string,
+  userEmail: string,
+  input: { name: string; cpf: string }
+): Promise<Company> {
+  const name = input.name.trim();
+  const cpf = normalizeCPF(input.cpf);
+  if (name.length < 2) throw new Error('Informe o seu nome.');
+  if (!isValidCPF(input.cpf)) throw new Error('CPF inválido. Confira os 11 dígitos.');
+  const duplicated = 'Você já tem um perfil Pessoal.';
+
+  if (!isSupabaseConfigured) {
+    const store = loadSandboxStore(tenantId, userEmail);
+    if (store.companies.some((c) => c.kind === 'personal')) throw new Error(duplicated);
+    const now = new Date().toISOString();
+    const profile: Company = {
+      id: crypto.randomUUID(),
+      tenant_id: tenantId,
+      group_id: null,
+      legal_name: name,
+      trade_name: null,
+      cnpj: null,
+      kind: 'personal',
+      cpf,
+      tax_regime: null,
+      analytical_token: PERSONAL_TOKEN,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    };
+    store.companies.push(profile);
+    store.vault.push({
+      id: crypto.randomUUID(),
+      tenant_id: tenantId,
+      entity_type: 'company',
+      entity_id: profile.id,
+      analytical_token: PERSONAL_TOKEN,
+      real_label: name,
+      sensitive_identifier: cpf,
+      secondary_aliases: [name],
+      is_archived: false,
+      created_at: now,
+      updated_at: now,
+    });
+    seedCategoriesIntoSandbox(store, tenantId, profile.id);
+    appendSandboxAudit(store, tenantId, 'entity.created', 'company', profile.id, PERSONAL_TOKEN, {});
+    saveSandboxStore(store);
+    return profile;
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Cliente Supabase indisponível.');
+  const { data, error } = await supabase
+    .from('companies')
+    .insert({ tenant_id: tenantId, kind: 'personal', legal_name: name, cpf, analytical_token: 'PENDING' })
+    .select()
+    .single();
+  if (error) throw new Error(error.code === '23505' ? duplicated : error.message);
+  return data as Company;
+}
+
+const EDITABLE_PARENT_CODES = ['1.0', '2.0', '4.0', '5.0'];
+
+function categoryName(raw: string): string {
+  const name = raw.trim();
+  if (name.length < 2 || name.length > 120) throw new Error('O nome da categoria precisa ter de 2 a 120 letras.');
+  return name;
+}
+
+/** Categorias próprias do Pessoal (spec 012). O código é o próximo do grupo escolhido. */
+export async function createCategory(
+  tenantId: string,
+  userEmail: string,
+  input: { parentId: string; name: string }
+): Promise<Category> {
+  const name = categoryName(input.name);
+  const snapshot = await fetchWorkspaceSnapshot(tenantId, userEmail);
+  const parent = snapshot.categories.find((c) => c.id === input.parentId);
+  const owner = snapshot.companies.find((c) => c.id === parent?.company_id);
+  if (!parent || owner?.kind !== 'personal') throw new Error('Só as categorias do Pessoal podem ser criadas aqui.');
+  if (!EDITABLE_PARENT_CODES.includes(parent.code)) throw new Error('Escolha um grupo de rendas ou de despesas.');
+
+  const prefix = parent.code.split('.')[0];
+  const used = snapshot.categories
+    .filter((c) => c.company_id === owner.id && c.code.startsWith(`${prefix}.`))
+    .map((c) => Number(c.code.split('.')[1]));
+  const row = {
+    tenant_id: tenantId,
+    company_id: owner.id,
+    parent_id: parent.id,
+    code: `${prefix}.${Math.max(0, ...used) + 1}`,
+    name,
+    group_type: parent.group_type,
+    direction: parent.direction,
+    is_system: false,
+  };
+
+  if (!isSupabaseConfigured) {
+    const store = loadSandboxStore(tenantId, userEmail);
+    const now = new Date().toISOString();
+    const category: Category = { ...row, id: crypto.randomUUID(), is_active: true, created_at: now, updated_at: now };
+    store.categories.push(category);
+    saveSandboxStore(store);
+    return category;
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Cliente Supabase indisponível.');
+  const { data, error } = await supabase.from('categories').insert(row).select().single();
+  if (error) throw new Error(error.message);
+  return data as Category;
+}
+
+export async function updateCategory(
+  tenantId: string,
+  userEmail: string,
+  categoryId: string,
+  patch: { name?: string; is_active?: boolean }
+): Promise<void> {
+  const columns = {
+    ...(patch.name !== undefined ? { name: categoryName(patch.name) } : {}),
+    ...(patch.is_active !== undefined ? { is_active: patch.is_active } : {}),
+  };
+
+  if (!isSupabaseConfigured) {
+    const store = loadSandboxStore(tenantId, userEmail);
+    const category = store.categories.find((c) => c.id === categoryId);
+    if (!category) throw new Error('Categoria não encontrada.');
+    Object.assign(category, columns, { updated_at: new Date().toISOString() });
+    saveSandboxStore(store);
+    return;
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Cliente Supabase indisponível.');
+  const { error } = await supabase.from('categories').update(columns).eq('id', categoryId);
+  if (error) throw new Error(error.message);
 }
 
 export async function updateCompanyGroup(

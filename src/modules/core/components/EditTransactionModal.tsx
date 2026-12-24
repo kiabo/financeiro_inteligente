@@ -44,6 +44,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
     (c) =>
       c.company_id === transaction.company_id &&
       c.parent_id !== null &&
+      (c.is_active || c.id === transaction.category_id) &&
       (c.direction === direction || c.direction === 'neutral' || c.id === transaction.category_id)
   );
 

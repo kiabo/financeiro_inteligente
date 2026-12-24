@@ -155,7 +155,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   // Categorias filtradas pela empresa e direção contábil (com fallback hierárquico)
   const availableCategories = useMemo(() => {
-    const compCats = categories.filter((c) => c.company_id === companyId && c.parent_id !== null);
+    const compCats = categories.filter((c) => c.company_id === companyId && c.parent_id !== null && c.is_active);
     if (txType === 'income') {
       return compCats.filter((c) => c.direction === 'inflow');
     }

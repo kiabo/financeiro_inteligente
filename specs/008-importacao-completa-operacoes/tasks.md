@@ -25,7 +25,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T11 — Publicar a Parte 2 e conferir no cfo. **Pronto quando:** CA2–CA5 e CA9 vistos com contas "ZZ Teste".
 
 ## Parte 3 — Casos especiais e regras
-- [ ] T12 — Despesa de outra empresa, pró-labore, distribuição de lucros (7.3), aporte e empréstimo. Teste antes; depois a tela. (CA6)
+- [x] T12 — Despesa de outra empresa, pró-labore, distribuição de lucros (7.3), aporte e empréstimo. Teste antes; depois a tela. (CA6)
 - [ ] T13 — Parcela de empréstimo a partir da linha, com baixa em `debt_installments`. (CA8)
 - [ ] T14 — Fatura do cartão em categorias, pagamento e desconto da garantia. (CA7)
 - [ ] T15 — Sugestão de uma linha para a soma de vários lançamentos. (spec, regra 3)
@@ -39,3 +39,4 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T01–T03 (2026-12-24):** Parte 1 publicada (2eda1bf). Edição testada na demonstração local; no cfo só foi conferido que o botão aparece, sem alterar dado real. O limite de 1.000 foi validado por teste automático, não com dados reais.
 —
 - **T11 (2026-12-24):** conferido no cfo com "ZZ Teste A/B" e OFX fictícios, depois apagados. CA2: linha igual a um lançamento manual foi sugerida e confirmada sem criar outro. CA3: mesmo arquivo recusado; período sobreposto trouxe 1 linha nova e 3 já importadas. CA4: transferência gerou um lançamento (A → B, 7.1), fora da DRE; o extrato de B foi ligado a ele. CA5: linha sem classificação ficou na fila e não alterou o saldo do sistema. CA9: diferença igual às linhas pendentes; 0 na conta B com a fila vazia. CA2 com cobrança vinda de integração não foi testado na tela.
+- **T12 (2026-12-24):** pró-labore, participação, distribuição e empréstimo recebido são o campo "Entre empresa e sócios" de Criar lançamento; despesa de outra empresa é o campo "De quem é a despesa?" (transferência + despesa, marcadas na observação para o casamento não sugeri-las no extrato da outra conta); aporte e empréstimo entre empresas usam Transferência. Sem mudança no banco. Tela ainda não vista no cfo (fica no T18).

@@ -432,6 +432,15 @@ export function scoreCandidate(
   return { lineIndex: line.index, txId: tx.id, status, score: Math.min(100, score), dateDiff, amountDiff, reasons };
 }
 
+/** Observação dos lançamentos criados quando uma empresa paga a despesa de outra. */
+export const PAID_BY_OTHER_COMPANY = 'Despesa paga por outra empresa';
+
+/** As duas pontas na conta que não pagou se anulam e nunca aparecem no extrato dela. */
+function isOffStatement(tx: Transaction, accountId: string): boolean {
+  if (tx.notes !== PAID_BY_OTHER_COMPANY) return false;
+  return (tx.transaction_type === 'transfer' ? tx.destination_account_id : tx.account_id) === accountId;
+}
+
 export function matchStatementLines(
   lines: readonly StatementLine[],
   transactions: readonly Transaction[],
@@ -445,7 +454,7 @@ export function matchStatementLines(
   };
   const reconciled = options.alreadyReconciledIds ?? new Set<string>();
   const pool = transactions.filter(
-    (t) => t.status !== 'canceled' && !reconciled.has(t.id) && signedAmountForAccount(t, accountId) !== null
+    (t) => t.status !== 'canceled' && !reconciled.has(t.id) && !isOffStatement(t, accountId) && signedAmountForAccount(t, accountId) !== null
   );
 
   const candidates: Candidate[] = [];

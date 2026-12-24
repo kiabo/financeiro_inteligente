@@ -4,7 +4,7 @@ import type { Category, Company, FinancialAccount, Transaction } from '../../cor
 import { computeDreReport } from '../../health/healthEngine';
 import { OPERATION_TYPES, suggestOperationType } from '../operationTypes';
 import { matchStatementLines, parseOFX } from '../reconciliationEngine';
-import { buildStatementActions, type StatementActions } from '../reconciliationPlan';
+import { buildStatementActions, natureCategoryId, STATEMENT_NATURES, type StatementActions } from '../reconciliationPlan';
 import { balanceDifference, selectNewLines, splitByStartDate } from '../statementLines';
 
 interface TestResult {
@@ -34,7 +34,11 @@ const ACCOUNTS = [ASAAS, C6];
 const CATEGORIES = [
   category('e1', '1.1', 'operational_revenue', 'inflow'),
   category('e1', '2.2', 'tax_deduction', 'outflow'),
+  category('e1', '4.1', 'fixed_expense', 'outflow'),
   category('e1', '7.1', 'financial_movement', 'neutral'),
+  category('e1', '7.2', 'financial_movement', 'neutral'),
+  category('e1', '7.3', 'financial_movement', 'outflow'),
+  category('e2', '4.2', 'fixed_expense', 'outflow'),
 ];
 
 const tx = (over: Partial<Transaction>): Transaction => ({
@@ -180,6 +184,55 @@ export function runExtratoTests(): TestResult[] {
       refused = true;
     }
     expect(refused, true);
+  });
+
+  const create = (amount: number, over: { categoryId?: string | null; otherAccountId?: string }) =>
+    buildStatementActions({ line: line(amount), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'create', description: 'x', categoryId: null, productId: null, projectId: null, ...over } });
+  const dreOf = (transactions: Transaction[], companyId: string) =>
+    computeDreReport({
+      transactions, categories: CATEGORIES, companies: COMPANIES, accounts: ACCOUNTS,
+      activeContext: { scope: 'company', companyId }, regime: 'competence', startDate: '2026-12-01', endDate: '2026-12-31',
+      compareStartDate: '2026-11-01', compareEndDate: '2026-11-30',
+    }).netResultCurrent;
+
+  check('pró-labore e participação nos lucros entram na DRE; distribuição e empréstimo recebido não (CA6)', () => {
+    const effect = (id: keyof typeof STATEMENT_NATURES) => {
+      const amount = STATEMENT_NATURES[id].direction === 'in' ? 100 : -100;
+      const after = apply([], '2026-12-10', create(amount, { categoryId: natureCategoryId(id, 'e1', CATEGORIES) }));
+      return [dre(after), balance(after, 'asaas')];
+    };
+    expect(effect('prolabore'), [-100, 900], 'pró-labore');
+    expect(effect('profit_sharing'), [-100, 900], 'participação');
+    expect(effect('profit_distribution'), [0, 900], 'distribuição');
+    expect(effect('loan_received'), [0, 1100], 'empréstimo');
+    expect(natureCategoryId('profit_distribution', 'e2', CATEGORIES), null);
+  });
+
+  check('uma empresa paga despesa de outra: a despesa fica na empresa dona e a conta dela não muda (CA6)', () => {
+    const after = apply([], '2026-12-10', create(-80, { otherAccountId: 'c6', categoryId: 'e2-4.2' }));
+    expect(after.map((t) => [t.transaction_type, t.company_id, t.account_id, t.destination_account_id]), [
+      ['transfer', 'e1', 'asaas', 'c6'],
+      ['expense', 'e2', 'c6', null],
+    ]);
+    expect([balance(after, 'asaas'), balance(after, 'c6')], [920, 500]);
+    expect([dreOf(after, 'e1'), dreOf(after, 'e2')], [0, -80]);
+    // Nenhuma das duas pontas está no extrato da conta que não pagou: não podem ser sugeridas lá
+    const matches = matchStatementLines([line(80), { ...line(-80), index: 1 }], after, 'c6');
+    expect(matches.map((m) => m.status), ['unmatched', 'unmatched']);
+    expect(matchStatementLines([line(-80)], after, 'asaas')[0]?.transactionId, 'novo-0');
+  });
+
+  check('despesa de outra empresa só vale para saída e conta de outra empresa', () => {
+    const refused = (fn: () => unknown) => {
+      try {
+        fn();
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    expect(refused(() => create(80, { otherAccountId: 'c6' })), true, 'entrada:');
+    expect(refused(() => create(-80, { otherAccountId: 'asaas' })), true, 'mesma empresa:');
   });
 
   return results;

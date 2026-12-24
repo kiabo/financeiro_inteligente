@@ -4,6 +4,7 @@
  */
 import type { Category, FinancialAccount, Transaction } from '../core/types';
 import type { OperationType } from './operationTypes';
+import { PAID_BY_OTHER_COMPANY } from './reconciliationEngine';
 
 export interface StatementLineData {
   date: string;
@@ -13,7 +14,8 @@ export interface StatementLineData {
 
 export type StatementDecision =
   | { kind: 'link'; transaction: Transaction; mode: 'confirm' | 'adjust_amount' | 'record_fee'; feeCategoryId: string | null }
-  | { kind: 'create'; description: string; categoryId: string | null; productId: string | null; projectId: string | null }
+  /** `otherAccountId`: a despesa é de outra empresa; é a conta dela que recebe o dinheiro e paga. */
+  | { kind: 'create'; description: string; categoryId: string | null; productId: string | null; projectId: string | null; otherAccountId?: string }
   | { kind: 'transfer'; otherAccountId: string; description: string }
   | { kind: 'ignore' };
 
@@ -43,6 +45,21 @@ export type StatementActions =
       create: NewTransaction[];
       link: Array<{ transaction_id: string; settle: boolean; amount?: number }>;
     };
+
+/** Spec 008 (CA6): escolhas entre empresas e sócios que são só um lançamento na categoria certa. */
+export const STATEMENT_NATURES = {
+  prolabore: { label: 'Pró-labore', code: '4.1', direction: 'out' },
+  profit_sharing: { label: 'Participação nos lucros a funcionários', code: '4.1', direction: 'out' },
+  profit_distribution: { label: 'Distribuição de lucros aos sócios', code: '7.3', direction: 'out' },
+  loan_received: { label: 'Empréstimo recebido', code: '7.2', direction: 'in' },
+} as const;
+
+export type StatementNature = keyof typeof STATEMENT_NATURES;
+
+export function natureCategoryId(nature: StatementNature, companyId: string, categories: readonly Category[]): string | null {
+  const { code } = STATEMENT_NATURES[nature];
+  return categories.find((c) => c.company_id === companyId && c.code === code)?.id ?? null;
+}
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -75,21 +92,40 @@ export function buildStatementActions(input: {
     notes: null,
   };
 
+  const transfer = (from: FinancialAccount, to: FinancialAccount, description: string): NewTransaction => ({
+    ...base,
+    company_id: from.company_id,
+    account_id: from.id,
+    destination_account_id: to.id,
+    category_id: input.categories.find((c) => c.company_id === from.company_id && c.code === '7.1')?.id ?? null,
+    transaction_type: 'transfer',
+    description: describe(description),
+  });
+
   if (decision.kind === 'create') {
+    const entry: NewTransaction = {
+      ...base,
+      company_id: account.company_id,
+      account_id: account.id,
+      category_id: decision.categoryId,
+      product_service_id: decision.productId,
+      project_id: decision.projectId,
+      transaction_type: line.amount > 0 ? 'income' : 'expense',
+      description: describe(decision.description),
+    };
+    if (!decision.otherAccountId) return { resolution: 'apply', link: [], create: [entry] };
+
+    const owner = input.accounts.find((a) => a.id === decision.otherAccountId);
+    if (line.amount >= 0 || !owner || owner.company_id === account.company_id) {
+      throw new Error('Escolha uma conta da empresa dona da despesa.');
+    }
+    // O dinheiro passa pela conta da outra empresa: ela termina igual e a despesa fica na DRE dela
     return {
       resolution: 'apply',
       link: [],
       create: [
-        {
-          ...base,
-          company_id: account.company_id,
-          account_id: account.id,
-          category_id: decision.categoryId,
-          product_service_id: decision.productId,
-          project_id: decision.projectId,
-          transaction_type: line.amount > 0 ? 'income' : 'expense',
-          description: describe(decision.description),
-        },
+        { ...transfer(account, owner, decision.description), notes: PAID_BY_OTHER_COMPANY },
+        { ...entry, company_id: owner.company_id, account_id: owner.id, notes: PAID_BY_OTHER_COMPANY },
       ],
     };
   }
@@ -98,22 +134,7 @@ export function buildStatementActions(input: {
     const other = input.accounts.find((a) => a.id === decision.otherAccountId);
     if (!other || other.id === account.id) throw new Error('Escolha a outra conta da transferência.');
     const [from, to] = line.amount < 0 ? [account, other] : [other, account];
-    return {
-      resolution: 'apply',
-      operation_type: 'transfer',
-      link: [],
-      create: [
-        {
-          ...base,
-          company_id: from.company_id,
-          account_id: from.id,
-          destination_account_id: to.id,
-          category_id: input.categories.find((c) => c.company_id === from.company_id && c.code === '7.1')?.id ?? null,
-          transaction_type: 'transfer',
-          description: describe(decision.description),
-        },
-      ],
-    };
+    return { resolution: 'apply', operation_type: 'transfer', link: [], create: [transfer(from, to, decision.description)] };
   }
 
   const { transaction, mode } = decision;

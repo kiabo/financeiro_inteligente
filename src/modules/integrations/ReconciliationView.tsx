@@ -28,7 +28,13 @@ import {
   type LineMatchResult,
   type ParsedStatement,
 } from './reconciliationEngine';
-import { buildStatementActions, type StatementDecision } from './reconciliationPlan';
+import {
+  buildStatementActions,
+  natureCategoryId,
+  STATEMENT_NATURES,
+  type StatementDecision,
+  type StatementNature,
+} from './reconciliationPlan';
 import { balanceDifference } from './statementLines';
 import type { BankStatementImport, ReconciliationItem } from './types';
 
@@ -49,7 +55,16 @@ const FILTER_LABEL: Record<Filter, string> = { pending: 'A classificar', resolve
 const RESOLUTION_LABEL = { confirmed: 'Conciliado', created: 'Lançamento criado', ignored: 'Ignorado' } as const;
 
 type Editor =
-  | { kind: 'create'; itemId: string; description: string; categoryId: string; productId: string; projectId: string }
+  | {
+      kind: 'create';
+      itemId: string;
+      description: string;
+      otherAccountId: string; // conta da empresa dona da despesa, quando não é a desta conta
+      nature: StatementNature | '';
+      categoryId: string;
+      productId: string;
+      projectId: string;
+    }
   | { kind: 'transfer'; itemId: string; description: string; otherAccountId: string };
 
 export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
@@ -78,15 +93,19 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   const account = accounts.find((a) => a.id === accountId);
   const companyId = account?.company_id ?? '';
   const txById = useMemo(() => new Map(transactions.map((t) => [t.id, t])), [transactions]);
+  // No formulário de criação, a empresa dona da despesa pode ser outra
+  const ownerCompanyId =
+    (editor?.kind === 'create' && accounts.find((a) => a.id === editor.otherAccountId)?.company_id) || companyId;
   const leafCategories = useMemo(
-    () => categories.filter((c) => c.company_id === companyId && c.parent_id !== null && c.is_active),
-    [categories, companyId]
+    () => categories.filter((c) => c.company_id === ownerCompanyId && c.parent_id !== null && c.is_active),
+    [categories, ownerCompanyId]
   );
-  const feeCategoryId = leafCategories.find((c) => c.code === '2.2')?.id ?? null;
-  const accountLabel = (a: FinancialAccount) => {
-    const comp = companies.find((c) => c.id === a.company_id);
-    return `${a.name} · ${comp?.trade_name || comp?.legal_name || ''}`;
+  const feeCategoryId = categories.find((c) => c.company_id === companyId && c.code === '2.2')?.id ?? null;
+  const companyName = (id: string) => {
+    const comp = companies.find((c) => c.id === id);
+    return comp?.trade_name || comp?.legal_name || '';
   };
+  const accountLabel = (a: FinancialAccount) => `${a.name} · ${companyName(a.company_id)}`;
 
   const load = useCallback(async (id: string) => {
     if (!isSupabaseConfigured || !id) return;
@@ -208,6 +227,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
 
   const visible = items.filter((i) => (filter === 'all' ? true : filter === 'pending' ? i.resolution === 'pending' : i.resolution !== 'pending'));
   const otherAccounts = accounts.filter((a) => a.id !== accountId);
+  const otherCompanyAccounts = accounts.filter((a) => a.company_id !== companyId);
 
   return (
     <div className="space-y-6">
@@ -359,7 +379,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 Transferência
                               </Button>
                             )}
-                            <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setEditor({ kind: 'create', itemId: item.id, description: item.description, categoryId: '', productId: '', projectId: '' })}>
+                            <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setEditor({ kind: 'create', itemId: item.id, description: item.description, otherAccountId: '', nature: '', categoryId: '', productId: '', projectId: '' })}>
                               <Plus className="h-3.5 w-3.5" />
                               Criar lançamento
                             </Button>
@@ -388,14 +408,55 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                   placeholder="Escolha a conta"
                                   options={otherAccounts.map((a) => ({ value: a.id, label: accountLabel(a) }))}
                                 />
+                                <p className="text-[11px] text-[#72787D]">
+                                  Aporte ou empréstimo entre as suas empresas também é transferência: não entra na DRE.
+                                </p>
                               </div>
                             ) : (
                               <>
+                                {item.amount < 0 && otherCompanyAccounts.length > 0 && (
+                                  <div className="space-y-1 sm:col-span-2">
+                                    <Label htmlFor={`owner-${item.id}`}>De quem é a despesa?</Label>
+                                    <NativeSelect
+                                      id={`owner-${item.id}`}
+                                      value={editor.otherAccountId}
+                                      // categorias, produtos e projetos são de cada empresa
+                                      onChange={(e) => setEditor({ ...editor, otherAccountId: e.target.value, nature: '', categoryId: '', productId: '', projectId: '' })}
+                                      options={[
+                                        { value: '', label: `Desta empresa (${companyName(companyId)})` },
+                                        ...otherCompanyAccounts.map((a) => ({ value: a.id, label: `De ${companyName(a.company_id)} · conta ${a.name}` })),
+                                      ]}
+                                    />
+                                    {editor.otherAccountId && (
+                                      <p className="text-[11px] text-[#72787D]">
+                                        Registra uma transferência para essa conta e a despesa nela. O saldo dela não muda.
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
+                                <div className="space-y-1 sm:col-span-2">
+                                  <Label htmlFor={`nature-${item.id}`}>Entre empresa e sócios (opcional)</Label>
+                                  <NativeSelect
+                                    id={`nature-${item.id}`}
+                                    value={editor.nature}
+                                    onChange={(e) => {
+                                      const nature = e.target.value as StatementNature | '';
+                                      const categoryId = nature ? natureCategoryId(nature, ownerCompanyId, categories) ?? '' : '';
+                                      setEditor({ ...editor, nature, categoryId });
+                                    }}
+                                    options={[
+                                      { value: '', label: 'Não se aplica' },
+                                      ...Object.entries(STATEMENT_NATURES)
+                                        .filter(([, n]) => (item.amount > 0 ? n.direction === 'in' : n.direction === 'out'))
+                                        .map(([value, n]) => ({ value, label: n.label })),
+                                    ]}
+                                  />
+                                </div>
                                 <div className="space-y-1">
                                   <Label>Categoria</Label>
                                   <NativeSelect
                                     value={editor.categoryId}
-                                    onChange={(e) => setEditor({ ...editor, categoryId: e.target.value })}
+                                    onChange={(e) => setEditor({ ...editor, nature: '', categoryId: e.target.value })}
                                     placeholder="Sem categoria"
                                     options={leafCategories
                                       .filter((c) => (item.amount > 0 ? c.direction !== 'outflow' : c.direction !== 'inflow'))
@@ -409,7 +470,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                     onChange={(e) => setEditor({ ...editor, productId: e.target.value })}
                                     placeholder="Nenhum"
                                     options={productsServices
-                                      .filter((p) => p.is_active && (p.company_id === companyId || p.company_id === null))
+                                      .filter((p) => p.is_active && (p.company_id === ownerCompanyId || p.company_id === null))
                                       .map((p) => ({ value: p.id, label: p.name }))}
                                   />
                                 </div>
@@ -420,7 +481,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                     onChange={(e) => setEditor({ ...editor, projectId: e.target.value })}
                                     placeholder="Nenhum"
                                     options={projects
-                                      .filter((p) => p.company_id === companyId && p.status !== 'canceled')
+                                      .filter((p) => p.company_id === ownerCompanyId && p.status !== 'canceled')
                                       .map((p) => ({ value: p.id, label: p.name }))}
                                   />
                                 </div>
@@ -446,6 +507,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                           categoryId: editor.categoryId || null,
                                           productId: editor.productId || null,
                                           projectId: editor.projectId || null,
+                                          otherAccountId: editor.otherAccountId || undefined,
                                         }
                                   )
                                 )

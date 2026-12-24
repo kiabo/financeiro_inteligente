@@ -65,4 +65,15 @@ Nenhuma.
 - A conta pessoal é só de quem está logado (hoje o banco já só mostra a cada login os próprios dados).
 
 ## Registro de verificação
-—
+2026-12-24, publicado em `main` (deploy ok). `tsc`, 291 testes e build passaram. No cfo foi conferido só o que não exige criar dados:
+a visão Empresas segue com os dados de antes, a Conciliação abre, e a visão Pessoal pede a criação do perfil (menu com CFO Virtual).
+**Nenhum critério está marcado**: todos dependem de um perfil Pessoal no cfo, que o usuário cria (o agente não digita CPF).
+
+| CA | Situação no cfo | Evidência até aqui (fora do cfo) |
+|---|---|---|
+| CA1 | pendente | demonstração local: perfil, conta corrente, cartão, investimento e categoria nova |
+| CA2 | pendente | demonstração local: lançamentos e parcela no Pessoal não mudaram saldos nem totais das empresas; teste automático |
+| CA3 | pendente | testes (uma linha da tabela por caso, gatilhos em Postgres descartável); demonstração local: pró-labore nos dois lados e exclusão sem sobra |
+| CA4 | pendente | teste automático; a importação de extrato não existe na demonstração local |
+| CA5 | pendente | testes de MCP, agenda, alerta e resumo semanal |
+| CA6 | pendente | teste do contexto enviado à IA; nenhuma análise real foi pedida |

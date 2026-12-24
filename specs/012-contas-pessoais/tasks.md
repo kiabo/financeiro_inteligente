@@ -36,6 +36,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T15 — CFO Virtual na visão Pessoal: perfil inteiro, `profile: 'personal'`, gravação em `PES_01`, instrução de pessoa física. Teste antes. **Pronto quando:** o contexto enviado não tem CPF nem nomes e o das empresas não tem nada pessoal. (CA6)
 - [x] T16 — Teste de ponta a ponta de privacidade (MCP, e-mail, WhatsApp, agenda, IA) e `docs/architecture.md`. **Pronto quando:** testes verdes e as duas visões descritas. (CA5, CA6)
 - [ ] T17 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 012`). **Pronto quando:** cada CA tem resultado, evidência e data na spec, e os dados "ZZ Teste" foram apagados. (CA1–CA6)
+  > 2026-12-24: publicado e registro aberto na spec. Falta verificar os critérios no cfo, depois que o usuário criar o perfil Pessoal.
 
 ## Notas de execução
 - **T01 (2026-12-24):** `0011` testada em Postgres 17 descartável, rodada duas vezes (28 verificações em `0011_test.sql`); as 20 da `0010` continuam passando com a `0011` aplicada. No teste, excluir uma empresa ou o perfil que tem lançamentos foi aceito e levou junto o outro lado dos movimentos ligados, como o plano previa (o achado do T18 da 008, de que essa exclusão falhava no cfo, não se reproduziu aqui; a causa não foi investigada). O perfil excluído pode ser criado de novo: o `PES_01` arquivado no cofre é substituído.

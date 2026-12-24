@@ -13,6 +13,7 @@ import type {
   VaultEntry,
 } from '../src/modules/core/types.ts';
 import type { WorkspaceCfoSource } from '../src/modules/ai-cfo/cfoAgent.ts';
+import { splitWorkspace } from '../src/modules/core/workspaceSpace.ts';
 import { getSupabaseAdmin } from './supabaseAdmin.ts';
 
 type Row = Record<string, unknown>;
@@ -40,10 +41,14 @@ async function selectTenantRows(table: string, tenantId: string): Promise<Row[]>
 }
 
 /**
- * Carrega o workspace completo de UM tenant (service role + filtro explícito por tenant_id),
- * no mesmo formato consumido por `buildAnonymizedCfoContext` e pelos motores analíticos.
+ * Carrega o workspace das EMPRESAS de um tenant (service role + filtro explícito por tenant_id), no formato
+ * consumido por `buildAnonymizedCfoContext` e pelos motores analíticos. O Pessoal fica de fora (spec 012):
+ * é daqui que saem MCP, e-mail, WhatsApp e agenda. O backup usa `selectTenantRows` e leva tudo.
  */
-export async function loadTenantWorkspace(tenantId: string): Promise<WorkspaceCfoSource> {
+export async function loadTenantWorkspace(
+  tenantId: string,
+  readRows: (table: string, tenantId: string) => Promise<Row[]> = selectTenantRows
+): Promise<WorkspaceCfoSource> {
   const [
     groups,
     companies,
@@ -58,21 +63,21 @@ export async function loadTenantWorkspace(tenantId: string): Promise<WorkspaceCf
     installments,
     taxes,
   ] = await Promise.all([
-    selectTenantRows('business_groups', tenantId),
-    selectTenantRows('companies', tenantId),
-    selectTenantRows('financial_accounts', tenantId),
-    selectTenantRows('anonymization_vault', tenantId),
-    selectTenantRows('categories', tenantId),
-    selectTenantRows('products_services', tenantId),
-    selectTenantRows('transactions', tenantId),
-    selectTenantRows('projects', tenantId),
-    selectTenantRows('project_forecast_items', tenantId),
-    selectTenantRows('debts', tenantId),
-    selectTenantRows('debt_installments', tenantId),
-    selectTenantRows('tax_obligations', tenantId),
+    readRows('business_groups', tenantId),
+    readRows('companies', tenantId),
+    readRows('financial_accounts', tenantId),
+    readRows('anonymization_vault', tenantId),
+    readRows('categories', tenantId),
+    readRows('products_services', tenantId),
+    readRows('transactions', tenantId),
+    readRows('projects', tenantId),
+    readRows('project_forecast_items', tenantId),
+    readRows('debts', tenantId),
+    readRows('debt_installments', tenantId),
+    readRows('tax_obligations', tenantId),
   ]);
 
-  return {
+  return splitWorkspace<WorkspaceCfoSource>({
     groups: groups as unknown as BusinessGroup[],
     companies: companies as unknown as Company[],
     accounts: accounts as unknown as FinancialAccount[],
@@ -128,7 +133,7 @@ export async function loadTenantWorkspace(tenantId: string): Promise<WorkspaceCf
       estimated_rate_pct: num(t.estimated_rate_pct),
       amount: num(t.amount),
     })),
-  };
+  }, 'business');
 }
 
 export { selectTenantRows };

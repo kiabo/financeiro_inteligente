@@ -50,8 +50,17 @@ REGRAS:
 4. transaction_type: "expense" para compras/pagamentos feitos pela empresa; "income" apenas se o documento comprova um recebimento.
 5. confidence entre 0 e 1. rationale curto (até 160 caracteres), em português, sem dados pessoais.`;
 
+/** Spec 012: o texto do recibo vai à IA e pode ter CPF e nomes; o Pessoal fica de fora. */
+export function assertReceiptAllowed(company: { kind?: string } | null): void {
+  if (!company) throw new Error('Empresa do comprovante não encontrada.');
+  if (company.kind === 'personal') throw new Error('A leitura de recibo não está disponível no Pessoal.');
+}
+
 export async function classifyReceipt(input: OcrClassificationInput): Promise<OcrClassificationResult> {
   const admin = getSupabaseAdmin();
+  const companyRes = await admin.from('companies').select('kind').eq('tenant_id', input.tenantId).eq('id', input.companyId).maybeSingle();
+  if (companyRes.error) throw new Error(companyRes.error.message);
+  assertReceiptAllowed(companyRes.data as { kind?: string } | null);
   const [catsRes, prodsRes, projsRes, vaultRes] = await Promise.all([
     admin.from('categories').select('*').eq('tenant_id', input.tenantId).eq('company_id', input.companyId).eq('is_active', true),
     admin.from('products_services').select('*').eq('tenant_id', input.tenantId).eq('is_active', true),

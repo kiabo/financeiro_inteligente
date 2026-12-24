@@ -27,6 +27,8 @@ import { runModule6ServerTests } from '../server/__tests__/module6Server.test.ts
 
 import { runWorkspaceSpaceTests } from '../src/modules/core/__tests__/workspaceSpace.test.ts';
 
+import { runPersonalSeparationTests } from '../server/__tests__/personalSeparation.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -57,6 +59,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Backup do banco e uso do plano (spec 006)', runDbBackupTests],
   ['Painel Banco e backups · formatação (spec 006)', runDbOpsFormatTests],
   ['Separação Empresas × Pessoal (spec 012)', runWorkspaceSpaceTests],
+  ['Pessoal fora do MCP e dos avisos (spec 012)', runPersonalSeparationTests],
 ];
 
 let failures = 0;

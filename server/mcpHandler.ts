@@ -19,6 +19,7 @@ import {
 } from '../src/modules/ai-cfo/aiContextBuilder.ts';
 import { assertServerPayloadZeroLeak } from './aiProvider.ts';
 import { getSupabaseAdmin, isServerSandboxMode } from './supabaseAdmin.ts';
+import { PERSONAL_TOKEN } from '../src/modules/core/workspaceSpace.ts';
 import { loadTenantWorkspace } from './tenantData.ts';
 import type { WorkspaceCfoSource } from '../src/modules/ai-cfo/cfoAgent.ts';
 
@@ -129,6 +130,13 @@ export function syncTenantMcpBridge(params: {
   tokens: McpAccessToken[];
 }): { syncedTokens: number; pendingDraftsCount: number } {
   assertServerPayloadZeroLeak(params.anonymizedContext);
+  // Spec 012: o Pessoal nunca fica disponível para ferramentas externas, mesmo que o navegador erre
+  if (
+    (params.anonymizedContext as { profile?: string }).profile === 'personal' ||
+    JSON.stringify(params.anonymizedContext).includes(PERSONAL_TOKEN)
+  ) {
+    throw new Error('O perfil Pessoal não é compartilhado com o servidor MCP.');
+  }
 
   const existing = tenantStates.get(params.tenantId);
 

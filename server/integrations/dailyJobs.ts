@@ -1,6 +1,7 @@
 import { buildAnonymizedCfoContext } from '../../src/modules/ai-cfo/aiContextBuilder.ts';
 import { rehydrateFromAI } from '../../src/modules/vault/anonymizer.ts';
 import { getSupabaseAdmin } from '../supabaseAdmin.ts';
+import { PERSONAL_TOKEN } from '../../src/modules/core/workspaceSpace.ts';
 import { loadTenantWorkspace } from '../tenantData.ts';
 import { buildAgendaItems } from './alerts/agendaBuilder.ts';
 import { syncCalendarForTenant } from './alerts/calendarSync.ts';
@@ -139,6 +140,7 @@ export async function runDailyJobsForTenant(
       .eq('tenant_id', tenantId)
       .eq('severity', 'critical')
       .eq('status', 'new')
+      .neq('scope_token', PERSONAL_TOKEN)
       .gte('created_at', since);
     const rows = (insights ?? []) as Array<{ id: string; title_tokenized: string; summary_tokenized: string; estimated_financial_impact: number }>;
     if (rows.length > 0) {

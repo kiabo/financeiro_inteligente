@@ -708,8 +708,9 @@ export function computeAccountBalances(
         group_id: comp?.group_id ?? null,
         account_name: acc.name,
         analytical_token: acc.analytical_token,
-        current_balance: currentBalance,
-        projected_balance: projectedBalance,
+        // a soma em ponto flutuante deixa resíduo (ex.: cartão quitado em -0,0000000001)
+        current_balance: roundCurrency(currentBalance) || 0,
+        projected_balance: roundCurrency(projectedBalance) || 0,
         opening_balance: acc.opening_balance ?? 0,
         opening_balance_date: acc.opening_balance_date ?? null,
       };

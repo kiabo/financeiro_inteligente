@@ -242,6 +242,44 @@ export async function runExtratoTests(): Promise<TestResult[]> {
     expect(refused(() => create(-80, { otherAccountId: 'asaas' })), true, 'mesma empresa:');
   });
 
+  const CARD = { ...account('cartao', 'e1'), account_type: 'credit_card' as const };
+  const INVEST = { ...account('cdb', 'e1', 2000), account_type: 'investment' as const };
+  const cardCategories = [...CATEGORIES, category('e1', '5.1', 'variable_expense', 'outflow'), category('e1', '8.2', 'financial_expense', 'outflow')];
+  const cardAccounts = [ASAAS, INVEST, CARD];
+  const bill = (from: FinancialAccount, amount: number, parts: Array<{ categoryId: string | null; amount: number }>, cardAccountId = 'cartao') =>
+    buildStatementActions({ line: line(amount), account: from, accounts: cardAccounts, categories: cardCategories, decision: { kind: 'card_bill', cardAccountId, competenceDate: '2026-12-08', parts } });
+
+  check('fatura em categorias, paga pela conta ou pela garantia: cartão zerado e despesa uma vez (CA7)', () => {
+    for (const [from, opening] of [[ASAAS, 1000], [INVEST, 2000]] as const) {
+      const after = apply([], '2026-12-10', bill(from, -300, [{ categoryId: 'e1-5.1', amount: 280.1 }, { categoryId: 'e1-8.2', amount: 19.9 }]));
+      const balances = computeAccountBalances(cardAccounts, after, COMPANIES, { scope: 'all_independent' });
+      const of = (id: string) => balances.find((b) => b.account_id === id)?.current_balance;
+      expect([after.length, of(from.id), of('cartao')], [3, opening - 300, 0], from.id);
+      expect([after[1]?.account_id, after[1]?.competence_date, after[1]?.payment_date], ['cartao', '2026-12-08', '2026-12-08']);
+      const report = computeDreReport({
+        transactions: after, categories: cardCategories, companies: COMPANIES, accounts: cardAccounts,
+        activeContext: { scope: 'all_independent' }, regime: 'competence', startDate: '2026-12-01', endDate: '2026-12-31',
+        compareStartDate: '2026-11-01', compareEndDate: '2026-11-30',
+      });
+      expect(report.netResultCurrent, -300);
+    }
+  });
+
+  check('fatura: a soma das categorias tem de fechar com a linha e a conta tem de ser um cartão', () => {
+    const refused = (fn: () => unknown) => {
+      try {
+        fn();
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    expect(refused(() => bill(ASAAS, -300, [{ categoryId: 'e1-5.1', amount: 299.99 }])), true, 'soma:');
+    expect(refused(() => bill(ASAAS, 300, [{ categoryId: 'e1-5.1', amount: 300 }])), true, 'entrada:');
+    expect(refused(() => bill(ASAAS, -300, [{ categoryId: null, amount: 300 }])), true, 'sem categoria:');
+    expect(refused(() => bill(ASAAS, -300, [{ categoryId: 'e1-5.1', amount: 300 }], 'cdb')), true, 'não é cartão:');
+  });
+
   await (async () => {
     const name = 'parcela de empréstimo: só os juros e encargos entram na DRE e o saldo sai uma vez (CA8)';
     const memory = new Map<string, string>();

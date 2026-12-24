@@ -17,6 +17,8 @@ export type StatementDecision =
   /** `otherAccountId`: a despesa é de outra empresa; é a conta dela que recebe o dinheiro e paga. */
   | { kind: 'create'; description: string; categoryId: string | null; productId: string | null; projectId: string | null; otherAccountId?: string }
   | { kind: 'transfer'; otherAccountId: string; description: string }
+  /** Pagamento (ou desconto da garantia) de uma fatura ainda não lançada, dividida em categorias. */
+  | { kind: 'card_bill'; cardAccountId: string; competenceDate: string; parts: Array<{ categoryId: string | null; amount: number }> }
   | { kind: 'ignore' };
 
 export interface NewTransaction {
@@ -161,6 +163,36 @@ export function buildStatementActions(input: {
       create: [
         { ...transfer(account, owner, decision.description), notes: PAID_BY_OTHER_COMPANY },
         { ...entry, company_id: owner.company_id, account_id: owner.id, notes: PAID_BY_OTHER_COMPANY },
+      ],
+    };
+  }
+
+  if (decision.kind === 'card_bill') {
+    const card = input.accounts.find((a) => a.id === decision.cardAccountId);
+    if (!card || card.id === account.id || card.account_type !== 'credit_card') throw new Error('Escolha a conta do cartão.');
+    if (line.amount >= 0) throw new Error('A fatura é paga por uma saída.');
+    if (decision.parts.some((p) => !p.categoryId || !(p.amount > 0))) throw new Error('Informe categoria e valor em cada parte da fatura.');
+    if (cents(decision.parts.reduce((sum, p) => sum + p.amount, 0)) !== amount) {
+      throw new Error('A soma das categorias precisa ser igual ao valor da linha.');
+    }
+    const date = decision.competenceDate || line.date;
+    return {
+      resolution: 'apply',
+      link: [],
+      create: [
+        transfer(account, card, 'Pagamento da fatura do cartão'),
+        ...decision.parts.map((p) => ({
+          ...base,
+          company_id: card.company_id,
+          account_id: card.id,
+          category_id: p.categoryId,
+          transaction_type: 'expense' as const,
+          description: 'Fatura do cartão',
+          amount: cents(p.amount),
+          competence_date: date,
+          due_date: date,
+          payment_date: date,
+        })),
       ],
     };
   }

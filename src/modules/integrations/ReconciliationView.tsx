@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CheckCircle2, FileUp, Landmark, Plus, RefreshCw, XCircle } from 'lucide-react';
+import { ArrowLeftRight, CheckCircle2, CreditCard, FileUp, Landmark, Plus, RefreshCw, XCircle } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
@@ -80,7 +80,8 @@ type Editor =
       projectId: string;
     }
   | { kind: 'transfer'; itemId: string; description: string; otherAccountId: string }
-  | { kind: 'installment'; itemId: string; installmentId: string };
+  | { kind: 'installment'; itemId: string; installmentId: string }
+  | { kind: 'card_bill'; itemId: string; cardAccountId: string; competenceDate: string; parts: Array<{ categoryId: string; amount: string }> };
 
 export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   session,
@@ -273,6 +274,11 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   const visible = items.filter((i) => (filter === 'all' ? true : filter === 'pending' ? i.resolution === 'pending' : i.resolution !== 'pending'));
   const otherAccounts = accounts.filter((a) => a.id !== accountId);
   const otherCompanyAccounts = accounts.filter((a) => a.company_id !== companyId);
+  const cardAccounts = otherAccounts.filter((a) => a.account_type === 'credit_card');
+
+  const toDecimal = (value: string) => Number(value.replace(/\./g, '').replace(',', '.')) || 0;
+  const billRemaining = (amount: number) =>
+    editor?.kind === 'card_bill' ? Math.round((Math.abs(amount) - editor.parts.reduce((s, p) => s + toDecimal(p.amount), 0)) * 100) / 100 : 0;
 
   return (
     <div className="space-y-6">
@@ -441,6 +447,25 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 Parcela de empréstimo
                               </Button>
                             )}
+                            {item.amount < 0 && cardAccounts.length > 0 && account?.account_type !== 'credit_card' && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  setEditor({
+                                    kind: 'card_bill',
+                                    itemId: item.id,
+                                    cardAccountId: cardAccounts.length === 1 ? cardAccounts[0]!.id : '',
+                                    competenceDate: item.line_date,
+                                    parts: [{ categoryId: '', amount: Math.abs(item.amount).toFixed(2).replace('.', ',') }],
+                                  })
+                                }
+                              >
+                                <CreditCard className="h-3.5 w-3.5" />
+                                Fatura do cartão
+                              </Button>
+                            )}
                             <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setEditor({ kind: 'create', itemId: item.id, description: item.description, otherAccountId: '', nature: '', categoryId: '', productId: '', projectId: '' })}>
                               <Plus className="h-3.5 w-3.5" />
                               Criar lançamento
@@ -456,13 +481,81 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                       {editor?.itemId === item.id && item.resolution === 'pending' && (
                         <div className="space-y-3 rounded-[6px] border border-[#E2E8F0] p-3 dark:border-[#1E2F3F]">
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {editor.kind !== 'installment' && (
+                            {(editor.kind === 'create' || editor.kind === 'transfer') && (
                               <div className="space-y-1 sm:col-span-2">
                                 <Label htmlFor={`desc-${item.id}`}>Descrição</Label>
                                 <Input id={`desc-${item.id}`} value={editor.description} onChange={(e) => setEditor({ ...editor, description: e.target.value })} />
                               </div>
                             )}
-                            {editor.kind === 'installment' ? (
+                            {editor.kind === 'card_bill' ? (
+                              <>
+                                <div className="space-y-1">
+                                  <Label htmlFor={`card-${item.id}`}>Cartão</Label>
+                                  <NativeSelect
+                                    id={`card-${item.id}`}
+                                    value={editor.cardAccountId}
+                                    onChange={(e) =>
+                                      setEditor({ ...editor, cardAccountId: e.target.value, parts: editor.parts.map((p) => ({ ...p, categoryId: '' })) })
+                                    }
+                                    placeholder="Escolha o cartão"
+                                    options={cardAccounts.map((a) => ({ value: a.id, label: accountLabel(a) }))}
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label htmlFor={`bill-date-${item.id}`}>Competência da fatura</Label>
+                                  <Input
+                                    id={`bill-date-${item.id}`}
+                                    type="date"
+                                    value={editor.competenceDate}
+                                    onChange={(e) => setEditor({ ...editor, competenceDate: e.target.value })}
+                                  />
+                                </div>
+                                <div className="space-y-2 sm:col-span-2">
+                                  {editor.parts.map((part, index) => {
+                                    const update = (patch: Partial<typeof part>) =>
+                                      setEditor({ ...editor, parts: editor.parts.map((p, i) => (i === index ? { ...p, ...patch } : p)) });
+                                    const cardCompany = accounts.find((a) => a.id === editor.cardAccountId)?.company_id;
+                                    return (
+                                      <div key={index} className="flex gap-2">
+                                        <NativeSelect
+                                          aria-label={`Categoria ${index + 1}`}
+                                          value={part.categoryId}
+                                          onChange={(e) => update({ categoryId: e.target.value })}
+                                          placeholder="Categoria"
+                                          options={categories
+                                            .filter((c) => c.company_id === cardCompany && c.parent_id !== null && c.is_active && c.direction !== 'inflow')
+                                            .map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))}
+                                        />
+                                        <Input
+                                          aria-label={`Valor ${index + 1}`}
+                                          className="w-32"
+                                          inputMode="decimal"
+                                          value={part.amount}
+                                          onChange={(e) => update({ amount: e.target.value })}
+                                        />
+                                        {editor.parts.length > 1 && (
+                                          <Button size="sm" variant="ghost" aria-label="Remover categoria" onClick={() => setEditor({ ...editor, parts: editor.parts.filter((_, i) => i !== index) })}>
+                                            <XCircle className="h-3.5 w-3.5" />
+                                          </Button>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <Button size="sm" variant="outline" onClick={() => setEditor({ ...editor, parts: [...editor.parts, { categoryId: '', amount: '' }] })}>
+                                      <Plus className="h-3.5 w-3.5" />
+                                      Outra categoria
+                                    </Button>
+                                    <span className="text-[12px] tabular-nums text-[#72787D]">
+                                      {billRemaining(item.amount) === 0 ? 'Valor todo distribuído' : `Falta distribuir ${formatCurrencyBRL(billRemaining(item.amount))}`}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] text-[#72787D]">
+                                    As despesas entram na conta do cartão, que volta a zero. Se a fatura já foi lançada, use Transferência.
+                                  </p>
+                                </div>
+                              </>
+                            ) : editor.kind === 'installment' ? (
                               <div className="space-y-1 sm:col-span-2">
                                 <Label htmlFor={`inst-${item.id}`}>Qual parcela foi paga?</Label>
                                 <NativeSelect
@@ -578,7 +671,9 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                               disabled={
                                 isBusy ||
                                 (editor.kind === 'transfer' && !editor.otherAccountId) ||
-                                (editor.kind === 'installment' && !editor.installmentId)
+                                (editor.kind === 'installment' && !editor.installmentId) ||
+                                (editor.kind === 'card_bill' &&
+                                  (!editor.cardAccountId || billRemaining(item.amount) !== 0 || editor.parts.some((p) => !p.categoryId)))
                               }
                               onClick={() =>
                                 void run(item.id, () =>
@@ -586,6 +681,14 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                     ? payInstallment(item, editor.installmentId)
                                     : resolve(
                                         item,
+                                        editor.kind === 'card_bill'
+                                          ? {
+                                              kind: 'card_bill',
+                                              cardAccountId: editor.cardAccountId,
+                                              competenceDate: editor.competenceDate,
+                                              parts: editor.parts.map((p) => ({ categoryId: p.categoryId || null, amount: toDecimal(p.amount) })),
+                                            }
+                                          :
                                         editor.kind === 'transfer'
                                           ? { kind: 'transfer', otherAccountId: editor.otherAccountId, description: editor.description }
                                           : {
@@ -600,7 +703,9 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 )
                               }
                             >
-                              {editor.kind === 'installment'
+                              {editor.kind === 'card_bill'
+                                ? 'Registrar fatura'
+                                : editor.kind === 'installment'
                                 ? 'Dar baixa na parcela'
                                 : editor.kind === 'transfer'
                                   ? 'Registrar transferência'

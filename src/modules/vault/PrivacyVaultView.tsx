@@ -84,8 +84,8 @@ export const PrivacyVaultView: React.FC<PrivacyVaultViewProps> = ({
         empresa: {
           razaoSocial: firstCompany.legal_name,
           nomeFantasia: firstCompany.trade_name ?? firstCompany.legal_name,
-          cnpjFormatado: formatCNPJ(firstCompany.cnpj),
-          cnpjLimpo: firstCompany.cnpj,
+          cnpjFormatado: formatCNPJ(firstCompany.cnpj ?? ''),
+          cnpjLimpo: firstCompany.cnpj ?? '',
         },
         contaAnalisada: firstAccount
           ? {

@@ -96,7 +96,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       return {
         title: comp ? (comp.trade_name ?? comp.legal_name) : 'Empresa Isolada',
         subtitle: comp
-          ? `Token ${comp.analytical_token} · CNPJ ${formatCNPJ(comp.cnpj)} · ${
+          ? `Token ${comp.analytical_token} · CNPJ ${formatCNPJ(comp.cnpj ?? '')} · ${
               comp.group_id ? 'Vinculada a grupo' : 'Operação independente'
             }`
           : 'Escopo empresarial',
@@ -424,7 +424,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                       </div>
                       <p className="text-[12px] leading-4 text-[#42484C] dark:text-[#9DB0C2]">
                         {company.legal_name} ·{' '}
-                        <span className="tabular-nums font-medium">{formatCNPJ(company.cnpj)}</span>
+                        <span className="tabular-nums font-medium">{formatCNPJ(company.cnpj ?? '')}</span>
                         {company.tax_regime ? ` · ${company.tax_regime}` : ''}
                       </p>
                     </div>

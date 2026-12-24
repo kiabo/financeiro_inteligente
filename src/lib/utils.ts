@@ -43,6 +43,27 @@ export function isValidCNPJ(cnpj: string): boolean {
   return d1 === Number(digits[12]) && d2 === Number(digits[13]);
 }
 
+export function normalizeCPF(value: string): string {
+  return value.replace(/\D/g, '').slice(0, 11);
+}
+
+export function formatCPF(value: string): string {
+  const digits = normalizeCPF(value);
+  if (digits.length !== 11) return value;
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+}
+
+export function isValidCPF(cpf: string): boolean {
+  const digits = cpf.replace(/\D/g, '');
+  if (digits.length !== 11 || /^(\d)\1{10}$/.test(digits)) return false;
+  const check = (length: number): number => {
+    let sum = 0;
+    for (let i = 0; i < length; i++) sum += Number(digits[i]) * (length + 1 - i);
+    return ((sum * 10) % 11) % 10;
+  };
+  return check(9) === Number(digits[9]) && check(10) === Number(digits[10]);
+}
+
 export function formatDateTimeBR(isoString: string): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return isoString;

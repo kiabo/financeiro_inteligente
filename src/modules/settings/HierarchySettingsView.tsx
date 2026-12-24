@@ -528,7 +528,7 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
                             </p>
                           </td>
                           <td className="px-6 py-2.5 text-[12px] tabular-nums text-[#334155] dark:text-[#B9CADB]">
-                            {formatCNPJ(c.cnpj)}
+                            {formatCNPJ(c.cnpj ?? '')}
                           </td>
                           <td className="px-6 py-2.5 min-w-[220px]">
                             <Select

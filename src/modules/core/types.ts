@@ -44,13 +44,30 @@ export interface BusinessGroup {
   updated_at: string;
 }
 
+export type CompanyKind = 'business' | 'personal';
+
+/** Movimento entre uma empresa e o Pessoal (spec 012). */
+export type CrossKind =
+  | 'prolabore'
+  | 'profit_distribution'
+  | 'contribution'
+  | 'owner_loan'
+  | 'contribution_return'
+  | 'loan_return'
+  | 'company_paid_personal'
+  | 'owner_paid_company';
+
 export interface Company {
   id: string;
   tenant_id: string;
   group_id: string | null;
   legal_name: string;
   trade_name: string | null;
-  cnpj: string;
+  /** Nulo só no perfil pessoal, que usa `cpf` (spec 012). */
+  cnpj: string | null;
+  /** Ausente nos dados antigos da demonstração: vale `business`. */
+  kind?: CompanyKind;
+  cpf?: string | null;
   tax_regime: string | null;
   analytical_token: string;
   is_active: boolean;
@@ -199,6 +216,11 @@ export interface Transaction {
   notes: string | null;
   created_at: string;
   updated_at: string;
+  /** Une os lançamentos dos dois lados de um movimento entre empresa e Pessoal (spec 012). */
+  cross_movement_id?: string | null;
+  cross_kind?: CrossKind | null;
+  /** Ponta do lado cujo banco não se moveu: nunca aparece no extrato dele. */
+  off_statement?: boolean;
 }
 
 export interface AccountBalanceSummary {

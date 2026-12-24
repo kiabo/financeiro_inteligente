@@ -63,6 +63,41 @@ export function natureCategoryId(nature: StatementNature, companyId: string, cat
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * Spec 008 (CA8): a baixa da parcela cria principal e juros; o que o banco cobrou a mais vira
+ * encargo. Chamar antes da baixa: recusa a linha que não paga a parcela inteira.
+ */
+export function installmentSurcharge(input: {
+  line: StatementLineData;
+  installment: { total_amount: number };
+  account: FinancialAccount;
+  categories: readonly Category[];
+}): NewTransaction[] {
+  const { line, account } = input;
+  const extra = cents(-line.amount - input.installment.total_amount);
+  if (line.amount >= 0 || extra < 0) throw new Error('O valor da linha é menor que o da parcela escolhida.');
+  if (extra < 0.01) return [];
+  return [
+    {
+      company_id: account.company_id,
+      account_id: account.id,
+      destination_account_id: null,
+      category_id: input.categories.find((c) => c.company_id === account.company_id && c.code === '8.2')?.id ?? null,
+      product_service_id: null,
+      project_id: null,
+      transaction_type: 'expense',
+      status: 'paid',
+      description: 'Encargos da parcela de empréstimo',
+      counterparty_name: null,
+      amount: extra,
+      competence_date: line.date,
+      due_date: line.date,
+      payment_date: line.date,
+      notes: null,
+    },
+  ];
+}
+
 export function buildStatementActions(input: {
   line: StatementLineData;
   account: FinancialAccount;

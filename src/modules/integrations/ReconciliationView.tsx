@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CheckCircle2, FileUp, Plus, RefreshCw, XCircle } from 'lucide-react';
+import { ArrowLeftRight, CheckCircle2, FileUp, Landmark, Plus, RefreshCw, XCircle } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
@@ -6,7 +6,18 @@ import { Input, Label } from '../../components/ui/input';
 import { StatusChip } from '../../components/ui/status-chip';
 import { cn, formatCurrencyBRL } from '../../lib/utils';
 import { isSupabaseConfigured } from '../core/supabase';
-import type { AuthSessionState, Category, Company, FinancialAccount, ProductService, Project, Transaction } from '../core/types';
+import { payDebtInstallment } from '../core/repository';
+import type {
+  AuthSessionState,
+  Category,
+  Company,
+  Debt,
+  DebtInstallment,
+  FinancialAccount,
+  ProductService,
+  Project,
+  Transaction,
+} from '../core/types';
 import { formatDateBR, ModuleHeader, NativeSelect, Notice, SandboxGate, StatPill } from './components/moduleUi';
 import {
   fetchAccountLines,
@@ -30,6 +41,7 @@ import {
 } from './reconciliationEngine';
 import {
   buildStatementActions,
+  installmentSurcharge,
   natureCategoryId,
   STATEMENT_NATURES,
   type StatementDecision,
@@ -46,6 +58,8 @@ interface ReconciliationViewProps {
   productsServices: ProductService[];
   projects: Project[];
   transactions: Transaction[];
+  debts: Debt[];
+  debtInstallments: DebtInstallment[];
   onRefresh: () => Promise<void>;
 }
 
@@ -65,7 +79,8 @@ type Editor =
       productId: string;
       projectId: string;
     }
-  | { kind: 'transfer'; itemId: string; description: string; otherAccountId: string };
+  | { kind: 'transfer'; itemId: string; description: string; otherAccountId: string }
+  | { kind: 'installment'; itemId: string; installmentId: string };
 
 export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   session,
@@ -75,6 +90,8 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   productsServices,
   projects,
   transactions,
+  debts,
+  debtInstallments,
   onRefresh,
 }) => {
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? '');
@@ -131,6 +148,15 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
     const results = matchStatementLines(lines, transactions, accountId, { alreadyReconciledIds: linked });
     return new Map<string, LineMatchResult>(pending.map((i, index) => [i.id, results[index]!]));
   }, [pending, transactions, accountId, linked]);
+
+  // Parcelas em aberto das dívidas da empresa desta conta
+  const openInstallments = useMemo(() => {
+    const debtById = new Map(debts.filter((d) => d.company_id === companyId).map((d) => [d.id, d]));
+    return debtInstallments
+      .filter((i) => (i.status === 'pending' || i.status === 'overdue') && debtById.has(i.debt_id))
+      .sort((a, b) => a.due_date.localeCompare(b.due_date))
+      .map((i) => ({ ...i, debt: debtById.get(i.debt_id)! }));
+  }, [debts, debtInstallments, companyId]);
 
   const balance = useMemo(() => {
     const latest = imports
@@ -196,6 +222,25 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
         decision,
       })
     );
+  };
+
+  // Baixa a parcela pelo módulo de dívidas e liga a linha ao principal e aos juros
+  const payInstallment = async (item: ReconciliationItem, installmentId: string) => {
+    const installment = openInstallments.find((i) => i.id === installmentId);
+    if (!account || !installment) return;
+    const extra = installmentSurcharge({
+      line: { date: item.line_date, amount: item.amount, description: item.description },
+      installment,
+      account,
+      categories,
+    });
+    const ids = await payDebtInstallment(session.userId, session.email, { installmentId, accountId: account.id, paymentDate: item.line_date });
+    await resolveStatementLine(item.id, {
+      resolution: 'apply',
+      operation_type: 'loan',
+      link: ids.map((id) => ({ transaction_id: id, settle: false })),
+      create: extra,
+    });
   };
 
   const run = async (itemId: string | null, fn: () => Promise<void>) => {
@@ -379,6 +424,23 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 Transferência
                               </Button>
                             )}
+                            {item.amount < 0 && openInstallments.length > 0 && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  setEditor({
+                                    kind: 'installment',
+                                    itemId: item.id,
+                                    installmentId: openInstallments.find((i) => Math.abs(i.total_amount + item.amount) < 0.01)?.id ?? '',
+                                  })
+                                }
+                              >
+                                <Landmark className="h-3.5 w-3.5" />
+                                Parcela de empréstimo
+                              </Button>
+                            )}
                             <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setEditor({ kind: 'create', itemId: item.id, description: item.description, otherAccountId: '', nature: '', categoryId: '', productId: '', projectId: '' })}>
                               <Plus className="h-3.5 w-3.5" />
                               Criar lançamento
@@ -394,11 +456,30 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                       {editor?.itemId === item.id && item.resolution === 'pending' && (
                         <div className="space-y-3 rounded-[6px] border border-[#E2E8F0] p-3 dark:border-[#1E2F3F]">
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div className="space-y-1 sm:col-span-2">
-                              <Label htmlFor={`desc-${item.id}`}>Descrição</Label>
-                              <Input id={`desc-${item.id}`} value={editor.description} onChange={(e) => setEditor({ ...editor, description: e.target.value })} />
-                            </div>
-                            {editor.kind === 'transfer' ? (
+                            {editor.kind !== 'installment' && (
+                              <div className="space-y-1 sm:col-span-2">
+                                <Label htmlFor={`desc-${item.id}`}>Descrição</Label>
+                                <Input id={`desc-${item.id}`} value={editor.description} onChange={(e) => setEditor({ ...editor, description: e.target.value })} />
+                              </div>
+                            )}
+                            {editor.kind === 'installment' ? (
+                              <div className="space-y-1 sm:col-span-2">
+                                <Label htmlFor={`inst-${item.id}`}>Qual parcela foi paga?</Label>
+                                <NativeSelect
+                                  id={`inst-${item.id}`}
+                                  value={editor.installmentId}
+                                  onChange={(e) => setEditor({ ...editor, installmentId: e.target.value })}
+                                  placeholder="Escolha a parcela"
+                                  options={openInstallments.map((i) => ({
+                                    value: i.id,
+                                    label: `${i.debt.title} · ${i.installment_number}/${i.debt.total_installments} · vence ${formatDateBR(i.due_date)} · ${formatCurrencyBRL(i.total_amount)}`,
+                                  }))}
+                                />
+                                <p className="text-[11px] text-[#72787D]">
+                                  A parcela recebe baixa. Só os juros entram na DRE; o que o banco cobrou acima da parcela entra como encargo.
+                                </p>
+                              </div>
+                            ) : editor.kind === 'transfer' ? (
                               <div className="space-y-1 sm:col-span-2">
                                 <Label htmlFor={`other-${item.id}`}>{item.amount < 0 ? 'Para qual conta foi?' : 'De qual conta veio?'}</Label>
                                 <NativeSelect
@@ -494,26 +575,36 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                             </Button>
                             <Button
                               size="sm"
-                              disabled={isBusy || (editor.kind === 'transfer' && !editor.otherAccountId)}
+                              disabled={
+                                isBusy ||
+                                (editor.kind === 'transfer' && !editor.otherAccountId) ||
+                                (editor.kind === 'installment' && !editor.installmentId)
+                              }
                               onClick={() =>
                                 void run(item.id, () =>
-                                  resolve(
-                                    item,
-                                    editor.kind === 'transfer'
-                                      ? { kind: 'transfer', otherAccountId: editor.otherAccountId, description: editor.description }
-                                      : {
-                                          kind: 'create',
-                                          description: editor.description,
-                                          categoryId: editor.categoryId || null,
-                                          productId: editor.productId || null,
-                                          projectId: editor.projectId || null,
-                                          otherAccountId: editor.otherAccountId || undefined,
-                                        }
-                                  )
+                                  editor.kind === 'installment'
+                                    ? payInstallment(item, editor.installmentId)
+                                    : resolve(
+                                        item,
+                                        editor.kind === 'transfer'
+                                          ? { kind: 'transfer', otherAccountId: editor.otherAccountId, description: editor.description }
+                                          : {
+                                              kind: 'create',
+                                              description: editor.description,
+                                              categoryId: editor.categoryId || null,
+                                              productId: editor.productId || null,
+                                              projectId: editor.projectId || null,
+                                              otherAccountId: editor.otherAccountId || undefined,
+                                            }
+                                      )
                                 )
                               }
                             >
-                              {editor.kind === 'transfer' ? 'Registrar transferência' : `Lançar como ${item.amount > 0 ? 'receita' : 'despesa'} paga`}
+                              {editor.kind === 'installment'
+                                ? 'Dar baixa na parcela'
+                                : editor.kind === 'transfer'
+                                  ? 'Registrar transferência'
+                                  : `Lançar como ${item.amount > 0 ? 'receita' : 'despesa'} paga`}
                             </Button>
                           </div>
                         </div>

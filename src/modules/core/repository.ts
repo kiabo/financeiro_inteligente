@@ -2791,7 +2791,7 @@ export async function payDebtInstallment(
     accountId: string;
     paymentDate?: string;
   }
-): Promise<void> {
+): Promise<string[]> {
   const payDate = params.paymentDate || getTodayISO();
 
   if (!isSupabaseConfigured) {
@@ -2815,11 +2815,13 @@ export async function payDebtInstallment(
     const principalCatId = findCatId('7.2');
     const now = new Date().toISOString();
     let linkedTxId: string | null = null;
+    const createdIds: string[] = [];
 
     // 1. Parcela de Juros vai para Resultado Financeiro (8.2 -> DRE Linha 8)
     if (inst.interest_portion > 0) {
       const interestTxId = crypto.randomUUID();
       linkedTxId = interestTxId;
+      createdIds.push(interestTxId);
       store.transactions.unshift({
         id: interestTxId,
         tenant_id: tenantId,
@@ -2852,6 +2854,7 @@ export async function payDebtInstallment(
     if (inst.principal_portion > 0) {
       const principalTxId = crypto.randomUUID();
       if (!linkedTxId) linkedTxId = principalTxId;
+      createdIds.push(principalTxId);
       store.transactions.unshift({
         id: principalTxId,
         tenant_id: tenantId,
@@ -2898,7 +2901,7 @@ export async function payDebtInstallment(
       payment_date: payDate,
     });
     saveSandboxStore(store);
-    return;
+    return createdIds;
   }
 
   const supabase = getSupabaseClient();
@@ -2972,13 +2975,15 @@ export async function payDebtInstallment(
   }
 
   let linkedTxId: string | null = null;
+  let createdIds: string[] = [];
   if (txInserts.length > 0) {
     const { data: createdTxs, error: txErr } = await supabase
       .from('transactions')
       .insert(txInserts)
       .select('id');
     if (txErr) throw new Error(txErr.message);
-    linkedTxId = createdTxs?.[0]?.id ?? null;
+    createdIds = (createdTxs ?? []).map((t) => t.id as string);
+    linkedTxId = createdIds[0] ?? null;
   }
 
   const { error: updInstErr } = await supabase
@@ -2995,6 +3000,7 @@ export async function payDebtInstallment(
   if (!openInsts || openInsts.length === 0) {
     await supabase.from('debts').update({ status: 'settled' }).eq('id', debtRow.id);
   }
+  return createdIds;
 }
 
 export async function deleteDebt(

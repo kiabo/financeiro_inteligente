@@ -568,6 +568,8 @@ export default function App(): React.JSX.Element {
           {activeSection === 'reconciliation' && (
             <ReconciliationView
               session={session}
+              debts={snapshot.debts}
+              debtInstallments={snapshot.debtInstallments}
               companies={snapshot.companies}
               accounts={snapshot.accounts}
               categories={snapshot.categories}

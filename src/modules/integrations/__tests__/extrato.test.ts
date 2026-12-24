@@ -1,10 +1,17 @@
 /** Spec 008, Parte 2: tipos de operação, linhas do extrato e decisões que viram lançamentos. */
-import { computeAccountBalances } from '../../core/repository';
+import {
+  computeAccountBalances,
+  createCompany,
+  createDebtWithSchedule,
+  createFinancialAccount,
+  fetchWorkspaceSnapshot,
+  payDebtInstallment,
+} from '../../core/repository';
 import type { Category, Company, FinancialAccount, Transaction } from '../../core/types';
 import { computeDreReport } from '../../health/healthEngine';
 import { OPERATION_TYPES, suggestOperationType } from '../operationTypes';
 import { matchStatementLines, parseOFX } from '../reconciliationEngine';
-import { buildStatementActions, natureCategoryId, STATEMENT_NATURES, type StatementActions } from '../reconciliationPlan';
+import { buildStatementActions, installmentSurcharge, natureCategoryId, STATEMENT_NATURES, type StatementActions } from '../reconciliationPlan';
 import { balanceDifference, selectNewLines, splitByStartDate } from '../statementLines';
 
 interface TestResult {
@@ -78,7 +85,7 @@ const line = (amount: number, date = '2026-12-10', description = 'PIX ENVIADO', 
   index: 0, date, amount, description, fitId,
 });
 
-export function runExtratoTests(): TestResult[] {
+export async function runExtratoTests(): Promise<TestResult[]> {
   const results: TestResult[] = [];
   const check = (name: string, fn: () => void) => {
     try {
@@ -234,6 +241,53 @@ export function runExtratoTests(): TestResult[] {
     expect(refused(() => create(80, { otherAccountId: 'c6' })), true, 'entrada:');
     expect(refused(() => create(-80, { otherAccountId: 'asaas' })), true, 'mesma empresa:');
   });
+
+  await (async () => {
+    const name = 'parcela de empréstimo: só os juros e encargos entram na DRE e o saldo sai uma vez (CA8)';
+    const memory = new Map<string, string>();
+    const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v), removeItem: (k: string) => void memory.delete(k) },
+    });
+    try {
+      const comp = await createCompany('t', 'a@teste.local', { legal_name: 'Teste', cnpj: '11222333000181', group_id: null });
+      const acc = await createFinancialAccount('t', 'a@teste.local', { company_id: comp.id, name: 'Conta', account_type: 'checking', opening_balance: 5000, opening_balance_date: '2026-12-01' });
+      const { installments } = await createDebtWithSchedule('t', 'a@teste.local', {
+        company_id: comp.id, account_id: acc.id, title: 'Giro', creditor_name: 'Banco', debt_kind: 'loan', amortization_system: 'price',
+        principal_amount: 1200, monthly_interest_rate_pct: 2, total_installments: 12, first_due_date: '2026-12-10',
+      });
+      const inst = installments[0]!;
+      const paid = line(-(inst.total_amount + 5));
+      const before = await fetchWorkspaceSnapshot('t', 'a@teste.local');
+      const extra = installmentSurcharge({ line: paid, installment: inst, account: acc, categories: before.categories });
+      const ids = await payDebtInstallment('t', 'a@teste.local', { installmentId: inst.id, accountId: acc.id, paymentDate: paid.date });
+      const snap = await fetchWorkspaceSnapshot('t', 'a@teste.local');
+      expect(ids.length, 2, 'juros e principal:');
+      const all = apply(snap.transactions, paid.date, { resolution: 'apply', link: ids.map((id) => ({ transaction_id: id, settle: false })), create: extra });
+      const cents = (n: number) => Math.round(n * 100) / 100;
+      const report = computeDreReport({
+        transactions: all, categories: snap.categories, companies: snap.companies, accounts: snap.accounts,
+        activeContext: { scope: 'all_independent' }, regime: 'competence', startDate: '2026-12-01', endDate: '2026-12-31',
+        compareStartDate: '2026-11-01', compareEndDate: '2026-11-30',
+      });
+      expect(report.netResultCurrent, cents(-(inst.interest_portion + 5)), 'DRE:');
+      expect(computeAccountBalances(snap.accounts, all, snap.companies, { scope: 'account', accountId: acc.id })[0]?.current_balance, cents(5000 + paid.amount), 'saldo:');
+      let refused = false;
+      try {
+        installmentSurcharge({ line: line(-1), installment: inst, account: acc, categories: snap.categories });
+      } catch {
+        refused = true;
+      }
+      expect(refused, true, 'valor menor que a parcela:');
+      results.push({ name, passed: true, details: '' });
+    } catch (err) {
+      results.push({ name, passed: false, details: err instanceof Error ? err.message : String(err) });
+    } finally {
+      if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  })();
 
   return results;
 }

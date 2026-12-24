@@ -22,7 +22,7 @@ Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (g
 - **005 (nome e marca):** spec aprovada; marca única da instância, só administradores alteram, vale também em e-mails e WhatsApp. Plano aprovado (inclui a exceção à constituição nº 2: tabela sem `tenant_id`; migration `0010`). Tasks em rascunho (13).
 - **006 (backup e monitor):** spec aprovada (03:00; `pg_dump` também no Drive). Plano aprovado (migration `0009`; variáveis `SUPABASE_DB_URL` e `OWNER_TENANT_ID` no env do `main`). Tasks em rascunho (15).
 - **007 (trocar segredo do webhook):** concluída e em produção (PRs #10 e #11); verificada no cfo em 2026-11-27.
-- **008 (importação completa de operações):** rascunho, atualizado em 2026-12-24 com o modelo de duas camadas; 3 perguntas abertas (cartão e empréstimo entre empresas). Depois de aprovada, viram 009 (Asaas), 010 (bancos por arquivo: C6 e Sicoob) e 011 (Mercado Pago).
+- **008 (importação completa de operações):** rascunho, atualizado em 2026-12-24 com o modelo de duas camadas; sem perguntas abertas, aguardando aprovação. Depois de aprovada, viram 009 (Asaas), 010 (bancos por arquivo: C6 e Sicoob) e 011 (Mercado Pago).
 - **Correção fora de spec:** PR #8 (mensagem clara ao excluir conta com lançamentos) mergeado e promovido para a `main` (PR #9) em 2026-11-27.
 - Pendências fora das specs: Google já conectado no cfo (backup no Drive funcionando em 2026-11-27); webhooks do Asaas e do Mercado Pago do cfo já cadastrados pelo usuário
   (sem mexer no webhook "Gestão Comoequetalá").

@@ -68,19 +68,23 @@ A automação age só quando há certeza (mesmo identificador de pagamento, taxa
 O tratamento contábil deve ser conferido com o contador.
 
 ### Cartão de crédito
-13. O cartão é uma **conta** (o tipo já existe). Pagar a fatura é transferência da conta pagadora para o cartão.
-14. A fatura **não precisa ser aberta compra a compra**. Proposta (depende da pergunta aberta 2): a despesa da fatura é registrada na conta do cartão, pelo total ou em poucas categorias, e o cartão volta a zero.
-    Sem esse registro, o gasto do cartão sumiria da DRE.
-15. Multa e juros por atraso são despesa financeira. O ganho por pagar na data aparece como rendimento na conta onde o dinheiro está investido.
+O cartão funciona com **limite garantido por dinheiro investido**: carrega-se antes o valor que serve de garantia do limite, gasta-se no cartão e a fatura vence depois.
+Se a fatura não for paga, o valor é descontado do investimento.
+
+13. São duas contas: o **cartão** (tipo que já existe), com saldo negativo enquanto a fatura está em aberto, e o **investimento** que garante o limite.
+14. Carregar a garantia é transferência para o investimento, fora da DRE. O rendimento é receita financeira.
+15. A fatura **não é aberta compra a compra**: a despesa é registrada na conta do cartão, dividida em **poucas categorias**. Sem esse registro, o gasto do cartão sumiria da DRE.
+16. Pagar a fatura é transferência da conta pagadora para o cartão, que volta a zero.
+17. Se não for paga, o desconto é transferência do investimento para o cartão; multa e juros são despesa financeira.
 
 ### Empréstimos e aplicações
-16. Parcela de empréstimo separa **principal** (fora da DRE) de **juros e encargos** (despesa financeira).
-17. Aplicação e resgate são transferências; o rendimento é receita financeira.
+18. Parcela de empréstimo separa **principal** (fora da DRE) de **juros e encargos** (despesa financeira).
+19. Aplicação e resgate são transferências; o rendimento é receita financeira.
 
 ### Saldo e operação
-18. A tela mostra, por conta, a diferença entre o saldo do sistema e o saldo informado pela fonte (quando ela informa) e quantas linhas faltam classificar.
-19. Fontes sem API entram por **arquivo** (OFX/CSV/PDF), na Conciliação Bancária; fontes com API entram por consulta, como na 004.
-20. Importação sob demanda, em lotes, com progresso, retomável e só leitura. A conta Asaas é real: nada é escrito no provedor.
+20. A tela mostra, por conta, a diferença entre o saldo do sistema e o saldo informado pela fonte (quando ela informa) e quantas linhas faltam classificar.
+21. Fontes sem API entram por **arquivo** (OFX/CSV/PDF), na Conciliação Bancária; fontes com API entram por consulta, como na 004.
+22. Importação sob demanda, em lotes, com progresso, retomável e só leitura. A conta Asaas é real: nada é escrito no provedor.
 
 ## Divisão sugerida
 Cada item vira uma spec própria, nesta ordem, **depois** de aprovada esta visão geral:
@@ -97,7 +101,7 @@ Verificáveis nesta spec (o modelo e as regras); os de cada fonte ficam nas spec
 - [ ] CA4: declarar uma linha como transferência e informar a outra conta cria **um** lançamento, visível nas duas contas, sem alterar a DRE; importar depois o extrato da outra conta não cria outro.
 - [ ] CA5: linhas sem classificação aparecem na fila de revisão e não entram na DRE.
 - [ ] CA6: cada escolha da tabela "Entre empresas e sócios" produz o efeito na DRE indicado.
-- [ ] CA7: pagar e registrar uma fatura de cartão deixa o cartão zerado e a despesa uma única vez na DRE.
+- [ ] CA7: registrar uma fatura em categorias e quitá-la (pela conta pagadora ou pelo desconto da garantia) deixa o cartão zerado e a despesa uma única vez na DRE.
 - [ ] CA8: numa parcela de empréstimo, só juros e encargos entram na DRE.
 - [ ] CA9: com a fila de revisão vazia, a diferença entre o saldo do sistema e o da fonte é 0.
 - [ ] CA10: os saldos continuam corretos com mais de 1.000 lançamentos.
@@ -106,6 +110,7 @@ Verificáveis nesta spec (o modelo e as regras); os de cada fonte ficam nas spec
 ## Fora de escopo
 - Escrever ou movimentar dinheiro nas fontes (só leitura).
 - Abrir a fatura do cartão compra a compra.
+- Controle de quanto uma empresa deve à outra (necessário, mas em fase posterior).
 - Open Finance (por enquanto não).
 - Contabilidade em partidas dobradas.
 - Importação contínua/agendada (pode virar spec futura).
@@ -123,10 +128,7 @@ Verificáveis nesta spec (o modelo e as regras); os de cada fonte ficam nas spec
 - Ligar parcelas de empréstimo ao módulo de dívidas existente.
 
 ## Perguntas abertas
-1. **Como funciona o cartão?** (a) carregado antes, gasta o saldo; (b) dinheiro investido como garantia do limite, fatura vence depois; (c) cartão comum, dinheiro rendendo até o vencimento.
-   Um pré-pago normalmente não tem multa por atraso.
-2. **A fatura dividida em poucas categorias atende**, ou só o total numa categoria?
-3. **Empréstimo entre empresas:** é preciso acompanhar quanto uma ainda deve à outra? Sugestão: deixar para uma fase posterior.
+Nenhuma.
 
 ## Decisões do usuário
 **2026-11-27**
@@ -146,6 +148,9 @@ Verificáveis nesta spec (o modelo e as regras); os de cada fonte ficam nas spec
 - O usuário continua digitando lançamentos manuais por enquanto.
 - Ao declarar transferência, informar a conta de destino e refletir nela.
 - Volume mensal: desconhecido.
+- Cartão: limite garantido por dinheiro investido, fatura com vencimento posterior; sem pagamento, desconta do investimento.
+- Fatura dividida em poucas categorias.
+- Saldo devedor entre empresas: precisa ser acompanhado, mas fica para depois.
 
 ## Registro de verificação
 —

@@ -36,6 +36,7 @@ import {
   parseCSV,
   parseOFX,
   parsePdfStatementText,
+  suggestSumMatches,
   type LineMatchResult,
   type ParsedStatement,
 } from './reconciliationEngine';
@@ -147,7 +148,10 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   const suggestions = useMemo(() => {
     const lines = pending.map((i, index) => ({ index, date: i.line_date, amount: i.amount, description: i.description, fitId: i.fit_id }));
     const results = matchStatementLines(lines, transactions, accountId, { alreadyReconciledIds: linked });
-    return new Map<string, LineMatchResult>(pending.map((i, index) => [i.id, results[index]!]));
+    const sums = suggestSumMatches(lines, results, transactions, accountId, linked);
+    return new Map<string, LineMatchResult & { sumIds?: string[] }>(
+      pending.map((i, index) => [i.id, { ...results[index]!, sumIds: sums.get(index) }])
+    );
   }, [pending, transactions, accountId, linked]);
 
   // Parcelas em aberto das dívidas da empresa desta conta
@@ -368,7 +372,9 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
             <div className="space-y-2">
               {visible.map((item) => {
                 const match = suggestions.get(item.id);
-                const tx = match?.transactionId ? txById.get(match.transactionId) : undefined;
+                const sum = (match?.sumIds ?? []).map((id) => txById.get(id)).filter((t): t is Transaction => !!t);
+                // Quando a soma fecha o valor, ela vale mais que um par só aproximado
+                const tx = !sum.length && match?.transactionId ? txById.get(match.transactionId) : undefined;
                 const isBusy = busy || busyItem === item.id;
                 const type = (item.operation_type as OperationType | null) ?? suggestOperationType(item.description, item.amount);
                 return (
@@ -386,7 +392,18 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                         </div>
                         {item.resolution === 'pending' && (
                           <div className="min-w-0">
-                            {tx ? (
+                            {sum.length > 0 ? (
+                              <>
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#72787D]">
+                                  Sugestão · soma de {sum.length} lançamentos
+                                </p>
+                                {sum.map((t) => (
+                                  <p key={t.id} className="truncate text-[13px]">
+                                    <span className="font-semibold tabular-nums">{formatCurrencyBRL(t.amount)}</span> · {t.description}
+                                  </p>
+                                ))}
+                              </>
+                            ) : tx ? (
                               <>
                                 <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#72787D]">
                                   Sugestão · {formatDateBR(tx.payment_date ?? tx.due_date)}
@@ -408,6 +425,12 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                           <StatusChip variant="neutral">{RESOLUTION_LABEL[item.resolution]}</StatusChip>
                         ) : (
                           <>
+                            {sum.length > 0 && (
+                              <Button size="sm" disabled={isBusy} onClick={() => void run(item.id, () => resolve(item, { kind: 'link_many', transactions: sum }))}>
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Confirmar soma
+                              </Button>
+                            )}
                             {tx && (
                               <Button size="sm" disabled={isBusy} onClick={() => void run(item.id, () => resolve(item, { kind: 'link', transaction: tx, mode: 'confirm', feeCategoryId }))}>
                                 <CheckCircle2 className="h-3.5 w-3.5" />

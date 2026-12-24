@@ -10,7 +10,7 @@ import {
 import type { Category, Company, FinancialAccount, Transaction } from '../../core/types';
 import { computeDreReport } from '../../health/healthEngine';
 import { OPERATION_TYPES, suggestOperationType } from '../operationTypes';
-import { matchStatementLines, parseOFX } from '../reconciliationEngine';
+import { matchStatementLines, parseOFX, suggestSumMatches } from '../reconciliationEngine';
 import { buildStatementActions, installmentSurcharge, natureCategoryId, STATEMENT_NATURES, type StatementActions } from '../reconciliationPlan';
 import { balanceDifference, selectNewLines, splitByStartDate } from '../statementLines';
 
@@ -278,6 +278,28 @@ export async function runExtratoTests(): Promise<TestResult[]> {
     expect(refused(() => bill(ASAAS, 300, [{ categoryId: 'e1-5.1', amount: 300 }])), true, 'entrada:');
     expect(refused(() => bill(ASAAS, -300, [{ categoryId: null, amount: 300 }])), true, 'sem categoria:');
     expect(refused(() => bill(ASAAS, -300, [{ categoryId: 'e1-5.1', amount: 300 }], 'cdb')), true, 'não é cartão:');
+  });
+
+  check('uma linha é sugerida como a soma de vários lançamentos e não cria outro (spec, regra 3; CA2)', () => {
+    const open = (id: string, amount: number, over: Partial<Transaction> = {}) =>
+      tx({ id, amount, transaction_type: 'income', status: 'pending', payment_date: null, ...over });
+    const txs = [open('a', 100.1), open('b', 200.2), open('c', 55), open('longe', 44.7, { due_date: '2026-11-01' }), tx({ id: 'saida', amount: 44.7 })];
+    const lines = [line(300.3, '2026-12-11', 'DEPOSITO')];
+    const single = matchStatementLines(lines, txs, 'asaas');
+    expect(suggestSumMatches(lines, single, txs, 'asaas').get(0), ['a', 'b']);
+    expect(suggestSumMatches(lines, single, txs, 'asaas', new Set(['a'])).size, 0, 'já ligado:');
+    expect(suggestSumMatches([line(400, '2026-12-11')], [single[0]!], txs, 'asaas').size, 0, 'nada fecha:');
+
+    const out = buildStatementActions({ line: lines[0]!, account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'link_many', transactions: [txs[0]!, txs[1]!] } });
+    const after = apply(txs, '2026-12-11', out);
+    expect([after.length, after[0]?.status, after[1]?.payment_date], [5, 'paid', '2026-12-11']);
+  });
+
+  check('dois lançamentos não entram em duas somas', () => {
+    const txs = [tx({ id: 'a', amount: 10 }), tx({ id: 'b', amount: 20 })];
+    const lines = [line(-30), { ...line(-30), index: 1 }];
+    const out = suggestSumMatches(lines, matchStatementLines(lines, txs, 'asaas'), txs, 'asaas');
+    expect([out.size, out.get(0)], [1, ['a', 'b']]);
   });
 
   await (async () => {

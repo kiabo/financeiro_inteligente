@@ -15,6 +15,7 @@ export interface StatementLineData {
 export type StatementDecision =
   | { kind: 'link'; transaction: Transaction; mode: 'confirm' | 'adjust_amount' | 'record_fee'; feeCategoryId: string | null }
   /** `otherAccountId`: a despesa é de outra empresa; é a conta dela que recebe o dinheiro e paga. */
+  | { kind: 'link_many'; transactions: readonly Transaction[] }
   | { kind: 'create'; description: string; categoryId: string | null; productId: string | null; projectId: string | null; otherAccountId?: string }
   | { kind: 'transfer'; otherAccountId: string; description: string }
   /** Pagamento (ou desconto da garantia) de uma fatura ainda não lançada, dividida em categorias. */
@@ -109,6 +110,18 @@ export function buildStatementActions(input: {
 }): StatementActions {
   const { line, account, decision } = input;
   if (decision.kind === 'ignore') return { resolution: 'ignore' };
+
+  // A segunda ponta de uma transferência já paga não muda a data gravada pela primeira
+  const needsSettle = (t: Transaction) =>
+    t.status !== 'paid' || (t.transaction_type !== 'transfer' && t.payment_date !== line.date);
+
+  if (decision.kind === 'link_many') {
+    return {
+      resolution: 'apply',
+      create: [],
+      link: decision.transactions.map((t) => ({ transaction_id: t.id, settle: needsSettle(t) })),
+    };
+  }
 
   const amount = cents(Math.abs(line.amount));
   const describe = (text: string) => {
@@ -205,10 +218,7 @@ export function buildStatementActions(input: {
   }
 
   const { transaction, mode } = decision;
-  // A segunda ponta de uma transferência já paga não muda a data gravada pela primeira
-  const settle =
-    transaction.status !== 'paid' ||
-    (transaction.transaction_type !== 'transfer' && transaction.payment_date !== line.date);
+  const settle = needsSettle(transaction);
   const adjust = mode === 'adjust_amount' && cents(Math.abs(amount - transaction.amount)) >= 0.01;
   const fee = mode === 'record_fee' ? cents(Math.abs(transaction.amount - amount)) : 0;
 

@@ -441,6 +441,66 @@ function isOffStatement(tx: Transaction, accountId: string): boolean {
   return (tx.transaction_type === 'transfer' ? tx.destination_account_id : tx.account_id) === accountId;
 }
 
+/** Lançamentos que ainda podem explicar uma linha desta conta. */
+function openForAccount(transactions: readonly Transaction[], accountId: string, reconciled: ReadonlySet<string>): Transaction[] {
+  return transactions.filter(
+    (t) => t.status !== 'canceled' && !reconciled.has(t.id) && !isOffStatement(t, accountId) && signedAmountForAccount(t, accountId) !== null
+  );
+}
+
+const SUM_MAX_DAYS = 5;
+const SUM_MAX_POOL = 20;
+const SUM_MAX_ITEMS = 6;
+
+/** Primeira combinação de exatamente `size` valores (em centavos) que soma `target`. */
+function findSubset(values: readonly number[], target: number, size: number, from = 0): number[] | null {
+  if (size === 0) return target === 0 ? [] : null;
+  for (let i = from; i <= values.length - size; i += 1) {
+    if (values[i]! > target) continue;
+    const rest = findSubset(values, target - values[i]!, size - 1, i + 1);
+    if (rest) return [i, ...rest];
+  }
+  return null;
+}
+
+/**
+ * Spec 008 (regra 3): linha sem par exato que fecha com a soma de vários lançamentos próximos
+ * (depósito de várias cobranças; parcela em principal e juros). É sempre só sugestão.
+ */
+export function suggestSumMatches(
+  lines: readonly StatementLine[],
+  single: readonly LineMatchResult[],
+  transactions: readonly Transaction[],
+  accountId: string,
+  alreadyReconciledIds: ReadonlySet<string> = new Set()
+): Map<number, string[]> {
+  const exactLines = new Set(single.filter((r) => r.status === 'exact_match').map((r) => r.lineIndex));
+  const taken = new Set(single.filter((r) => r.status === 'exact_match').map((r) => r.transactionId!));
+  const pool = openForAccount(transactions, accountId, alreadyReconciledIds);
+  const out = new Map<number, string[]>();
+
+  for (const line of lines) {
+    if (exactLines.has(line.index)) continue;
+    const target = Math.round(Math.abs(line.amount) * 100);
+    const near = pool
+      .filter((t) => !taken.has(t.id) && Math.sign(signedAmountForAccount(t, accountId)!) === Math.sign(line.amount))
+      .map((t) => ({ id: t.id, value: Math.round(t.amount * 100), days: daysBetween(line.date, referenceDate(t)) }))
+      .filter((t) => t.days <= SUM_MAX_DAYS && t.value > 0 && t.value < target)
+      .sort((a, b) => a.days - b.days)
+      .slice(0, SUM_MAX_POOL);
+    const values = near.map((t) => t.value);
+    for (let size = 2; size <= Math.min(SUM_MAX_ITEMS, near.length); size += 1) {
+      const found = findSubset(values, target, size);
+      if (!found) continue;
+      const ids = found.map((i) => near[i]!.id);
+      ids.forEach((id) => taken.add(id));
+      out.set(line.index, ids);
+      break;
+    }
+  }
+  return out;
+}
+
 export function matchStatementLines(
   lines: readonly StatementLine[],
   transactions: readonly Transaction[],
@@ -453,9 +513,7 @@ export function matchStatementLines(
     feeToleranceAbs: options.feeToleranceAbs ?? 15,
   };
   const reconciled = options.alreadyReconciledIds ?? new Set<string>();
-  const pool = transactions.filter(
-    (t) => t.status !== 'canceled' && !reconciled.has(t.id) && !isOffStatement(t, accountId) && signedAmountForAccount(t, accountId) !== null
-  );
+  const pool = openForAccount(transactions, accountId, reconciled);
 
   const candidates: Candidate[] = [];
   for (const line of lines) {

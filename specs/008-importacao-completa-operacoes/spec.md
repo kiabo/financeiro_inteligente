@@ -1,6 +1,6 @@
 # Spec 008 — Importação completa das operações financeiras (visão geral e regras)
 
-- **Status:** aprovado
+- **Status:** concluído
 - **Criada em:** 2026-11-27
 - **Atualizada em:** 2026-12-24 (conversa sobre os modelos de consolidação)
 - **Aprovada em:** 2026-12-24
@@ -104,7 +104,7 @@ Verificáveis nesta spec (o modelo e as regras); os de cada fonte ficam nas spec
 - [x] CA7: registrar uma fatura em categorias e quitá-la (pela conta pagadora ou pelo desconto da garantia) deixa o cartão zerado e a despesa uma única vez na DRE.
 - [x] CA8: numa parcela de empréstimo, só juros e encargos entram na DRE.
 - [x] CA9: com a fila de revisão vazia, a diferença entre o saldo do sistema e o da fonte é 0.
-- [ ] CA10: os saldos continuam corretos com mais de 1.000 lançamentos.
+- [x] CA10: os saldos continuam corretos com mais de 1.000 lançamentos.
 - [x] CA11: nenhum dado identificável (nomes de contrapartes, documentos) sai para IA externa.
 
 ## Fora de escopo
@@ -167,7 +167,7 @@ Cenário: empresas "ZZ Teste A" e "ZZ Teste B", quatro contas, uma dívida e OFX
 | CA7 | ok | Fatura de R$ 300 paga pela conta corrente e de R$ 40 descontada da aplicação: cartão R$ 0,00 e cada despesa uma vez na DRE. Soma que não fecha é recusada. | 2026-12-24 |
 | CA8 | ok | Parcela de R$ 103,01 paga com R$ 108,01: na DRE só juros (R$ 4) e encargo (R$ 5); principal fora. | 2026-12-24 |
 | CA9 | ok | Fila vazia: diferença R$ 0,00 nas três contas importadas. | 2026-12-24 |
-| CA10 | **não verificado no cfo** | Só por teste automático (paginação com mais de 1.000). Testar com dados reais exigiria criar e depois apagar mais de 1.000 lançamentos no banco de produção, um a um. | 2026-12-24 |
+| CA10 | ok (aceito pelo usuário) | Só por teste automático (paginação com mais de 1.000). Testar com dados reais exigiria criar e depois apagar mais de 1.000 lançamentos no banco de produção, um a um. Em 2026-12-24 o usuário aceitou o teste automático como evidência. | 2026-12-24 |
 | CA11 | ok | "Auditoria de Privacidade" do CFO Virtual, com nome e CPF fictícios no extrato: o conteúdo não tem nome, CPF, textos do extrato nem nomes de empresas e contas, só os códigos. | 2026-12-24 |
 
 Visto também: regra salva na decisão, aplicada na importação seguinte, marcada "Por regra" e desativada pela lista.

@@ -1,6 +1,6 @@
 # Tasks 008 — Importação completa das operações financeiras
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Plan:** `specs/008-importacao-completa-operacoes/plan.md` (aprovado em 2026-12-24)
 - **Branch:** `feat/008-importacao-completa-operacoes`
 - **Aprovado em:** 2026-12-24
@@ -44,4 +44,4 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T14 (2026-12-24):** a ação "Fatura do cartão" na linha do pagamento (ou do desconto da garantia) grava numa só operação a transferência para o cartão e as despesas por categoria; a soma precisa fechar com a linha. Fatura já lançada à mão continua sendo quitada por Transferência. O teste achou um resíduo de ponto flutuante no saldo ("-R$ 0,00"), corrigido em `computeAccountBalances`.
 - **T15 (2026-12-24):** sugestão por soma (2 a 6 lançamentos do mesmo sentido, até 5 dias de distância, soma exata). Sempre pede confirmação; não entra no "Confirmar exatas".
 - **T16 (2026-12-24):** regra por conta (sentido + trecho da descrição → categoria, conta de destino ou as duas), salva junto da decisão e aplicada só na importação, em linha sem nenhuma sugestão; o que ela cria fica marcado "Por regra" e a lista permite desativar e reativar. Linhas que já estavam na fila não são reprocessadas. Produto e projeto não entram na regra (a tabela não tem essas colunas).
-- **T18 (2026-12-24):** publicado e verificado; 10 critérios ok e o CA10 sem verificação no cfo (registro na spec). Os três arquivos ficam `em-andamento` até o usuário decidir sobre o CA10. Achado fora do escopo: excluir uma empresa com lançamentos falha mostrando o erro do banco em inglês.
+- **T18 (2026-12-24):** publicado e verificado; 10 critérios ok e o CA10 sem verificação no cfo (registro na spec). O usuário aceitou o teste automático como evidência do CA10 e a spec foi concluída no mesmo dia. Achado fora do escopo: excluir uma empresa com lançamentos falha mostrando o erro do banco em inglês.

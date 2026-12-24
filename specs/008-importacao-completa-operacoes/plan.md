@@ -1,6 +1,6 @@
 # Plan 008 — Importação completa das operações financeiras
 
-- **Status:** aprovado
+- **Status:** concluído
 - **Spec:** `specs/008-importacao-completa-operacoes/spec.md` (aprovada em 2026-12-24)
 - **Criado em:** 2026-12-24
 - **Aprovado em:** 2026-12-24

@@ -2,6 +2,7 @@ import { apiFetch, apiJson } from '../core/apiClient';
 import { createTransactionsBatch, markTransactionPaid } from '../core/repository';
 import { getSupabaseClient, isSupabaseConfigured } from '../core/supabase';
 import type { Transaction } from '../core/types';
+import { fetchAllRows } from '../core/pagination';
 import type { LineMatchResult, ParsedStatement } from './reconciliationEngine';
 import type {
   AutomationStatus,
@@ -147,11 +148,9 @@ export async function fetchStatementImports(): Promise<BankStatementImport[]> {
 
 export async function fetchReconciliationItems(importId: string): Promise<ReconciliationItem[]> {
   const sb = requireSupabase();
-  const { data, error } = await sb
-    .from('reconciliation_items')
-    .select('*')
-    .eq('import_id', importId)
-    .order('line_index', { ascending: true });
+  const { data, error } = await fetchAllRows<Record<string, unknown>, { message: string }>((from, to) =>
+    sb.from('reconciliation_items').select('*').eq('import_id', importId).order('line_index', { ascending: true }).range(from, to)
+  );
   if (error) throw new Error(error.message);
   return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
     ...(r as unknown as ReconciliationItem),
@@ -165,19 +164,25 @@ export async function fetchReconciliationItems(importId: string): Promise<Reconc
 /** IDs de lançamentos já conciliados em importações anteriores desta conta (evita casar duas vezes). */
 export async function fetchReconciledTransactionIds(accountId: string): Promise<Set<string>> {
   const sb = requireSupabase();
-  const { data, error } = await sb
-    .from('reconciliation_items')
-    .select('resolved_transaction_id')
-    .eq('account_id', accountId)
-    .in('resolution', ['confirmed', 'created'])
-    .not('resolved_transaction_id', 'is', null);
+  const { data, error } = await fetchAllRows((from, to) =>
+    sb
+      .from('reconciliation_items')
+      .select('resolved_transaction_id')
+      .eq('account_id', accountId)
+      .in('resolution', ['confirmed', 'created'])
+      .not('resolved_transaction_id', 'is', null)
+      .order('id')
+      .range(from, to)
+  );
   if (error) throw new Error(error.message);
   return new Set(((data ?? []) as Array<{ resolved_transaction_id: string }>).map((r) => r.resolved_transaction_id));
 }
 
 export async function fetchKnownFitIds(accountId: string): Promise<Set<string>> {
   const sb = requireSupabase();
-  const { data, error } = await sb.from('reconciliation_items').select('fit_id').eq('account_id', accountId).not('fit_id', 'is', null);
+  const { data, error } = await fetchAllRows((from, to) =>
+    sb.from('reconciliation_items').select('fit_id').eq('account_id', accountId).not('fit_id', 'is', null).order('id').range(from, to)
+  );
   if (error) throw new Error(error.message);
   return new Set(((data ?? []) as Array<{ fit_id: string }>).map((r) => r.fit_id));
 }

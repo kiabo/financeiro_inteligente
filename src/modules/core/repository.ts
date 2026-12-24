@@ -1,6 +1,7 @@
 import { addMonthsISO, getTodayISO, normalizeCNPJ } from '../../lib/utils';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 import { normalizeRole } from './roles';
+import { fetchAllRows } from './pagination';
 import type {
   AccountBalanceSummary,
   AccountType,
@@ -987,11 +988,15 @@ export async function fetchWorkspaceSnapshot(
     supabase.from('invited_users').select('*').order('created_at', { ascending: false }),
     supabase.from('products_services').select('*').order('created_at', { ascending: true }),
     supabase.from('categories').select('*').order('code', { ascending: true }),
-    supabase
-      .from('transactions')
-      .select('*')
-      .order('due_date', { ascending: false })
-      .order('created_at', { ascending: false }),
+    fetchAllRows((from, to) =>
+      supabase
+        .from('transactions')
+        .select('*')
+        .order('due_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to)
+    ),
     supabase.from('projects').select('*').order('created_at', { ascending: false }),
     supabase
       .from('project_forecast_items')

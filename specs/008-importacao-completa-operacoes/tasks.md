@@ -1,16 +1,16 @@
 # Tasks 008 — Importação completa das operações financeiras
 
-- **Status:** rascunho
+- **Status:** em-andamento
 - **Plan:** `specs/008-importacao-completa-operacoes/plan.md` (aprovado em 2026-12-24)
 - **Branch:** `feat/008-importacao-completa-operacoes`
-- **Aprovado em:** —
+- **Aprovado em:** 2026-12-24
 
 Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(008): descrição (T01)`.
 Antes de cada commit: `npx tsc --noEmit && npm test && npm run build`.
 Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só com contas "ZZ Teste", apagadas ao final.
 
 ## Parte 1 — Base (vai para produção sozinha, sem mudança no banco)
-- [ ] T01 — Carregar `transactions` em páginas de 1.000 no navegador e nas leituras do servidor que somam valores. Teste antes. **Pronto quando:** o teste com mais de 1.000 lançamentos devolve todos. (CA10)
+- [x] T01 — Carregar `transactions` em páginas de 1.000 no navegador e nas leituras do servidor que somam valores. Teste antes. **Pronto quando:** o teste com mais de 1.000 lançamentos devolve todos. (CA10)
 - [ ] T02 — `updateTransaction` (categoria, competência, descrição) e ação "Editar" em Fluxo & Lançamentos. **Pronto quando:** editar a competência muda o mês na DRE; teste verde.
 - [ ] T03 — Publicar a Parte 1 (`dev` → `main`). **Pronto quando:** deploy com sucesso e edição vista no cfo.
 

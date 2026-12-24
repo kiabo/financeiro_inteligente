@@ -27,11 +27,10 @@ async function selectTenantRows(table: string, tenantId: string): Promise<Row[]>
   const pageSize = 1000;
   const rows: Row[] = [];
   for (let from = 0; ; from += pageSize) {
-    const { data, error } = await admin
-      .from(table)
-      .select('*')
-      .eq('tenant_id', tenantId)
-      .range(from, from + pageSize - 1);
+    const query = admin.from(table).select('*').eq('tenant_id', tenantId);
+    // Sem ordem estável, páginas diferentes podem repetir ou pular lançamentos
+    const ordered = table === 'transactions' ? query.order('id') : query;
+    const { data, error } = await ordered.range(from, from + pageSize - 1);
     if (error) throw new Error(`Falha ao ler ${table}: ${error.message}`);
     const batch = (data ?? []) as Row[];
     rows.push(...batch);

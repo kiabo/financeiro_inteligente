@@ -74,6 +74,8 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
           <DialogTitle>Editar lançamento</DialogTitle>
           <DialogDescription>
             {formatCurrencyBRL(transaction.amount)} · o valor, a conta e o pagamento não mudam aqui.
+            {transaction.cross_kind &&
+              ' Faz parte de um movimento entre empresa e Pessoal: a data vale para os dois lados; para trocar a categoria, exclua e declare de novo.'}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -91,6 +93,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
             <select
               id="edit-category"
               value={categoryId}
+              disabled={Boolean(transaction.cross_kind)}
               onChange={(e) => setCategoryId(e.target.value)}
               className="min-h-[40px] w-full rounded-[4px] border border-[#CBD5E1] bg-white px-3 text-[13px] dark:border-[#1E2F3F] dark:bg-[#08131D]"
             >

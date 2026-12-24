@@ -526,6 +526,7 @@ export default function App(): React.JSX.Element {
               activeContext={viewContext}
               onRefresh={refreshWorkspace}
               onNavigateHierarchy={() => navigate('hierarchy')}
+              bothSides={snapshot}
             />
           )}
 

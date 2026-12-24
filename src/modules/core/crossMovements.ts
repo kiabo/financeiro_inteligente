@@ -3,7 +3,7 @@
  * nos dois lados, ligados por `cross_movement_id` (o banco exclui e corrige em conjunto).
  */
 import type { NewTransaction } from '../integrations/reconciliationPlan';
-import type { Category, Company, CrossKind, FinancialAccount } from './types';
+import type { Category, Company, CrossKind, FinancialAccount, Transaction } from './types';
 import { isPersonal } from './workspaceSpace';
 
 export const CROSS_KIND_LABELS: Record<CrossKind, string> = {
@@ -133,4 +133,37 @@ export function buildCrossMovement(input: CrossMovementInput): CrossTransaction[
         personal('expense', '7.4'),
       ];
   }
+}
+
+/** Quantos lançamentos um movimento tem (usado no aviso de exclusão). */
+export function crossEntryCount(kind: CrossKind): number {
+  return CROSS_NATURES[kind] ? 3 : 2;
+}
+
+type Linked = Pick<
+  Transaction,
+  'id' | 'cross_movement_id' | 'off_statement' | 'amount' | 'competence_date' | 'due_date' | 'status' | 'payment_date'
+>;
+
+/** Demonstração local: o mesmo que o gatilho do banco faz ao corrigir uma ponta. */
+export function syncCrossSiblings(transactions: Linked[], changed: Linked): void {
+  if (!changed.cross_movement_id) return;
+  for (const s of transactions) {
+    if (s.id === changed.id || s.cross_movement_id !== changed.cross_movement_id) continue;
+    s.amount = changed.amount;
+    s.competence_date = changed.competence_date;
+    s.due_date = changed.due_date;
+    s.status = changed.status;
+    if (changed.status !== 'paid') s.payment_date = null;
+    else if (s.off_statement ? !changed.off_statement : !s.payment_date) s.payment_date = changed.payment_date;
+  }
+}
+
+/** Demonstração local: excluir uma ponta leva as outras. */
+export function removeWithSiblings<T extends Pick<Transaction, 'cross_movement_id'>>(
+  transactions: readonly T[],
+  remove: (t: T) => boolean
+): T[] {
+  const movements = new Set(transactions.filter(remove).map((t) => t.cross_movement_id).filter(Boolean));
+  return transactions.filter((t) => !remove(t) && !(t.cross_movement_id && movements.has(t.cross_movement_id)));
 }

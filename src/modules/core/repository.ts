@@ -1,3 +1,4 @@
+import { removeWithSiblings, syncCrossSiblings, type CrossTransaction } from './crossMovements';
 import { addMonthsISO, getTodayISO, isValidCPF, normalizeCNPJ, normalizeCPF } from '../../lib/utils';
 import { PERSONAL_TOKEN, isPersonal } from './workspaceSpace';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
@@ -1581,10 +1582,11 @@ export async function deleteCompany(
       (inst) => !removedDebtIds.has(inst.debt_id)
     );
     store.taxObligations = store.taxObligations.filter((t) => t.company_id !== companyId);
-    store.transactions = store.transactions.filter(
+    store.transactions = removeWithSiblings(
+      store.transactions,
       (t) =>
-        t.company_id !== companyId &&
-        (!t.destination_account_id || !removedAccountIds.has(t.destination_account_id))
+        t.company_id === companyId ||
+        Boolean(t.destination_account_id && removedAccountIds.has(t.destination_account_id))
     );
     store.vault = store.vault.map((v) =>
       (v.entity_type === 'company' && v.entity_id === companyId) ||
@@ -2168,6 +2170,42 @@ export async function createTransactionsBatch(
   }));
 }
 
+/** Spec 012: grava os dois lados num único insert (tudo ou nada). */
+export async function createCrossMovement(
+  tenantId: string,
+  userEmail: string,
+  entries: readonly CrossTransaction[]
+): Promise<void> {
+  const rows = entries.map((entry) => ({ ...entry, tenant_id: tenantId }));
+  if (!isSupabaseConfigured) {
+    const store = loadSandboxStore(tenantId, userEmail);
+    const now = new Date().toISOString();
+    const created: Transaction[] = rows.map((row) => ({
+      ...row,
+      id: crypto.randomUUID(),
+      installment_group_id: null,
+      installment_number: null,
+      installment_total: null,
+      is_recurring: false,
+      recurrence_frequency: null,
+      created_at: now,
+      updated_at: now,
+    }));
+    store.transactions = [...created, ...store.transactions];
+    appendSandboxAudit(store, tenantId, 'entity.created', 'transaction', created[0]?.id ?? null, null, {
+      cross_kind: entries[0]?.cross_kind,
+      batch_count: created.length,
+    });
+    saveSandboxStore(store);
+    return;
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Cliente Supabase indisponível.');
+  const { error } = await supabase.from('transactions').insert(rows);
+  if (error) throw new Error(error.message);
+}
+
 export async function markTransactionPaid(
   tenantId: string,
   userEmail: string,
@@ -2181,6 +2219,7 @@ export async function markTransactionPaid(
     tx.status = 'paid';
     tx.payment_date = paymentDate;
     tx.updated_at = new Date().toISOString();
+    syncCrossSiblings(store.transactions, tx);
     appendSandboxAudit(store, tenantId, 'entity.updated', 'transaction', transactionId, null, {
       action: 'settled',
       payment_date: paymentDate,
@@ -2212,6 +2251,7 @@ export async function reopenTransactionPending(
     tx.status = tx.due_date < todayISO ? 'overdue' : 'pending';
     tx.payment_date = null;
     tx.updated_at = new Date().toISOString();
+    syncCrossSiblings(store.transactions, tx);
     saveSandboxStore(store);
     return;
   }
@@ -2238,6 +2278,7 @@ export async function updateTransaction(
     const tx = store.transactions.find((t) => t.id === transactionId);
     if (!tx) throw new Error('Lançamento não encontrado.');
     Object.assign(tx, patch, { updated_at: new Date().toISOString() });
+    syncCrossSiblings(store.transactions, tx);
     appendSandboxAudit(store, tenantId, 'entity.updated', 'transaction', transactionId, null, { action: 'edited' });
     saveSandboxStore(store);
     return;
@@ -2256,7 +2297,7 @@ export async function deleteTransaction(
 ): Promise<void> {
   if (!isSupabaseConfigured) {
     const store = loadSandboxStore(tenantId, userEmail);
-    store.transactions = store.transactions.filter((t) => t.id !== transactionId);
+    store.transactions = removeWithSiblings(store.transactions, (t) => t.id === transactionId);
     appendSandboxAudit(store, tenantId, 'entity.deleted', 'transaction', transactionId, null, {});
     saveSandboxStore(store);
     return;

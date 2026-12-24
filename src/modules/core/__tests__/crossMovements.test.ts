@@ -1,7 +1,13 @@
 /** Spec 012 (CA3): uma declaração produz os dois lados de cada linha da tabela do plano. */
 import { assert, assertEqual, runCases } from '../../../../scripts/testHarness.ts';
 import { computeDreReport } from '../../health/healthEngine.ts';
-import { buildCrossMovement, type CrossMovementInput } from '../crossMovements.ts';
+import {
+  buildCrossMovement,
+  crossEntryCount,
+  removeWithSiblings,
+  syncCrossSiblings,
+  type CrossMovementInput,
+} from '../crossMovements.ts';
 import { computeAccountBalances, computePeriodMetrics, personalNonResultCategoryIds } from '../repository.ts';
 import type { Category, Transaction } from '../types.ts';
 import { mixedWorkspace, tx } from './fixtures/mixedWorkspace.ts';
@@ -105,6 +111,17 @@ export function runCrossMovementTests() {
     assert(refused({ kind: 'company_paid_personal', nature: 'owner_loan', categoryId: 'pes-4.1' }), 'natureza do outro caso');
     assert(refused({ kind: 'company_paid_personal', nature: 'prolabore', categoryId: 'emp-5.1' }), 'categoria do lado errado');
     assert(refused({ kind: 'owner_paid_company', nature: 'contribution' }), 'sem categoria');
+  }]);
+
+  cases.push(['demonstração local: corrigir vale para as pontas e excluir não deixa sobra', () => {
+    const list: Transaction[] = declare({ kind: 'owner_paid_company', nature: 'contribution', categoryId: 'emp-5.1' })
+      .map((r, i) => tx(`x${i}`, r.company_id, r.account_id, r));
+    const bank = list[2]!;
+    Object.assign(bank, { amount: 250, payment_date: '2026-12-12' });
+    syncCrossSiblings(list, bank);
+    assert(list.every((t) => t.amount === 250 && t.payment_date === '2026-12-12'), 'valor e data das pontas fora do extrato');
+    assertEqual(removeWithSiblings(list, (t) => t.id === 'x0').length, 0, 'sobra');
+    assertEqual(crossEntryCount('owner_paid_company'), 3, 'contagem');
   }]);
 
   return runCases(cases);

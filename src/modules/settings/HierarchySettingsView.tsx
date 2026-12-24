@@ -561,7 +561,18 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
                               variant="destructive"
                               size="sm"
                               aria-label={`Remover ${c.legal_name}`}
-                              onClick={() => void runDelete(() => deleteCompany(session.userId, session.email, c.id))}
+                              onClick={() => {
+                                const linked = transactions.filter((t) => t.company_id === c.id && t.cross_movement_id).length;
+                                if (
+                                  linked > 0 &&
+                                  !window.confirm(
+                                    `Esta empresa tem ${linked} lançamento(s) ligado(s) ao Pessoal. Os lançamentos correspondentes no Pessoal também serão excluídos. Continuar?`
+                                  )
+                                ) {
+                                  return;
+                                }
+                                void runDelete(() => deleteCompany(session.userId, session.email, c.id));
+                              }}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>

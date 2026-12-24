@@ -49,7 +49,9 @@ import {
   transactionTouchesContext,
   personalNonResultCategoryIds,
 } from '../repository';
-import { isPersonalView } from '../workspaceSpace';
+import { isPersonal, isPersonalView } from '../workspaceSpace';
+import { crossEntryCount } from '../crossMovements';
+import { CrossMovementModal } from '../components/CrossMovementModal';
 import type {
   AccountingRegime,
   ActiveContext,
@@ -77,6 +79,8 @@ interface CashFlowViewProps {
   activeContext: ActiveContext;
   onRefresh: () => Promise<void>;
   onNavigateHierarchy: () => void;
+  /** Spec 012: cadastros dos dois lados, só para declarar o movimento entre empresa e Pessoal. */
+  bothSides?: { companies: Company[]; accounts: FinancialAccount[]; categories: Category[] };
 }
 
 type StatusFilter = 'all' | TransactionStatus;
@@ -93,7 +97,16 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
   activeContext,
   onRefresh,
   onNavigateHierarchy,
+  bothSides,
 }) => {
+  const [crossOpen, setCrossOpen] = useState(false);
+  const canCross = Boolean(
+    bothSides &&
+      bothSides.companies.some(isPersonal) &&
+      [true, false].every((side) =>
+        bothSides.accounts.some((a) => bothSides.companies.some((c) => c.id === a.company_id && isPersonal(c) === side))
+      )
+  );
   const todayISO = getTodayISO();
   const personal = isPersonalView(companies);
   const [regime, setRegime] = useState<AccountingRegime>('cash');
@@ -246,6 +259,14 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
   };
 
   const handleDelete = async (tx: Transaction) => {
+    if (
+      tx.cross_kind &&
+      !window.confirm(
+        `Este lançamento faz parte de um movimento entre empresa e Pessoal. Os ${crossEntryCount(tx.cross_kind)} lançamentos ligados, dos dois lados, serão excluídos. Continuar?`
+      )
+    ) {
+      return;
+    }
     setBusyTxId(tx.id);
     try {
       await deleteTransaction(session.userId, session.email, tx.id);
@@ -393,6 +414,12 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
             <ArrowLeftRight className="h-3.5 w-3.5 text-[#0F374A] dark:text-[#A7CBE3]" />
             <span>Transferência Interna</span>
           </Button>
+          {canCross && (
+            <Button variant="outline" size="sm" onClick={() => setCrossOpen(true)}>
+              <ArrowLeftRight className="h-3.5 w-3.5 text-[#059669] dark:text-[#68DBA9]" />
+              <span>Movimento empresa ↔ Pessoal</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -964,6 +991,10 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
             )}
           </CardContent>
         </Card>
+      )}
+
+      {crossOpen && bothSides && (
+        <CrossMovementModal session={session} {...bothSides} onClose={() => setCrossOpen(false)} onSaved={onRefresh} />
       )}
 
       <EditTransactionModal

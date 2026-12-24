@@ -29,7 +29,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 
 ## Parte 3 — Movimentos entre empresa e Pessoal
 - [x] T12 — `crossMovements.ts` (`buildCrossMovement`). Teste antes, um caso por linha da tabela, passando por DRE e saldo. **Pronto quando:** cada caso produz os lados e categorias do plano. (CA3)
-- [ ] T13 — Declaração manual (`CrossMovementModal`) nas duas visões, gravação num único `insert`, aviso ao excluir lançamento, empresa ou perfil com pontas ligadas (com a contagem). **Pronto quando:** declarar, corrigir o valor e excluir não deixa lado sobrando. (CA3)
+- [x] T13 — Declaração manual (`CrossMovementModal`) nas duas visões, gravação num único `insert`, aviso ao excluir lançamento, empresa ou perfil com pontas ligadas (com a contagem). **Pronto quando:** declarar, corrigir o valor e excluir não deixa lado sobrando. (CA3)
 - [ ] T14 — Declaração pela linha do extrato, dos dois lados; `off_statement` nunca é sugerido. Teste antes. **Pronto quando:** importar os dois extratos sugere ligar o lançamento espelhado e nada é duplicado. (CA3, CA4)
 
 ## Parte 4 — CFO virtual e fechamento
@@ -49,3 +49,4 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T09 (2026-12-24):** Conferido na demonstração local (perfil, corrente, cartão, investimento, categoria nova) e a visão Empresas não mudou.
 - **T10 (2026-12-24):** Conferido na demonstração local: despesa, empréstimo e baixa de parcela no Pessoal (principal fora do resultado) sem mudar as empresas. Conciliação depende do banco: regras por lado cobertas por teste; textos ajustados.
 - **T12 (2026-12-24):** Um caso por linha da tabela, conferindo DRE, resultado pessoal e saldos (core/__tests__/crossMovements.test.ts).
+- **T13 (2026-12-24):** Conferido na demonstração local: pró-labore apareceu nos dois lados; excluir no Pessoal (com aviso) removeu o da empresa. Perfil não tem botão de exclusão na tela.

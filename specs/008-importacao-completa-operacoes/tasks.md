@@ -12,7 +12,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 ## Parte 1 — Base (vai para produção sozinha, sem mudança no banco)
 - [x] T01 — Carregar `transactions` em páginas de 1.000 no navegador e nas leituras do servidor que somam valores. Teste antes. **Pronto quando:** o teste com mais de 1.000 lançamentos devolve todos. (CA10)
 - [x] T02 — `updateTransaction` (categoria, competência, descrição) e ação "Editar" em Fluxo & Lançamentos. **Pronto quando:** editar a competência muda o mês na DRE; teste verde.
-- [ ] T03 — Publicar a Parte 1 (`dev` → `main`). **Pronto quando:** deploy com sucesso e edição vista no cfo.
+- [x] T03 — Publicar a Parte 1 (`dev` → `main`). **Pronto quando:** deploy com sucesso e edição vista no cfo.
 
 ## Parte 2 — Extrato em duas camadas e transferência
 - [ ] T04 — Escrever `supabase/migrations/0010_extrato_duas_camadas.sql` (colunas, `statement_line_links` com carga do que já foi conciliado, `statement_rules`, categoria 7.3, `resolve_statement_line`, RLS, GRANTs, rollback comentado). **Pronto quando:** roda duas vezes num Postgres descartável; RLS isola dois tenants; resolver a mesma linha duas vezes é recusado. (CA2, CA3)
@@ -34,4 +34,5 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [ ] T18 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 008`). **Pronto quando:** cada CA tem resultado, evidência e data. (CA1–CA11)
 
 ## Notas de execução
+- **T01–T03 (2026-12-24):** Parte 1 publicada (2eda1bf). Edição testada na demonstração local; no cfo só foi conferido que o botão aparece, sem alterar dado real. O limite de 1.000 foi validado por teste automático, não com dados reais.
 —

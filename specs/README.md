@@ -12,7 +12,7 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 | 005 | [Nome e marca do sistema](005-marca-e-temas/spec.md) | aprovado | aprovado | rascunho |
 | 006 | [Supabase Free: backup e monitor](006-supabase-backup-monitor/spec.md) | em-andamento | em-andamento | em-andamento |
 | 007 | [Trocar o segredo do webhook](007-trocar-segredo-webhook/spec.md) | concluído | concluído | concluído |
-| 008 | [Importação completa das operações financeiras](008-importacao-completa-operacoes/spec.md) | aprovado | aprovado | rascunho |
+| 008 | [Importação completa das operações financeiras](008-importacao-completa-operacoes/spec.md) | aprovado | aprovado | em-andamento |
 | 012 | [Contas pessoais separadas das empresas](012-contas-pessoais/spec.md) | aprovado | — | — |
 
 Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 bancos por arquivo, 011 Mercado Pago).
@@ -23,7 +23,7 @@ Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (g
 - **005 (nome e marca):** spec aprovada; marca única da instância, só administradores alteram, vale também em e-mails e WhatsApp. Plano aprovado (inclui a exceção à constituição nº 2: tabela sem `tenant_id`; migration `0010`). Tasks em rascunho (13).
 - **006 (backup e monitor):** spec aprovada (03:00; `pg_dump` também no Drive). Plano aprovado (migration `0009`; variáveis `SUPABASE_DB_URL` e `OWNER_TENANT_ID` no env do `main`). Tasks em rascunho (15).
 - **007 (trocar segredo do webhook):** concluída e em produção (PRs #10 e #11); verificada no cfo em 2026-11-27.
-- **008 (importação completa de operações):** spec aprovada em 2026-12-24; plano aprovado em 2026-12-24; tarefas (18) em rascunho (migration `0010`; a da 005 passa a `0011`). Ordem: 008 → 012 (contas pessoais) → 009 (Asaas), 010 (bancos por arquivo: C6 e Sicoob) e 011 (Mercado Pago).
+- **008 (importação completa de operações):** spec aprovada em 2026-12-24; plano e tarefas aprovados; Parte 1 (T01–T03) em produção (migration `0010`; a da 005 passa a `0011`). Ordem: 008 → 012 (contas pessoais) → 009 (Asaas), 010 (bancos por arquivo: C6 e Sicoob) e 011 (Mercado Pago).
 - **Correção fora de spec:** PR #8 (mensagem clara ao excluir conta com lançamentos) mergeado e promovido para a `main` (PR #9) em 2026-11-27.
 - Pendências fora das specs: Google já conectado no cfo (backup no Drive funcionando em 2026-11-27); webhooks do Asaas e do Mercado Pago do cfo já cadastrados pelo usuário
   (sem mexer no webhook "Gestão Comoequetalá").

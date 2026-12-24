@@ -53,6 +53,7 @@ END $$;
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
+CREATE EXTENSION IF NOT EXISTS citext WITH SCHEMA public;
 SQL
 RC=0
 docker exec "$CID" pg_restore -U postgres -d postgres --no-owner --no-acl /work/db.dump 2> "$WORK/restore.log" || RC=$?

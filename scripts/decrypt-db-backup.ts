@@ -16,4 +16,5 @@ const pkg = fs.readFileSync(input && input !== '-' ? input : 0);
 const { header, data } = decryptBackupBytes(pkg, resolveBackupPassphrase());
 console.error(`Backup de ${header.createdAt} decifrado (${(data.length / 1024).toFixed(1)} KiB de dump).`);
 if (output && output !== '-') fs.writeFileSync(output, data, { mode: 0o600 });
-else fs.writeFileSync(1, data);
+// `writeFileSync(1, …)` falha com EAGAIN quando o stdout é um pipe não bloqueante (`docker exec`)
+else process.stdout.write(data);

@@ -13,15 +13,15 @@ e a visão de todas as empresas soma tudo: um cadastro "pessoal" entraria na DRE
 - Como titular, quero ter um perfil **Pessoal**, com CPF, com as minhas contas, cartões, empréstimos e investimentos.
 - Como titular, quero categorias próprias de pessoa física.
 - Como titular, quero que o dinheiro que passa entre empresa e pessoal seja declarado uma vez e apareça certo nos dois lados.
-- Como titular, quero ver Empresas e Pessoal separados e, quando eu quiser, o total geral.
+- Como titular, quero ver Empresas e Pessoal sempre separados.
 - Como titular, quero que o CFO virtual analise também as minhas finanças pessoais.
 
 ## Comportamento esperado
-1. Existe **um** perfil Pessoal, só do titular. Família e contas conjuntas não entram.
+1. Cada login tem **o seu** perfil Pessoal, visível só para quem está logado. Família e contas conjuntas não entram.
 2. Ele tem contas, cartão, empréstimos, investimentos, lançamentos e conciliação, como uma empresa (vale o modelo da spec 008).
 3. Categorias de pessoa física (por exemplo: rendas, moradia, mercado, saúde, educação, transporte, lazer, impostos, financeiro), editáveis.
-4. Há três visões: **Empresas** (como hoje, sem o Pessoal), **Pessoal** e **Total geral**. O Pessoal nunca entra na DRE, nos totais nem na saúde financeira das empresas.
-5. **Total geral:** soma saldos, investimentos e dívidas dos dois lados. O que passa entre empresa e pessoal não é contado como renda e despesa ao mesmo tempo.
+4. Há duas visões, **Empresas** (como hoje, sem o Pessoal) e **Pessoal**, que não se somam. O Pessoal nunca entra na DRE, nos totais nem na saúde financeira das empresas.
+5. O Pessoal fica **fora** dos resumos e alertas por e-mail e WhatsApp e do acesso de ferramentas externas de IA (MCP).
 6. Movimentos entre os dois lados são declarados uma vez:
 
 | O que aconteceu | Na empresa | No Pessoal |
@@ -32,19 +32,20 @@ e a visão de todas as empresas soma tudo: um cadastro "pessoal" entraria na DRE
 | A empresa paga uma conta pessoal | Pró-labore ou distribuição, à escolha | Renda e a despesa na categoria certa |
 | O titular paga uma despesa da empresa | Despesa na empresa | Aporte ou empréstimo, fora do resultado |
 
-7. O CFO virtual pode analisar o Pessoal, com os mesmos tokens analíticos, em análise separada da das empresas. CPF e nomes nunca vão à IA.
+7. O CFO virtual do próprio sistema pode analisar o Pessoal, com os mesmos tokens analíticos, em análise separada da das empresas. CPF e nomes nunca vão à IA.
 
 ## Critérios de aceite
 - [ ] CA1: criar o perfil Pessoal com CPF válido, com contas e categorias de pessoa física.
 - [ ] CA2: lançamentos pessoais não alteram DRE, totais, fluxo nem saúde financeira das empresas, inclusive na visão de todas as empresas.
 - [ ] CA3: cada linha da tabela produz os dois lados com uma única declaração; excluir ou corrigir não deixa um lado sobrando.
 - [ ] CA4: importar o extrato dos dois lados não duplica a movimentação entre eles.
-- [ ] CA5: o total geral é a soma dos saldos dos dois lados.
+- [ ] CA5: nenhum dado do Pessoal aparece em e-mail, WhatsApp ou MCP.
 - [ ] CA6: o CFO virtual analisa o Pessoal sem receber CPF nem nomes, e não o mistura nas análises das empresas.
 
 ## Fora de escopo
 - Família, contas conjuntas e acesso de outras pessoas.
 - Declaração de imposto de renda.
+- Total geral somando empresas e pessoal.
 - Importação automática de fontes novas (usa as da 008–011).
 
 ## Restrições e princípios aplicáveis
@@ -52,14 +53,16 @@ e a visão de todas as empresas soma tudo: um cadastro "pessoal" entraria na DRE
 - Depende da spec 008. Vem **antes** da 009 (Asaas).
 
 ## Perguntas abertas
-- Confirmar o total geral: a resposta "Para mim" foi entendida como "quero ver o total, e só eu o vejo".
-- O Pessoal deve ficar fora também dos resumos por e-mail e WhatsApp e do MCP, ou entrar neles?
+Nenhuma.
 
 ## Decisões do usuário
 **2026-12-24**
 - O perfil é só para o titular.
 - O CFO virtual pode analisar as finanças pessoais.
 - Prioridade antes do Asaas (009).
+- O Pessoal não se confunde com a empresa: visões sempre separadas (entendido como sem total geral).
+- Fora dos resumos por e-mail e WhatsApp e do MCP.
+- A conta pessoal é só de quem está logado (hoje o banco já só mostra a cada login os próprios dados).
 
 ## Registro de verificação
 —

@@ -22,7 +22,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T08 — `reconciliationPlan.ts`: ligar, criar, ignorar e transferir; inclui a segunda ponta. Teste antes, passando pelo cálculo real de DRE e saldo. (CA2, CA4, CA5)
 - [x] T09 — Importar pelo modelo novo (chave, tipo, saldo, corte) e confirmar/criar/ignorar pela função do banco. **Pronto quando:** reimportar e importar período sobreposto não duplica. (CA2, CA3)
 - [x] T10 — Tela: fila de revisão por conta, ação **Transferência** com a conta de destino, painel "saldo do sistema × saldo do banco". **Pronto quando:** funciona com um OFX de teste. (CA4, CA5, CA9)
-- [ ] T11 — Publicar a Parte 2 e conferir no cfo. **Pronto quando:** CA2–CA5 e CA9 vistos com contas "ZZ Teste".
+- [x] T11 — Publicar a Parte 2 e conferir no cfo. **Pronto quando:** CA2–CA5 e CA9 vistos com contas "ZZ Teste".
 
 ## Parte 3 — Casos especiais e regras
 - [ ] T12 — Despesa de outra empresa, pró-labore, distribuição de lucros (7.3), aporte e empréstimo. Teste antes; depois a tela. (CA6)
@@ -38,3 +38,4 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T04/T05 (2026-12-24):** 0010 testada em Postgres descartável (`supabase/tests/`, 20 verificações, rodada duas vezes) e aplicada pelo agente no SQL Editor, a pedido do usuário; conferida por consulta. O teste achou um defeito anterior (não dava para excluir um lançamento conciliado), corrigido pela própria 0010.
 - **T01–T03 (2026-12-24):** Parte 1 publicada (2eda1bf). Edição testada na demonstração local; no cfo só foi conferido que o botão aparece, sem alterar dado real. O limite de 1.000 foi validado por teste automático, não com dados reais.
 —
+- **T11 (2026-12-24):** conferido no cfo com "ZZ Teste A/B" e OFX fictícios, depois apagados. CA2: linha igual a um lançamento manual foi sugerida e confirmada sem criar outro. CA3: mesmo arquivo recusado; período sobreposto trouxe 1 linha nova e 3 já importadas. CA4: transferência gerou um lançamento (A → B, 7.1), fora da DRE; o extrato de B foi ligado a ele. CA5: linha sem classificação ficou na fila e não alterou o saldo do sistema. CA9: diferença igual às linhas pendentes; 0 na conta B com a fila vazia. CA2 com cobrança vinda de integração não foi testado na tela.

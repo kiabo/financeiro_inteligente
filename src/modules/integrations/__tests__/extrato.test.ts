@@ -8,6 +8,7 @@ import {
   payDebtInstallment,
 } from '../../core/repository';
 import type { Category, Company, FinancialAccount, Transaction } from '../../core/types';
+import { buildAnonymizedCfoContext } from '../../ai-cfo/aiContextBuilder';
 import { computeDreReport } from '../../health/healthEngine';
 import { OPERATION_TYPES, suggestOperationType } from '../operationTypes';
 import { matchStatementLines, parseOFX, suggestSumMatches } from '../reconciliationEngine';
@@ -332,6 +333,20 @@ export async function runExtratoTests(): Promise<TestResult[]> {
     expect(after.length, 2);
     expect(after.every((t) => t.notes?.includes(CREATED_BY_RULE)), true);
     expect(matchStatementLines([line(-12)], after, 'c6')[0]?.status, 'unmatched');
+  });
+
+  check('nomes e documentos que vêm no extrato não entram no contexto de IA (CA11)', () => {
+    const text = 'PIX ENVIADO JOAQUIM PEREIRA QUEIROZ 123.456.789-09';
+    const rules: StatementRule[] = [{ id: 'r', account_id: 'asaas', direction: 'out', match_text: 'joaquim pereira', operation_type: 'pix_sent', category_id: 'e1-4.1', other_account_id: null, is_active: true }];
+    const after = apply([], '2026-12-10', byRule(text, -90, rules)!);
+    expect(after[0]?.description, text, 'o lançamento guarda o texto:');
+    const { serializedJson } = buildAnonymizedCfoContext({
+      groups: [], companies: COMPANIES, accounts: ACCOUNTS, categories: CATEGORIES, productsServices: [], projects: [],
+      projectForecastItems: [], transactions: after, debts: [], debtInstallments: [], taxObligations: [], vault: [],
+      activeContext: { scope: 'all_independent' }, todayISO: '2026-12-20', referenceMonth: '2026-12',
+    });
+    expect(serializedJson.includes('EMP_01'), true, 'contexto montado:');
+    expect(/joaquim|queiroz|123\.456\.789|pix enviado/i.test(serializedJson), false, 'vazamento:');
   });
 
   await (async () => {

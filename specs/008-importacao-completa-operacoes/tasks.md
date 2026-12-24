@@ -30,7 +30,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T14 — Fatura do cartão em categorias, pagamento e desconto da garantia. (CA7)
 - [x] T15 — Sugestão de uma linha para a soma de vários lançamentos. (spec, regra 3)
 - [x] T16 — Regras: "salvar como regra", aplicação na importação, lista para desativar. (CA2, CA3)
-- [ ] T17 — Teste de privacidade do extrato no contexto de IA e `docs/architecture.md`. (CA11)
+- [x] T17 — Teste de privacidade do extrato no contexto de IA e `docs/architecture.md`. (CA11)
 - [ ] T18 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 008`). **Pronto quando:** cada CA tem resultado, evidência e data. (CA1–CA11)
 
 ## Notas de execução

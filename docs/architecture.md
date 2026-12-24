@@ -14,7 +14,7 @@
 | `server.ts`, `server/` | Express: `/api/cfo/*`, `/api/mcp`, webhooks, automação; `authMiddleware` valida o JWT |
 | `server/integrations/` | `webhookRoutes`, `webhooks/` (adaptadores Asaas, Mercado Pago, Stripe, JSON custom), `history/` + `historyRoutes` (importação de histórico por API), `dbBackup/` (backup do banco e uso do plano), `authz.ts`, `alerts/`, `google/`, `backupService`, `dailyJobs` |
 | `server/crypto/secretBox.ts` | AES-256-GCM para credenciais e backups |
-| `supabase/migrations/` | `0001`…`0009`, aplicadas manualmente |
+| `supabase/migrations/` | `0001`…`0010`, aplicadas manualmente |
 | `deploy/receive.sh`, `Dockerfile`, `.github/workflows/deploy.yml` | Pipeline de deploy |
 | `scripts/` | Testes (`run-tests.ts`) e restauração de backup |
 
@@ -54,6 +54,14 @@ Asaas e Mercado Pago. A chave de API fica no mesmo campo cifrado da conexão (`c
 - **Mapeamento** (`mappers.ts`): pago, em aberto (pendente, confirmado, vencido), cancelado, estornado; status desconhecido é ignorado com motivo.
 - **Log**: um evento por pagamento em `webhook_events` com `source = 'api'` e payload reduzido (sem nome, e-mail, documento nem id do cliente).
 - **Privacidade**: o nome do cliente é gravado só em `counterparty_name`, que o cofre de anonimização já trata como termo sensível.
+
+## Extrato em duas camadas (spec 008)
+Conciliação Bancária, toda no navegador com RLS (`src/modules/integrations/`).
+- **Extrato:** cada linha do arquivo fica em `reconciliation_items` como veio, com `operation_type` (lista única em `operationTypes.ts`, igual ao CHECK da 0010) e `line_key` (anti-duplicidade, `statementLines.ts`); o saldo informado pelo OFX fica em `bank_statement_imports`.
+- **Lançamentos:** `statement_line_links` liga cada linha a um ou mais lançamentos. A decisão vira ações em `reconciliationPlan.ts` e é gravada numa só transação pela função `resolve_statement_line` (migration 0010). Exceção: a parcela de empréstimo dá baixa antes (`payDebtInstallment`) e só então liga a linha.
+- **Automação:** o casamento (`reconciliationEngine.ts`, um para um ou pela soma) é só sugestão. Sozinhas agem apenas as regras do titular (`statement_rules`, `statementRules.ts`), na importação e em linha sem sugestão.
+- **DRE e saldo:** transferências e o grupo de movimentação financeira (7.x) ficam fora da DRE. Despesa de outra empresa = transferência + despesa na conta dela, marcadas na observação para não serem sugeridas no extrato dessa conta.
+- **Privacidade:** descrições de extrato podem ter nomes; ficam no banco com RLS e entram só na lista de termos proibidos do contexto de IA (CA11).
 
 ## Rotinas diárias
 `server/integrations/dailyJobs.ts`, a partir das 7h (America/Sao_Paulo), só com `ENABLE_INTERNAL_SCHEDULER=true`

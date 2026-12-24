@@ -5,6 +5,7 @@
 import { runAccountBalancesTests } from '../src/modules/core/__tests__/accountBalances.test.ts';
 import { runAccountDeletionTests } from '../src/modules/core/__tests__/accountDeletion.test.ts';
 import { runPaginationTests } from '../src/modules/core/__tests__/pagination.test.ts';
+import { runTransactionEditTests } from '../src/modules/core/__tests__/transactionEdit.test.ts';
 import { runRoutesTests } from '../src/modules/core/__tests__/routes.test.ts';
 import { runRolesTests } from '../src/modules/core/__tests__/roles.test.ts';
 import { runNoModuleLabelsTests } from '../src/modules/core/__tests__/noModuleLabels.test.ts';
@@ -41,6 +42,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Rotas por tela (spec 002)', runRoutesTests],
   ['Saldo inicial da conta (spec 003)', runAccountBalancesTests],
   ['Leitura paginada de lançamentos (spec 008)', runPaginationTests],
+  ['Editar lançamento (spec 008)', runTransactionEditTests],
   ['Excluir conta com lançamentos (mensagem)', runAccountDeletionTests],
   ['Importação de histórico · período (spec 004)', runHistoryPeriodTests],
   ['Importação de histórico por API (spec 004)', runHistoryTests],

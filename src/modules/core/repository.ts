@@ -2,6 +2,7 @@ import { addMonthsISO, getTodayISO, normalizeCNPJ } from '../../lib/utils';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 import { normalizeRole } from './roles';
 import { fetchAllRows } from './pagination';
+import { buildTransactionEdit, type TransactionEditInput } from './transactionEdit';
 import type {
   AccountBalanceSummary,
   AccountType,
@@ -2043,6 +2044,29 @@ export async function reopenTransactionPending(
     .from('transactions')
     .update({ status: 'pending', payment_date: null })
     .eq('id', transactionId);
+  if (error) throw new Error(error.message);
+}
+
+export async function updateTransaction(
+  tenantId: string,
+  userEmail: string,
+  transactionId: string,
+  input: TransactionEditInput
+): Promise<void> {
+  const patch = buildTransactionEdit(input);
+  if (!isSupabaseConfigured) {
+    const store = loadSandboxStore(tenantId, userEmail);
+    const tx = store.transactions.find((t) => t.id === transactionId);
+    if (!tx) throw new Error('Lançamento não encontrado.');
+    Object.assign(tx, patch, { updated_at: new Date().toISOString() });
+    appendSandboxAudit(store, tenantId, 'entity.updated', 'transaction', transactionId, null, { action: 'edited' });
+    saveSandboxStore(store);
+    return;
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) throw new Error('Cliente Supabase indisponível.');
+  const { error } = await supabase.from('transactions').update(patch).eq('id', transactionId);
   if (error) throw new Error(error.message);
 }
 

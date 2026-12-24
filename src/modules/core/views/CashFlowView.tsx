@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
@@ -33,6 +34,7 @@ import {
   getMonthRangeISO,
   getTodayISO,
 } from '../../../lib/utils';
+import { EditTransactionModal } from '../components/EditTransactionModal';
 import { InfoTooltip } from '../components/InfoTooltip';
 import { TransactionModal } from '../components/TransactionModal';
 import {
@@ -105,6 +107,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
   const [modalOpen, setModalOpen] = useState(false);
   const [modalDefaultType, setModalDefaultType] = useState<TransactionType>('income');
   const [busyTxId, setBusyTxId] = useState<string | null>(null);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const { accountIds } = useMemo(
     () => getScopedIds(companies, accounts, activeContext),
@@ -818,6 +821,16 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
                                   variant="ghost"
                                   size="sm"
                                   disabled={isBusy}
+                                  onClick={() => setEditingTx(tx)}
+                                  aria-label={`Editar ${tx.description}`}
+                                  title="Editar"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={isBusy}
                                   onClick={() => void handleDelete(tx)}
                                   aria-label={`Excluir ${tx.description}`}
                                   className="text-[#DC2626] hover:bg-[#FEF2F2] hover:text-[#991B1B] dark:text-[#FCA5A5] dark:hover:bg-[#3B1219]"
@@ -916,6 +929,16 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
                             </Button>
                           )}
                           <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => setEditingTx(tx)}
+                            className="min-h-[42px]"
+                          >
+                            <Pencil className="h-4 w-4" />
+                            <span>Editar</span>
+                          </Button>
+                          <Button
                             variant="destructive"
                             size="sm"
                             disabled={isBusy}
@@ -935,6 +958,14 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
           </CardContent>
         </Card>
       )}
+
+      <EditTransactionModal
+        session={session}
+        transaction={editingTx}
+        categories={categories}
+        onClose={() => setEditingTx(null)}
+        onSaved={onRefresh}
+      />
 
       {/* Modal / Drawer de Novo Lançamento */}
       <TransactionModal

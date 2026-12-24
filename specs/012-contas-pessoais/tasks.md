@@ -21,8 +21,8 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 
 ## Parte 2 — Perfil e visão Pessoal
 - [x] T07 — Repositório: `createPersonalProfile`, criar/renomear/desativar categorias, equivalentes da demonstração local. Teste antes. **Pronto quando:** o perfil nasce com o plano pessoal; CPF inválido e segundo perfil são recusados. (CA1)
-- [ ] T08 — Seletor **Empresas | Pessoal**, menu e contexto por visão, seções escondidas voltam à Visão Geral. **Pronto quando:** a troca é lembrada ao recarregar e a lista de telas bate com a tabela do plano. (CA2)
-- [ ] T09 — `PersonalSettingsView`: criar o perfil, contas e categorias. **Pronto quando:** perfil, conta corrente, cartão, investimento e uma categoria nova funcionam na demonstração local. (CA1)
+- [x] T08 — Seletor **Empresas | Pessoal**, menu e contexto por visão, seções escondidas voltam à Visão Geral. **Pronto quando:** a troca é lembrada ao recarregar e a lista de telas bate com a tabela do plano. (CA2)
+- [x] T09 — `PersonalSettingsView`: criar o perfil, contas e categorias. **Pronto quando:** perfil, conta corrente, cartão, investimento e uma categoria nova funcionam na demonstração local. (CA1)
 - [ ] T10 — Visão Geral, Lançamentos, Dívidas e Conciliação no Pessoal: resultado sem a movimentação financeira (7.x), textos sem "empresa", naturezas entre sócios só em Empresas, regras salvas presas ao lado em que nasceram. Teste antes para o cálculo. **Pronto quando:** lançamento, parcela de empréstimo e extrato de teste funcionam no Pessoal sem alterar as empresas. (CA2)
 - [ ] T11 — Publicar as Partes 1 e 2 (`dev` → `main`). **Pronto quando:** deploy com sucesso; CA1 e CA2 vistos no cfo com perfil "ZZ Teste". (CA1, CA2)
 
@@ -44,3 +44,5 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T05 (2026-12-24):** CPF do cofre é trocado pelo token do perfil em qualquer pontuação, sem casar dentro de números maiores; o vazamento é relatado como "CPF", sem repetir o número na mensagem.
 - **T06 (2026-12-24):** as telas, a ponte MCP e a análise diária recebem `splitWorkspace(snapshot, "business")`. A conferência visual com um perfil pessoal na demonstração local fica junto da T09, que cria a tela que gera o perfil.
 - **T07 (2026-12-24):** categorias próprias só entram em rendas e despesas (1, 2, 4 e 5); os grupos de movimentação e financeiro são do sistema. Categoria desativada sai das listas de escolha. A demonstração local também ganhou a 7.4 nas empresas.
+- **T08 (2026-12-24):** Feito junto com a T09. Regra das telas em core/routes.ts (testada); seletor no topo, lembrado no navegador.
+- **T09 (2026-12-24):** Conferido na demonstração local (perfil, corrente, cartão, investimento, categoria nova) e a visão Empresas não mudou.

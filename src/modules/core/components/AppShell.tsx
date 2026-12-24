@@ -25,7 +25,8 @@ import {
 } from 'lucide-react';
 import React, { useState } from 'react';
 import { cn } from '../../../lib/utils';
-import { SECTION_TITLES } from '../routes';
+import { SECTION_TITLES, isSectionAllowed, sectionTitle } from '../routes';
+import type { Space } from '../workspaceSpace';
 import { OfflineIndicator } from '../pwa/OfflineIndicator';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import type {
@@ -52,6 +53,9 @@ interface AppShellProps {
   onLogout: () => Promise<void>;
   /** Abre o fluxo "Lançar por Foto (OCR) ou Manual" (botão central mobile / topo desktop) */
   onOpenReceiptCapture: () => void;
+  /** Visão ativa: Empresas ou Pessoal (spec 012). */
+  space: Space;
+  onChangeSpace: (space: Space) => void;
   children: React.ReactNode;
 }
 
@@ -172,11 +176,10 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 // Barra inferior: 2 itens · botão central de ação rápida (foto/manual) · 1 item · "Mais"
-const MOBILE_PRIMARY_IDS: AppSection[] = ['health', 'transactions', 'reconciliation'];
-const MOBILE_BOTTOM_ITEMS = MOBILE_PRIMARY_IDS.map((id) => NAV_ITEMS.find((item) => item.id === id)).filter(
-  (item): item is NavItem => Boolean(item)
-);
-const MOBILE_MORE_ITEMS = NAV_ITEMS.filter((item) => !MOBILE_PRIMARY_IDS.includes(item.id));
+const MOBILE_PRIMARY_IDS: Record<Space, AppSection[]> = {
+  business: ['health', 'transactions', 'reconciliation'],
+  personal: ['overview', 'transactions', 'reconciliation'],
+};
 
 export const AppShell: React.FC<AppShellProps> = ({
   session,
@@ -191,12 +194,23 @@ export const AppShell: React.FC<AppShellProps> = ({
   onNavigate,
   onLogout,
   onOpenReceiptCapture,
+  space,
+  onChangeSpace,
   children,
 }) => {
+  const personal = space === 'personal';
+  const navItems = NAV_ITEMS.filter((item) => isSectionAllowed(space, item.id)).map((item) => ({
+    ...item,
+    label: sectionTitle(space, item.id),
+    mobileLabel: personal && item.id === 'hierarchy' ? 'Contas' : item.mobileLabel,
+  }));
+  const primaryIds = MOBILE_PRIMARY_IDS[space];
+  const bottomItems = primaryIds.map((id) => navItems.find((item) => item.id === id)).filter((item): item is NavItem => Boolean(item));
+  const moreItems = navItems.filter((item) => !primaryIds.includes(item.id));
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
-  const isMoreSectionActive = MOBILE_MORE_ITEMS.some((i) => i.id === activeSection);
+  const isMoreSectionActive = moreItems.some((i) => i.id === activeSection);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] dark:bg-[#08131D] dark:text-[#EAF1FF]">
@@ -244,7 +258,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 Core Financeiro
               </p>
             )}
-            {NAV_ITEMS.filter((i) => i.sectionGroup === 'core').map((item) => {
+            {navItems.filter((i) => i.sectionGroup === 'core').map((item) => {
               const Icon = item.icon;
               const active = activeSection === item.id;
               return (
@@ -274,7 +288,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 Governança &amp; Base
               </p>
             )}
-            {NAV_ITEMS.filter((i) => i.sectionGroup === 'governance').map((item) => {
+            {navItems.filter((i) => i.sectionGroup === 'governance').map((item) => {
               const Icon = item.icon;
               const active = activeSection === item.id;
               return (
@@ -352,7 +366,24 @@ export const AppShell: React.FC<AppShellProps> = ({
               alt="Vértice"
               className="h-7 w-7 shrink-0 rounded-[4px] border border-[#E2E8F0] md:hidden dark:border-[#2A3B4C]"
             />
+            <div role="group" aria-label="Visão" className="flex shrink-0 rounded-[4px] border border-[#CBD5E1] p-0.5 dark:border-[#2A3B4C]">
+              {([['business', 'Empresas'], ['personal', 'Pessoal']] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={space === value}
+                  onClick={() => onChangeSpace(value)}
+                  className={cn(
+                    'rounded-[3px] px-2 py-1 text-[12px] font-medium cursor-pointer',
+                    space === value ? 'bg-[#0F374A] text-white' : 'text-[#334155] dark:text-[#B9CADB]'
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <ContextSelector
+              personal={personal}
               groups={groups}
               companies={companies}
               accounts={accounts}
@@ -362,6 +393,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {!personal && (
             <button
               type="button"
               onClick={onOpenReceiptCapture}
@@ -370,6 +402,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <Camera className="h-4 w-4" />
               <span>Lançar por Foto</span>
             </button>
+            )}
             <div className="hidden sm:block">
               <PWAInstallButton />
             </div>
@@ -377,6 +410,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               <PWAInstallButton compact />
             </div>
 
+            {!personal && (
+              <>
             <button
               type="button"
               onClick={() => onNavigate('vault')}
@@ -404,6 +439,8 @@ export const AppShell: React.FC<AppShellProps> = ({
             >
               <Shield className="h-4 w-4" />
             </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -455,7 +492,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {MOBILE_MORE_ITEMS.map((item) => {
+              {moreItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeSection === item.id;
                 return (
@@ -488,7 +525,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-md md:hidden pb-safe dark:border-[#1E2F3F] dark:bg-[#0D1A26]/95"
       >
         <div className="grid h-16 grid-cols-5 items-center">
-          {MOBILE_BOTTOM_ITEMS.map((item, idx) => {
+          {bottomItems.map((item, idx) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
             const button = (
@@ -517,14 +554,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <div className="flex h-full items-center justify-center">
                   <button
                     type="button"
-                    aria-label="Lançar por foto (OCR) ou manual"
+                    aria-label={personal ? 'Novo lançamento' : 'Lançar por foto (OCR) ou manual'}
                     onClick={() => {
                       setMobileMoreOpen(false);
                       onOpenReceiptCapture();
                     }}
                     className="-mt-6 inline-flex h-14 w-14 items-center justify-center rounded-full bg-[#0F374A] text-white shadow-[0_8px_16px_-4px_rgba(15,55,74,0.45)] ring-4 ring-[#F8FAFC] active:scale-95 dark:ring-[#08131D] cursor-pointer"
                   >
-                    <Camera className="h-6 w-6" />
+                    {personal ? <ArrowLeftRight className="h-6 w-6" /> : <Camera className="h-6 w-6" />}
                   </button>
                 </div>
               </React.Fragment>

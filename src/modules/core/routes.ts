@@ -1,4 +1,5 @@
 import type { AppSection } from './types';
+import type { Space } from './workspaceSpace';
 
 /**
  * Mapa seção ↔ caminho da URL (spec 002). `Record<AppSection, …>` faz o `tsc` falhar
@@ -40,6 +41,17 @@ export const SECTION_TITLES: Record<AppSection, string> = {
   mcp_settings: 'Servidor MCP & Chaves',
   security: 'Segurança & SQL',
 };
+
+/** Telas que existem na visão Pessoal (spec 012). O resto é das empresas. */
+export const PERSONAL_SECTIONS: readonly AppSection[] = ['overview', 'transactions', 'debts_taxes', 'reconciliation', 'hierarchy'];
+
+export function isSectionAllowed(space: Space, section: AppSection): boolean {
+  return space === 'business' || PERSONAL_SECTIONS.includes(section);
+}
+
+export function sectionTitle(space: Space, section: AppSection): string {
+  return space === 'personal' && section === 'hierarchy' ? 'Minhas Contas' : SECTION_TITLES[section];
+}
 
 export const DEFAULT_SECTION: AppSection = 'overview';
 

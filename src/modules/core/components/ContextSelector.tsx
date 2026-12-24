@@ -10,6 +10,8 @@ interface ContextSelectorProps {
   accounts: FinancialAccount[];
   activeContext: ActiveContext;
   onChangeContext: (ctx: ActiveContext) => void;
+  /** Visão Pessoal (spec 012): só o perfil e as contas dele, sem grupos nem "empresa". */
+  personal?: boolean;
 }
 
 export const ContextSelector: React.FC<ContextSelectorProps> = ({
@@ -18,6 +20,7 @@ export const ContextSelector: React.FC<ContextSelectorProps> = ({
   accounts,
   activeContext,
   onChangeContext,
+  personal = false,
 }) => {
   const [open, setOpen] = useState(false);
 
@@ -32,6 +35,11 @@ export const ContextSelector: React.FC<ContextSelectorProps> = ({
   }, [groups, companies]);
 
   const activeLabel = useMemo(() => {
+    if (personal) {
+      if (companies.length === 0) return 'Pessoal';
+      const own = activeContext.scope === 'account' ? accounts.find((a) => a.id === activeContext.accountId) : null;
+      return own ? `${own.name} · ${own.analytical_token}` : 'Todas as minhas contas';
+    }
     if (activeContext.scope === 'all_independent') {
       return companies.length === 0
         ? 'Nenhuma empresa cadastrada'
@@ -47,7 +55,7 @@ export const ContextSelector: React.FC<ContextSelectorProps> = ({
     }
     const acc = accounts.find((a) => a.id === activeContext.accountId);
     return acc ? `${acc.name} · ${acc.analytical_token}` : 'Conta Financeira';
-  }, [activeContext, groups, companies, accounts]);
+  }, [activeContext, groups, companies, accounts, personal]);
 
   const selectAndClose = (ctx: ActiveContext) => {
     onChangeContext(ctx);
@@ -77,6 +85,37 @@ export const ContextSelector: React.FC<ContextSelectorProps> = ({
       </PopoverTrigger>
 
       <PopoverContent align="start" className="w-80 p-2 max-h-[75vh] overflow-y-auto">
+        {personal ? (
+          <div className="space-y-0.5">
+            {[{ id: '', name: 'Todas as minhas contas', token: '' }, ...accounts.map((a) => ({ id: a.id, name: a.name, token: a.analytical_token }))].map((item) => {
+              const selected = item.id
+                ? activeContext.scope === 'account' && activeContext.accountId === item.id
+                : activeContext.scope !== 'account';
+              const profileId = companies[0]?.id;
+              return (
+                <button
+                  key={item.id || 'all'}
+                  type="button"
+                  disabled={!item.id && !profileId}
+                  onClick={() =>
+                    selectAndClose(item.id ? { scope: 'account', accountId: item.id } : { scope: 'company', companyId: profileId! })
+                  }
+                  className={cn(
+                    'flex w-full items-center justify-between rounded-[4px] px-2.5 py-2 text-left text-[12px] transition-colors cursor-pointer',
+                    selected
+                      ? 'bg-[#EFF4FF] text-[#0F374A] dark:bg-[#162838] dark:text-[#EAF1FF]'
+                      : 'text-[#334155] hover:bg-[#F1F5F9] dark:text-[#B9CADB] dark:hover:bg-[#162838]/60'
+                  )}
+                >
+                  <span className="truncate">
+                    {item.name} {item.token && <span className="tabular-nums text-[#72787D]">· {item.token}</span>}
+                  </span>
+                  {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
         <div className="space-y-2">
           <button
             type="button"
@@ -215,6 +254,7 @@ export const ContextSelector: React.FC<ContextSelectorProps> = ({
             )}
           </div>
         </div>
+        )}
       </PopoverContent>
     </Popover>
   );

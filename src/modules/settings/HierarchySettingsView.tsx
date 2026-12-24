@@ -58,6 +58,8 @@ interface HierarchySettingsViewProps {
   /** Usado para avisar ao alterar o saldo inicial de uma conta que já tem lançamentos. */
   transactions: Transaction[];
   onRefresh: () => Promise<void>;
+  /** Visão Pessoal (spec 012): só as contas do perfil. */
+  personal?: boolean;
 }
 
 const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
@@ -77,6 +79,7 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
   accounts,
   transactions,
   onRefresh,
+  personal = false,
 }) => {
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
@@ -92,6 +95,7 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
       document.querySelector('main')?.scrollTo?.({ top: 0, behavior: 'smooth' });
     }
   };
+  const typeLabels = personal ? { ...ACCOUNT_TYPE_LABELS, credit_card: 'Cartão de Crédito' } : ACCOUNT_TYPE_LABELS;
   const [submitting, setSubmitting] = useState(false);
 
   const [legalName, setLegalName] = useState('');
@@ -354,6 +358,7 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {!personal && (
       <div className="space-y-1">
         <span className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#72787D]">
           Configurações Estruturais
@@ -369,6 +374,7 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
           recebe um Token Analítico imutável no Cofre de Anonimização.
         </p>
       </div>
+      )}
 
       {feedback && (
         <div
@@ -383,8 +389,8 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
         </div>
       )}
 
-      <Tabs defaultValue="companies">
-        <TabsList>
+      <Tabs defaultValue={personal ? 'accounts' : 'companies'}>
+        <TabsList className={personal ? 'hidden' : undefined}>
           <TabsTrigger value="companies" className="gap-1.5 tabular-nums">
             <Building2 className="h-3.5 w-3.5" />
             <span>Empresas ({companies.length})</span>
@@ -579,12 +585,13 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
               </span>
               <CardTitle>Nova Conta Bancária, Caixa ou Cartão</CardTitle>
               <CardDescription>
-                Vincule contas reais a uma empresa para geração automática do token analítico{' '}
-                <span className="font-mono">CTA_XX</span>.
+                {personal ? 'Suas contas, cartões e investimentos. ' : 'Vincule contas reais a uma empresa. '}
+                Cada conta recebe o token analítico <span className="font-mono">CTA_XX</span>.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleCreateAccount} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {!personal && (
                 <div className="space-y-1.5">
                   <Label htmlFor="acc-company">Empresa Titular *</Label>
                   <Select
@@ -604,6 +611,7 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
                     </SelectContent>
                   </Select>
                 </div>
+                )}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="acc-name">Nome da Conta *</Label>
@@ -626,7 +634,7 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.entries(ACCOUNT_TYPE_LABELS).map(([key, label]) => (
+                      {Object.entries(typeLabels).map(([key, label]) => (
                         <SelectItem key={key} value={key}>
                           {label}
                         </SelectItem>
@@ -720,7 +728,7 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
                       <tr>
                         <th className="px-6 py-2.5">Token Anônimo</th>
                         <th className="px-6 py-2.5">Conta</th>
-                        <th className="px-6 py-2.5">Empresa</th>
+                        {!personal && <th className="px-6 py-2.5">Empresa</th>}
                         <th className="px-6 py-2.5">Tipo / Instituição</th>
                         <th className="px-6 py-2.5 text-right">Ações</th>
                       </tr>
@@ -747,13 +755,15 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
                                 </p>
                               )}
                             </td>
+                            {!personal && (
                             <td className="px-6 py-2.5 text-[12px] text-[#334155] dark:text-[#B9CADB]">
                               {comp
                                 ? `${comp.trade_name ?? comp.legal_name} (${comp.analytical_token})`
                                 : '—'}
                             </td>
+                            )}
                             <td className="px-6 py-2.5 text-[12px] text-[#42484C] dark:text-[#9DB0C2]">
-                              {ACCOUNT_TYPE_LABELS[acc.account_type]}
+                              {typeLabels[acc.account_type]}
                               {acc.institution_name ? ` · ${acc.institution_name}` : ''}
                             </td>
                             <td className="px-6 py-2.5 text-right">
@@ -914,7 +924,7 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {Object.entries(ACCOUNT_TYPE_LABELS).map(([key, label]) => (
+                      {Object.entries(typeLabels).map(([key, label]) => (
                         <SelectItem key={key} value={key}>
                           {label}
                         </SelectItem>

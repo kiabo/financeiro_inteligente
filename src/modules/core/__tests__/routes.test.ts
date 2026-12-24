@@ -1,5 +1,5 @@
 import type { AppSection } from '../types';
-import { DEFAULT_SECTION, SECTION_PATHS, SECTION_TITLES, pathFromSection, sectionFromPath } from '../routes';
+import { DEFAULT_SECTION, SECTION_PATHS, SECTION_TITLES, pathFromSection, sectionFromPath, isSectionAllowed, sectionTitle } from '../routes';
 
 export interface RoutesTestResult {
   name: string;
@@ -55,6 +55,17 @@ export function runRoutesTests(): RoutesTestResult[] {
 
   record('a seção padrão é a Visão Geral', () => {
     assert(DEFAULT_SECTION === 'overview' && pathFromSection(DEFAULT_SECTION) === '/visao-geral', 'padrão');
+  });
+
+  record('a visão Pessoal só abre as próprias telas (spec 012)', () => {
+    for (const s of ['overview', 'transactions', 'debts_taxes', 'reconciliation', 'hierarchy'] as const) {
+      assert(isSectionAllowed('personal', s), `Pessoal deveria abrir ${s}`);
+    }
+    for (const s of ['health', 'dre', 'projects', 'catalog', 'integrations', 'automation', 'mcp_settings', 'vault', 'security'] as const) {
+      assert(!isSectionAllowed('personal', s), `Pessoal não deveria abrir ${s}`);
+      assert(isSectionAllowed('business', s), `Empresas abre ${s}`);
+    }
+    assert(sectionTitle('personal', 'hierarchy') === 'Minhas Contas', 'título');
   });
 
   return results;

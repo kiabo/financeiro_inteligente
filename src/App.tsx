@@ -20,10 +20,10 @@ import {
 } from './modules/core/repository';
 import { getSupabaseClient, isSupabaseConfigured } from './modules/core/supabase';
 import { APP_NAME } from './modules/core/brand';
-import { DEFAULT_SECTION, SECTION_TITLES, pathFromSection, sectionFromPath } from './modules/core/routes';
+import { DEFAULT_SECTION, isSectionAllowed, pathFromSection, sectionFromPath, sectionTitle } from './modules/core/routes';
 import type { ActiveContext, AppSection, AuthSessionState } from './modules/core/types';
 import { CashFlowView } from './modules/core/views/CashFlowView';
-import { splitWorkspace } from './modules/core/workspaceSpace';
+import { splitWorkspace, type Space } from './modules/core/workspaceSpace';
 import { OverviewView } from './modules/core/views/OverviewView';
 import {
   DebtsTaxesView,
@@ -40,6 +40,7 @@ import { CatalogView } from './modules/products';
 import { ProjectsView } from './modules/projects';
 import { HierarchySettingsView } from './modules/settings/HierarchySettingsView';
 import { SecurityAuditView } from './modules/settings/SecurityAuditView';
+import { PersonalSettingsView } from './modules/settings/PersonalSettingsView';
 import { PrivacyVaultView } from './modules/vault/PrivacyVaultView';
 
 const EMPTY_SNAPSHOT: WorkspaceSnapshot = {
@@ -68,6 +69,14 @@ export default function App(): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(EMPTY_SNAPSHOT);
   // Spec 012: as telas só recebem o recorte da visão; MCP e análise automática são sempre das empresas
   const business = useMemo(() => splitWorkspace(snapshot, 'business'), [snapshot]);
+  const [space, setSpace] = useState<Space>(() =>
+    typeof window !== 'undefined' && localStorage.getItem('vertice_space') === 'personal' ? 'personal' : 'business'
+  );
+  const changeSpace = useCallback((next: Space) => {
+    setSpace(next);
+    localStorage.setItem('vertice_space', next);
+    setActiveContext({ scope: 'all_independent' });
+  }, []);
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
@@ -89,8 +98,8 @@ export default function App(): React.JSX.Element {
   const [defaultTitle] = useState(() => (typeof document === 'undefined' ? '' : document.title));
   const authenticated = Boolean(session?.mfaVerified);
   useEffect(() => {
-    document.title = authenticated ? `${SECTION_TITLES[activeSection]} · ${APP_NAME}` : defaultTitle;
-  }, [authenticated, activeSection, defaultTitle]);
+    document.title = authenticated ? `${sectionTitle(space, activeSection)} · ${APP_NAME}` : defaultTitle;
+  }, [authenticated, space, activeSection, defaultTitle]);
   useEffect(() => {
     // `/` ou caminho desconhecido → Visão Geral, sem criar entrada extra no histórico
     if (!sectionFromPath(window.location.pathname)) {
@@ -115,8 +124,10 @@ export default function App(): React.JSX.Element {
       : { tone: 'error', text: `Não foi possível conectar o Google: ${params.get('reason') ?? 'erro desconhecido'}` };
   });
   useEffect(() => {
-    if (googleReturn) navigate('automation', { replace: true });
-  }, [googleReturn, navigate]);
+    if (!googleReturn) return;
+    changeSpace('business');
+    navigate('automation', { replace: true });
+  }, [googleReturn, navigate, changeSpace]);
   const [autoCadence, setAutoCadence] = useState<'manual' | 'daily_open'>(() => {
     if (typeof window === 'undefined') return 'manual';
     return localStorage.getItem('vertice_cfo_cadence') === 'daily_open'
@@ -189,6 +200,7 @@ export default function App(): React.JSX.Element {
     try {
       const next = await fetchWorkspaceSnapshot(session.userId, session.email);
       setSnapshot(next);
+      setLoaded(true);
 
       // Reseta contexto caso a entidade selecionada tenha sido excluída
       setActiveContext((prev) => {
@@ -223,6 +235,21 @@ export default function App(): React.JSX.Element {
     localStorage.setItem('vertice_cfo_cadence', cadence);
   };
 
+  const businessContext = useMemo<ActiveContext>(
+    () => (space === 'business' ? activeContext : { scope: 'all_independent' }),
+    [space, activeContext]
+  );
+
+  // Telas fora da visão Pessoal voltam à Visão Geral; sem perfil, vai para a criação dele
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (!session?.mfaVerified) return;
+    if (!isSectionAllowed(space, activeSection)) navigate('overview', { replace: true });
+    else if (space === 'personal' && loaded && activeSection !== 'hierarchy' && !snapshot.companies.some((c) => c.kind === 'personal')) {
+      navigate('hierarchy', { replace: true });
+    }
+  }, [session, space, activeSection, loaded, snapshot, navigate]);
+
   // Ponte MCP: mantém contexto anonimizado e hashes de chaves sincronizados + importa simulações
   useEffect(() => {
     if (!session?.mfaVerified || business.companies.length === 0) return;
@@ -232,7 +259,7 @@ export default function App(): React.JSX.Element {
         await syncMcpContextBridge({
           tenantId: session.userId,
           workspace: business,
-          activeContext,
+          activeContext: businessContext,
           tokens: snapshot.mcpTokens,
         });
         const imported = await pullAndPersistMcpUpdates({
@@ -256,7 +283,7 @@ export default function App(): React.JSX.Element {
       void runSync();
     }, 15000);
     return () => clearInterval(timer);
-  }, [session, snapshot, business, activeContext, refreshWorkspace]);
+  }, [session, snapshot, business, businessContext, refreshWorkspace]);
 
   // Geração agendada (1x ao dia na abertura) quando configurada pelo usuário
   useEffect(() => {
@@ -281,7 +308,7 @@ export default function App(): React.JSX.Element {
           tenantId: session.userId,
           userEmail: session.email,
           workspace: business,
-          activeContext,
+          activeContext: businessContext,
           regime: 'cash',
         });
         if (!cancelled) {
@@ -295,7 +322,7 @@ export default function App(): React.JSX.Element {
     return () => {
       cancelled = true;
     };
-  }, [session, autoCadence, business, activeContext, refreshWorkspace]);
+  }, [session, autoCadence, business, businessContext, refreshWorkspace]);
 
   const handleLogout = async () => {
     if (session) {
@@ -307,6 +334,7 @@ export default function App(): React.JSX.Element {
     }
     setSession(null);
     setSnapshot(EMPTY_SNAPSHOT);
+    setLoaded(false);
     setActiveContext({ scope: 'all_independent' });
     navigate('overview', { replace: true });
   };
@@ -334,7 +362,13 @@ export default function App(): React.JSX.Element {
     return <LoginScreen onAuthenticated={(authSession) => setSession(authSession)} />;
   }
 
-  const view = business;
+  const view = space === 'business' ? business : splitWorkspace(snapshot, 'personal');
+  // No Pessoal o contexto é sempre o perfil ou uma conta dele
+  const profile = space === 'personal' ? view.companies[0] : undefined;
+  const viewContext: ActiveContext =
+    profile && !(activeContext.scope === 'account' && view.accounts.some((a) => a.id === activeContext.accountId))
+      ? { scope: 'company', companyId: profile.id }
+      : activeContext;
 
   return (
     <AppShell
@@ -342,8 +376,10 @@ export default function App(): React.JSX.Element {
       groups={view.groups}
       companies={view.companies}
       accounts={view.accounts}
-      activeContext={activeContext}
+      activeContext={viewContext}
       activeSection={activeSection}
+      space={space}
+      onChangeSpace={changeSpace}
       isDark={isDark}
       onToggleTheme={() => setIsDark((prev) => !prev)}
       onChangeContext={setActiveContext}
@@ -362,10 +398,10 @@ export default function App(): React.JSX.Element {
         projects={view.projects}
         vault={snapshot.vault}
         defaultCompanyId={
-          activeContext.scope === 'company'
-            ? activeContext.companyId
-            : activeContext.scope === 'account'
-              ? view.accounts.find((a) => a.id === activeContext.accountId)?.company_id ?? null
+          viewContext.scope === 'company'
+            ? viewContext.companyId
+            : viewContext.scope === 'account'
+              ? view.accounts.find((a) => a.id === viewContext.accountId)?.company_id ?? null
               : null
         }
         onCreated={refreshWorkspace}
@@ -408,7 +444,7 @@ export default function App(): React.JSX.Element {
               projects={view.projects}
               transactions={view.transactions}
               vault={snapshot.vault}
-              activeContext={activeContext}
+              activeContext={viewContext}
               onNavigate={navigate}
               onSeedExample={handleSeedExample}
               seeding={seeding}
@@ -431,7 +467,7 @@ export default function App(): React.JSX.Element {
               taxObligations={view.taxObligations}
               vault={snapshot.vault}
               aiInsights={view.aiInsights}
-              activeContext={activeContext}
+              activeContext={viewContext}
               onNavigate={navigate}
               onRefresh={refreshWorkspace}
             />
@@ -442,7 +478,7 @@ export default function App(): React.JSX.Element {
               session={session}
               workspace={view}
               aiInsights={view.aiInsights}
-              activeContext={activeContext}
+              activeContext={viewContext}
               onRefresh={refreshWorkspace}
               onNavigate={navigate}
               autoCadence={autoCadence}
@@ -457,7 +493,7 @@ export default function App(): React.JSX.Element {
               accounts={view.accounts}
               categories={view.categories}
               transactions={view.transactions}
-              activeContext={activeContext}
+              activeContext={viewContext}
               onNavigate={navigate}
             />
           )}
@@ -471,7 +507,7 @@ export default function App(): React.JSX.Element {
               debts={view.debts}
               debtInstallments={view.debtInstallments}
               taxObligations={view.taxObligations}
-              activeContext={activeContext}
+              activeContext={viewContext}
               onRefresh={refreshWorkspace}
               onNavigate={navigate}
             />
@@ -487,7 +523,7 @@ export default function App(): React.JSX.Element {
               productsServices={view.productsServices}
               projects={view.projects}
               transactions={view.transactions}
-              activeContext={activeContext}
+              activeContext={viewContext}
               onRefresh={refreshWorkspace}
               onNavigateHierarchy={() => navigate('hierarchy')}
             />
@@ -504,7 +540,7 @@ export default function App(): React.JSX.Element {
               projects={view.projects}
               forecastItems={view.projectForecastItems}
               transactions={view.transactions}
-              activeContext={activeContext}
+              activeContext={viewContext}
               onRefresh={refreshWorkspace}
               onNavigateHierarchy={() => navigate('hierarchy')}
             />
@@ -517,13 +553,24 @@ export default function App(): React.JSX.Element {
               companies={view.companies}
               accounts={view.accounts}
               productsServices={view.productsServices}
-              activeContext={activeContext}
+              activeContext={viewContext}
               onRefresh={refreshWorkspace}
               onNavigateHierarchy={() => navigate('hierarchy')}
             />
           )}
 
-          {activeSection === 'hierarchy' && (
+          {activeSection === 'hierarchy' && space === 'personal' && (
+            <PersonalSettingsView
+              session={session}
+              companies={view.companies}
+              accounts={view.accounts}
+              categories={view.categories}
+              transactions={view.transactions}
+              onRefresh={refreshWorkspace}
+            />
+          )}
+
+          {activeSection === 'hierarchy' && space === 'business' && (
             <HierarchySettingsView
               session={session}
               groups={view.groups}
@@ -553,7 +600,7 @@ export default function App(): React.JSX.Element {
               workspace={view}
               mcpTokens={snapshot.mcpTokens}
               mcpCallLogs={snapshot.mcpCallLogs}
-              activeContext={activeContext}
+              activeContext={viewContext}
               onRefresh={refreshWorkspace}
               onNavigate={navigate}
             />

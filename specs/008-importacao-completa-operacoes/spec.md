@@ -2,87 +2,150 @@
 
 - **Status:** rascunho
 - **Criada em:** 2026-11-27
+- **Atualizada em:** 2026-12-24 (conversa sobre os modelos de consolidação)
 - **Aprovada em:** —
 - **Responsável pela aprovação:** usuário
 
 ## Problema
-A importação da spec 004 traz só **cobranças e pagamentos recebidos** (receita bruta + taxa da cobrança). O dinheiro de uma conta no Asaas ou no Mercado Pago se move por muito mais:
-transferências (entre contas próprias e para terceiros), pagamento de contas, Pix enviado, saques, taxas que não são de cobrança (mensalidades, antecipação, envio de SMS/boleto),
-estornos e chargebacks, compras feitas com a conta, saldo bloqueado e liberações. Sem isso, o saldo e o resultado no sistema **não batem** com o do provedor.
-O usuário quer importar **todas as operações financeiras**, no Mercado Pago, no Asaas e em qualquer outro banco.
+A importação da spec 004 traz só **cobranças e pagamentos recebidos** (receita bruta + taxa da cobrança). O dinheiro de uma conta no Asaas, no Mercado Pago ou num banco se move por muito mais:
+transferências (entre contas próprias e para terceiros), pagamento de contas, Pix enviado, saques, taxas que não são de cobrança, estornos e chargebacks, compras, fatura de cartão,
+empréstimos e aplicações. Sem isso, o saldo e o resultado no sistema **não batem** com a realidade.
+
+A Conciliação Bancária atual não resolve sozinha: cria só receita ou despesa (nunca transferência, o que infla a DRE quando as duas contas são importadas), não lê o saldo informado
+pelo extrato, casa apenas uma linha com um lançamento e pode duplicar linhas de arquivos sem identificador com períodos sobrepostos.
 
 ## Por que esta spec é só a visão geral
-O tema é grande e tem uma dificuldade central: **a mesma entrada de dinheiro pode aparecer duas vezes** (como cobrança paga e como linha do extrato) e **a mesma transferência
-pode aparecer nas duas pontas** (saiu do Asaas e entrou no C6). Por isso esta spec fixa o modelo e as regras; a importação de cada fonte vira uma spec própria depois (ver "Divisão sugerida").
+O tema é grande e a dificuldade central é que **a mesma entrada de dinheiro pode aparecer duas vezes** (cobrança paga e linha do extrato) e **a mesma transferência pode aparecer nas duas pontas**.
+Esta spec fixa o modelo e as regras; a importação de cada fonte vira uma spec própria depois (ver "Divisão sugerida").
 
 ## Histórias de usuário
-- Como titular, quero que o saldo de cada conta no sistema bata com o saldo no provedor ou no banco, porque hoje só entram as cobranças.
-- Como titular, quero ver transferências, pagamentos, taxas e estornos como lançamentos próprios, classificados, e não perdidos.
-- Como titular, quero que uma transferência entre duas contas minhas apareça como **transferência** (sem virar receita nem despesa), mesmo que cada ponta venha de uma fonte diferente.
+- Como titular, quero que o saldo de cada conta no sistema bata com o saldo no provedor ou no banco.
+- Como titular, quero ver transferências, pagamentos, taxas e estornos como lançamentos próprios, classificados.
+- Como titular, ao declarar que uma linha é transferência, quero informar a outra conta e ver a movimentação também nela, sem lançar duas vezes.
+- Como titular, quero decidir caso a caso como tratar dinheiro entre empresas e sócios.
+- Como titular, quero tratar o cartão de crédito como uma conta, sem abrir a fatura compra a compra.
 - Como titular, quero que reimportar não duplique nada.
 - Como titular, quero importar de qualquer banco, não só do Asaas e do Mercado Pago.
 
-## Comportamento esperado (regras gerais)
-1. **Fonte da verdade do caixa é o extrato** da fonte (provedor ou banco). A cobrança (spec 004) continua sendo a fonte da **competência** e do cliente; o extrato confirma o caixa.
-2. **Sem dupla contagem:** uma linha do extrato que corresponde a uma cobrança já importada **atualiza/vincula** o lançamento existente (mesma chave por pagamento) e não cria outro.
-   Só gera lançamento novo o que não tem cobrança correspondente.
-3. **Tipos de operação** reconhecidos e classificados: recebimento de cobrança, taxa, estorno/chargeback, transferência recebida, transferência enviada, pagamento de conta/boleto,
-   Pix enviado, saque, compra, tarifa da conta, antecipação, ajuste/outros (cai numa categoria "a classificar").
-4. **Transferência entre contas do próprio titular** vira lançamento do tipo transferência (já existe no sistema), com as duas pontas casadas por valor, data próxima e a conta/instituição de contraparte.
-   Se só uma ponta foi importada, fica como "transferência pendente de par", visível em uma lista de pendências.
-5. **Categorias:** regras por tipo de operação com categoria padrão editável; o que não casar fica "a classificar". Nenhum dado identificável vai a IA externa (tokens analíticos).
-6. **Idempotência** por identificador da operação na fonte, independente de conta e de conexão (mesma regra da spec 004).
-7. **Saldo:** depois de importar, a tela mostra a diferença entre o saldo do sistema e o saldo informado pela fonte (quando a fonte informa), para o usuário enxergar o que falta.
-8. **Fontes sem API** (bancos comuns) entram por **arquivo** (OFX/CSV), reaproveitando a Conciliação Bancária; fontes com API entram por consulta, como na 004.
-9. Importação sob demanda, em lotes, com progresso, retomável e só leitura (como na 004). A conta Asaas é real: nada é escrito no provedor.
+## Modelo: duas camadas
+1. **Extrato:** cada linha da fonte é guardada como veio.
+2. **Lançamentos:** cada linha é **ligada** a um ou mais lançamentos (ou marcada como ignorada), por regra automática ou por decisão do titular.
 
-## Divisão sugerida (plano extra)
-Cada item abaixo vira uma spec própria, nesta ordem, **depois** de aprovada esta visão geral:
-- **008 (esta):** modelo comum de "operação", tipos, regras de dupla contagem, pares de transferência, classificação e pendências.
-- **009 — Asaas:** extrato/movimentações da conta (recebimentos, taxas, transferências, pagamento de contas, antecipações).
-- **010 — Mercado Pago:** movimentações da conta (inclui compras feitas pela conta, que hoje a 004 ignora de propósito).
-- **011 — Outros bancos:** OFX/CSV pela Conciliação (C6, Sicoob) como importação de operações; e, se o usuário quiser, avaliar Open Finance como fonte futura.
+A automação age só quando há certeza (mesmo identificador de pagamento, taxa do provedor, regra que o titular aprovou). O resto vai para uma **fila de revisão** com sugestão pronta, e a decisão pode virar regra.
+
+## Comportamento esperado (regras gerais)
+
+### Casamento e duplicidade
+1. **A fonte da verdade do caixa é o extrato.**
+2. Uma linha que corresponde a um lançamento existente (cobrança importada **ou digitado à mão**) é ligada a ele e não cria outro.
+3. Uma linha pode ser ligada a mais de um lançamento (depósito que soma cobranças; parcela separada em principal e juros).
+4. **Idempotência** pelo identificador da operação na fonte, independente de conta e de conexão. Para arquivos sem identificador (parte dos CSV, PDF), períodos sobrepostos também não podem duplicar.
+
+### Datas e ponto de partida
+5. **Competência** = data do extrato, editável pelo titular. Lançamentos que já têm competência não a perdem ao serem ligados.
+6. Cada conta tem **a sua data de início e o seu saldo inicial** (já existe, spec 003). Linhas anteriores à data são ignoradas. Por execução, o limite da 004 continua: 12 meses.
+
+### Transferências
+7. Ao declarar uma linha como transferência, o titular **informa a outra conta**. O sistema grava **um** lançamento, que sai de uma e entra na outra, fora da DRE.
+8. Quando o extrato da outra conta chegar, a linha correspondente casa com esse lançamento (valor, data próxima, contraparte) e não cria outro.
+9. A outra conta precisa estar cadastrada no sistema. Enquanto a linha não é classificada, ela fica na fila de revisão e não altera o saldo (a diferença aparece na tela).
+
+### Classificação
+10. **Tipos de operação** reconhecidos: recebimento de cobrança, taxa, estorno/chargeback, transferência, pagamento de conta/boleto, Pix enviado, saque, compra, tarifa da conta,
+    antecipação, empréstimo, aplicação/resgate, rendimento, ajuste/outros.
+11. O que não casar com regra fica "a classificar". Compras são despesa por padrão, mas o titular decide caso a caso (pagamento de conta, assinatura, insumo, reembolso, participação nos lucros etc.).
+12. Nenhum dado identificável vai a IA externa (tokens analíticos).
+
+### Entre empresas e sócios (escolha caso a caso)
+| Escolha | Entra na DRE? |
+|---|---|
+| Transferência, empréstimo ou aporte entre empresas | Não |
+| Uma empresa paga despesa de outra | Sim, na empresa dona da despesa |
+| Pró-labore | Sim, como despesa |
+| Distribuição de lucros aos sócios | Não |
+| Participação nos lucros a funcionários | Sim, como despesa |
+
+O tratamento contábil deve ser conferido com o contador.
+
+### Cartão de crédito
+13. O cartão é uma **conta** (o tipo já existe). Pagar a fatura é transferência da conta pagadora para o cartão.
+14. A fatura **não precisa ser aberta compra a compra**. Proposta (depende da pergunta aberta 2): a despesa da fatura é registrada na conta do cartão, pelo total ou em poucas categorias, e o cartão volta a zero.
+    Sem esse registro, o gasto do cartão sumiria da DRE.
+15. Multa e juros por atraso são despesa financeira. O ganho por pagar na data aparece como rendimento na conta onde o dinheiro está investido.
+
+### Empréstimos e aplicações
+16. Parcela de empréstimo separa **principal** (fora da DRE) de **juros e encargos** (despesa financeira).
+17. Aplicação e resgate são transferências; o rendimento é receita financeira.
+
+### Saldo e operação
+18. A tela mostra, por conta, a diferença entre o saldo do sistema e o saldo informado pela fonte (quando ela informa) e quantas linhas faltam classificar.
+19. Fontes sem API entram por **arquivo** (OFX/CSV/PDF), na Conciliação Bancária; fontes com API entram por consulta, como na 004.
+20. Importação sob demanda, em lotes, com progresso, retomável e só leitura. A conta Asaas é real: nada é escrito no provedor.
+
+## Divisão sugerida
+Cada item vira uma spec própria, nesta ordem, **depois** de aprovada esta visão geral:
+- **008 (esta):** modelo de duas camadas, tipos, regras de casamento, transferências, classificação e fila de revisão.
+- **009 — Asaas:** movimentações da conta (recebimentos, taxas, transferências, pagamento de contas, antecipações).
+- **010 — Bancos por arquivo:** C6 e Sicoob (OFX/CSV) pela Conciliação.
+- **011 — Mercado Pago:** movimentações da conta, incluindo compras (que a 004 ignora de propósito).
 
 ## Critérios de aceite
 Verificáveis nesta spec (o modelo e as regras); os de cada fonte ficam nas specs 009–011.
 - [ ] CA1: existe uma classificação única de tipos de operação, documentada e testada, usada por todas as fontes.
-- [ ] CA2: uma operação de extrato que casa com uma cobrança já importada **não** cria lançamento novo (teste com recebimento importado pelas duas vias; saldo igual ao do provedor).
-- [ ] CA3: reimportar o mesmo extrato resulta em 0 lançamentos novos.
-- [ ] CA4: uma transferência entre duas contas do titular, com as duas pontas importadas, vira **um** lançamento de transferência e não altera receita nem despesa (DRE inalterada).
-- [ ] CA5: uma ponta de transferência sem par fica numa lista de pendências e não distorce receita/despesa.
-- [ ] CA6: operações sem regra de categoria entram como "a classificar" e aparecem para revisão.
-- [ ] CA7: a diferença entre o saldo do sistema e o saldo da fonte é exibida e igual a 0 quando tudo foi importado.
-- [ ] CA8: nenhum dado identificável (nomes de contrapartes, documentos) sai para IA externa.
+- [ ] CA2: uma linha que corresponde a uma cobrança já importada ou a um lançamento manual **não** cria lançamento novo.
+- [ ] CA3: reimportar o mesmo extrato, ou um arquivo com período sobreposto, resulta em 0 lançamentos duplicados.
+- [ ] CA4: declarar uma linha como transferência e informar a outra conta cria **um** lançamento, visível nas duas contas, sem alterar a DRE; importar depois o extrato da outra conta não cria outro.
+- [ ] CA5: linhas sem classificação aparecem na fila de revisão e não entram na DRE.
+- [ ] CA6: cada escolha da tabela "Entre empresas e sócios" produz o efeito na DRE indicado.
+- [ ] CA7: pagar e registrar uma fatura de cartão deixa o cartão zerado e a despesa uma única vez na DRE.
+- [ ] CA8: numa parcela de empréstimo, só juros e encargos entram na DRE.
+- [ ] CA9: com a fila de revisão vazia, a diferença entre o saldo do sistema e o da fonte é 0.
+- [ ] CA10: os saldos continuam corretos com mais de 1.000 lançamentos.
+- [ ] CA11: nenhum dado identificável (nomes de contrapartes, documentos) sai para IA externa.
 
 ## Fora de escopo
 - Escrever ou movimentar dinheiro nas fontes (só leitura).
-- Open Finance como integração implementada (só avaliação futura, na spec 011).
-- Conciliação automática de extrato contra lançamentos criados manualmente (já existe a Conciliação Bancária).
-- Importação contínua/agendada (continua sob demanda; pode virar spec futura).
+- Abrir a fatura do cartão compra a compra.
+- Open Finance (por enquanto não).
+- Contabilidade em partidas dobradas.
+- Importação contínua/agendada (pode virar spec futura).
 
 ## Restrições e princípios aplicáveis
-- Constituição nº 3 (segredos), nº 4 (idempotência), nº 5 (dinheiro `NUMERIC`), nº 6 (regra de negócio com teste), nº 1 (privacidade), nº 10 (dados reais com cautela).
+- Constituição nº 1 (privacidade), nº 3 (segredos), nº 4 (idempotência), nº 5 (dinheiro `NUMERIC`), nº 6 (regra de negócio com teste), nº 10 (dados reais com cautela).
 - Migrations só aditivas, aplicadas manualmente pelo usuário; conta Asaas real: somente leitura.
 
 ## Pontos para o plan (não são perguntas ao usuário)
-- Confirmar nas documentações oficiais quais endpoints dão o extrato completo: no Asaas, a listagem de movimentações financeiras; no Mercado Pago, os relatórios de conta/liberações (a busca de pagamentos da 004 não basta).
-  Verificar também paginação, limites de requisição e o que cada linha informa de contraparte.
-- Reaproveitar a chave por pagamento (`external_source/ref/role`) e acrescentar uma chave de operação; avaliar uma tabela de operações brutas separada dos lançamentos.
-- Reaproveitar o motor de pares da Conciliação Bancária (`reconciliationEngine.ts`) para casar pontas de transferência.
+- Confirmar nas documentações oficiais quais endpoints dão o extrato completo (Asaas: movimentações financeiras; Mercado Pago: relatórios de conta/liberações), com paginação, limites e dados de contraparte.
+- A camada de extrato pode partir de `bank_statement_imports` e `reconciliation_items`; o motor de casamento de `reconciliationEngine.ts` hoje é só um para um.
+- Reaproveitar a chave por pagamento (`external_source/ref/role`) e acrescentar uma chave de operação.
+- O navegador carrega `transactions` sem paginar (`repository.ts`); o padrão do Supabase limita a 1.000 linhas (conferir a configuração do projeto). Resolver antes da primeira importação grande.
+- Hoje um lançamento pertence a uma empresa e sua conta precisa ser dessa empresa: "uma empresa paga despesa de outra" exige desenho próprio.
+- Ligar parcelas de empréstimo ao módulo de dívidas existente.
 
 ## Perguntas abertas
-- **Objetivo principal:** é fazer o **saldo** bater com o do provedor, ou ter o **resultado (DRE)** completo, ou os dois? Isso muda a prioridade das fases.
-   - Os dois. É importante termos a integridade dos dados e o DRE correto
-- **Por onde começar:** Asaas, Mercado Pago ou arquivos OFX dos bancos (C6, Sicoob)? Sugestão: Asaas primeiro (já importamos as cobranças dele).
-   - Asaas, depois C6 e Sicoob
-- **Transferências entre as suas contas** (por exemplo Asaas → C6): devem sempre virar "transferência" (sem receita nem despesa)? Sugestão: sim.
-   - Sim
-- **Compras feitas com a conta** do Mercado Pago (hoje ignoradas na 004): entram como despesas? Em que categoria padrão?
-   - Na verdade é necessário analisar cada caso, entra como despesa, mas pode ser um pagamento de conta, uma assinatura, um insumo, reembolso, PL, etc
-- **Retroatividade:** importar de qualquer data ou manter o limite de 12 meses por execução da 004?
-   - Manter o limite de 12 meses por execução
-- **"Qualquer outro banco":** além de OFX/CSV, quer que eu avalie Open Finance (um agregador pago) como fonte? Isso envolve custo e termos de uso.
-   - Por enquanto não. 
+1. **Como funciona o cartão?** (a) carregado antes, gasta o saldo; (b) dinheiro investido como garantia do limite, fatura vence depois; (c) cartão comum, dinheiro rendendo até o vencimento.
+   Um pré-pago normalmente não tem multa por atraso.
+2. **A fatura dividida em poucas categorias atende**, ou só o total numa categoria?
+3. **Empréstimo entre empresas:** é preciso acompanhar quanto uma ainda deve à outra? Sugestão: deixar para uma fase posterior.
+
+## Decisões do usuário
+**2026-11-27**
+- Objetivo: saldo **e** DRE corretos.
+- Ordem: Asaas, depois C6 e Sicoob.
+- Transferências entre contas próprias são sempre transferência.
+- Compras: analisar caso a caso.
+- Limite de 12 meses por execução.
+- Open Finance: por enquanto não.
+
+**2026-12-24**
+- Competência pela data do extrato.
+- Entre empresas e sócios: o usuário escolhe caso a caso; "PL" é participação nos lucros.
+- As empresas usam cartão de crédito; não é preciso abrir a fatura compra a compra; o cartão é tratado como uma conta.
+- Existem empréstimos (e aplicações).
+- Cada conta tem a sua data de início e o seu saldo inicial.
+- O usuário continua digitando lançamentos manuais por enquanto.
+- Ao declarar transferência, informar a conta de destino e refletir nela.
+- Volume mensal: desconhecido.
 
 ## Registro de verificação
 —

@@ -485,7 +485,7 @@ function rehydrateString(
   });
 
   // Restore standalone tokens (GRP_01, EMP_01, CTA_01, PRD_01, SRV_01, PRJ_01, CRD_01)
-  output = output.replace(/\b((?:GRP|EMP|CTA|PRD|SRV|PRJ|CRD)_\d{2,})\b/g, (full, token: string) => {
+  output = output.replace(/\b((?:GRP|EMP|PES|CTA|PRD|SRV|PRJ|CRD)_\d{2,})\b/g, (full, token: string) => {
     const entry = tokenMap.get(token);
     return entry ? entry.real_label : full;
   });

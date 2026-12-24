@@ -43,7 +43,7 @@ export const SECTION_TITLES: Record<AppSection, string> = {
 };
 
 /** Telas que existem na visão Pessoal (spec 012). O resto é das empresas. */
-export const PERSONAL_SECTIONS: readonly AppSection[] = ['overview', 'transactions', 'debts_taxes', 'reconciliation', 'hierarchy'];
+export const PERSONAL_SECTIONS: readonly AppSection[] = ['overview', 'ai_cfo', 'transactions', 'debts_taxes', 'reconciliation', 'hierarchy'];
 
 export function isSectionAllowed(space: Space, section: AppSection): boolean {
   return space === 'business' || PERSONAL_SECTIONS.includes(section);

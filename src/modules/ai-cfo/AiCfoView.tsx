@@ -49,6 +49,7 @@ import {
   type WorkspaceCfoSource,
 } from './cfoAgent';
 import { PrivacyInspectorModal } from './PrivacyInspectorModal';
+import { isPersonalView } from '../core/workspaceSpace';
 
 interface AiCfoViewProps {
   session: AuthSessionState;
@@ -87,6 +88,12 @@ const QUICK_PROMPTS = [
   'Quais projetos têm desvio de orçamento e onde realocar capital?',
 ];
 
+const PERSONAL_PROMPTS = [
+  'Onde estou gastando mais e o que dá para cortar?',
+  'Há risco de faltar dinheiro nos próximos 45 dias, considerando parcelas e impostos?',
+  'Quanto devo guardar de reserva de emergência?',
+];
+
 export const AiCfoView: React.FC<AiCfoViewProps> = ({
   session,
   workspace,
@@ -116,6 +123,9 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
   const [chatSending, setChatSending] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<CfoChatMessage[]>([]);
+
+  // Spec 012: no Pessoal a análise é sempre do perfil inteiro
+  const personal = isPersonalView(workspace.companies);
 
   useEffect(() => {
     void fetchAiProviderStatus().then(setProviderStatus);
@@ -160,6 +170,7 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
   }, [chatInput, workspace.vault, sensitiveTerms]);
 
   const contextLabel = useMemo(() => {
+    if (isPersonalView(workspace.companies)) return 'Pessoal · PES_01';
     if (activeContext.scope === 'group') {
       const g = workspace.groups.find((item) => item.id === activeContext.groupId);
       return g ? `Grupo · ${g.name} (${g.analytical_token})` : 'Grupo Consolidado';
@@ -330,13 +341,14 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
           </div>
           <div className="flex items-center gap-2">
             <h1 className="font-display text-[24px] font-semibold leading-8 tracking-[-0.02em] text-[#0F172A] dark:text-[#EAF1FF]">
-              CFO Virtual Proativo (Zero-Leak)
+              {personal ? 'CFO Virtual das minhas finanças' : 'CFO Virtual Proativo (Zero-Leak)'}
             </h1>
             <InfoTooltip glossaryKey="cfo_virtual" />
           </div>
           <p className="text-[14px] leading-5 text-[#42484C] dark:text-[#9DB0C2]">
-            Recomendações acionáveis e chat analítico processados exclusivamente com tokens do
-            Cofre e séries agregadas.
+            {personal
+              ? 'Orçamento, dívidas e risco de caixa. Seu nome e CPF nunca vão à IA.'
+              : 'Recomendações acionáveis e chat analítico processados exclusivamente com tokens do Cofre e séries agregadas.'}
           </p>
         </div>
 
@@ -354,6 +366,7 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
             </SelectContent>
           </Select>
 
+          {!personal && (
           <Select
             value={autoCadence}
             onValueChange={(v) => onChangeAutoCadence(v as 'manual' | 'daily_open')}
@@ -366,6 +379,7 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
               <SelectItem value="daily_open">Agendada (1x ao dia)</SelectItem>
             </SelectContent>
           </Select>
+          )}
 
           <Button
             variant="outline"
@@ -551,8 +565,10 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
                     Nenhuma recomendação neste filtro
                   </p>
                   <p className="mt-1 text-[13px] text-[#72787D]">
-                    Clique em &ldquo;Gerar Nova Análise Estratégica&rdquo; para avaliar margens,
-                    desvios de projetos, risco de caixa em 45 dias e oportunidades de capital.
+                    Clique em &ldquo;Gerar Nova Análise Estratégica&rdquo; para avaliar{' '}
+                    {personal
+                      ? 'gastos, dívidas e risco de caixa em 45 dias.'
+                      : 'margens, desvios de projetos, risco de caixa em 45 dias e oportunidades de capital.'}
                   </p>
                 </div>
               ) : (
@@ -685,7 +701,7 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
             <CardContent className="flex flex-1 flex-col gap-4 p-4">
               {/* Sugestões Rápidas */}
               <div className="flex flex-col gap-1.5">
-                {QUICK_PROMPTS.map((prompt) => (
+                {(personal ? PERSONAL_PROMPTS : QUICK_PROMPTS).map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
@@ -704,7 +720,7 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
                 {chatMessages.length === 0 ? (
                   <div className="flex h-full min-h-[160px] flex-col items-center justify-center text-center text-[12px] text-[#72787D]">
                     <Lock className="mb-2 h-5 w-5 opacity-60" />
-                    <p>Faça uma pergunta sobre margens, caixa em 45 dias, dívidas ou projetos.</p>
+                    <p>{personal ? 'Faça uma pergunta sobre gastos, caixa em 45 dias ou dívidas.' : 'Faça uma pergunta sobre margens, caixa em 45 dias, dívidas ou projetos.'}</p>
                   </div>
                 ) : (
                   chatMessages.map((msg) => (
@@ -760,7 +776,7 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
                 <Input
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Ex.: Como melhorar a margem da empresa..."
+                  placeholder={personal ? 'Ex.: Onde posso economizar?' : 'Ex.: Como melhorar a margem da empresa...'}
                   disabled={chatSending}
                 />
                 <Button type="submit" variant="primary" size="icon" disabled={chatSending || !chatInput.trim()}>
@@ -770,6 +786,7 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
             </CardContent>
           </Card>
 
+          {!personal && (
           <Card>
             <CardContent className="flex items-center justify-between gap-3 p-4">
               <div>
@@ -786,6 +803,7 @@ export const AiCfoView: React.FC<AiCfoViewProps> = ({
               </Button>
             </CardContent>
           </Card>
+          )}
         </div>
       </div>
 

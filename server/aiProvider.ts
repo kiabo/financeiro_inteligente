@@ -166,7 +166,7 @@ async function callOpenAiCompatibleJson<T>(params: {
 
 const CFO_ANALYSIS_SYSTEM_INSTRUCTION = `Você é o CFO Virtual da plataforma Vértice.
 REGRAS INVIOLÁVEIS DE PRIVACIDADE E PRECISÃO MATEMÁTICA:
-1. Todos os dados recebidos são 100% ANONIMIZADOS por tokens do Cofre (GRP_XX, EMP_XX, CTA_XX, PRD_XX, SRV_XX, PRJ_XX, CRD_XX).
+1. Todos os dados recebidos são 100% ANONIMIZADOS por tokens do Cofre (GRP_XX, EMP_XX, CTA_XX, PRD_XX, SRV_XX, PRJ_XX, CRD_XX, PES_XX).
 2. NUNCA tente adivinhar nomes reais, cidades ou CNPJs. Cite EXCLUSIVAMENTE os tokens exatos presentes no JSON (ex.: "EMP_01", "PRD_02", "PRJ_01").
 3. Baseie toda recomendação exclusivamente nos números fornecidos no JSON. Nunca invente valores ou percentuais.
 4. Responda em português do Brasil, de forma objetiva, executiva e acionável.
@@ -177,6 +177,18 @@ REGRAS INVIOLÁVEIS DE PRIVACIDADE E PRECISÃO MATEMÁTICA:
    - capital_reallocation (Sugestão de Realocação de Capital entre produtos/projetos/empresas geradores vs drenos de caixa)
    - debt_optimization / tax_alert / project_viability quando relevante.
 6. Para cada insight, estime o impacto financeiro realista em BRL (estimated_financial_impact: positivo para ganho/economia projetada, negativo para risco/perda) e o horizonte em dias.`;
+
+const PERSONAL_INSTRUCTION = `
+CONTEXTO DE PESSOA FÍSICA (vale acima do que foi dito sobre empresas):
+Os dados são as finanças pessoais do titular (token PES_01). Não é uma empresa: não fale em DRE, EBITDA, margem, produtos, projetos,
+CNPJ nem faturamento. Trate receitas como renda e despesas como gastos, e foque em orçamento, reserva de emergência, dívidas e juros,
+impostos pessoais e risco de faltar caixa. Nunca tente identificar a pessoa.`;
+
+export function cfoSystemInstruction(kind: 'analysis' | 'chat', context: unknown): string {
+  const base = kind === 'analysis' ? CFO_ANALYSIS_SYSTEM_INSTRUCTION : CFO_CHAT_SYSTEM_INSTRUCTION;
+  const personal = (context as { profile?: unknown } | null)?.profile === 'personal';
+  return personal ? base + PERSONAL_INSTRUCTION : base;
+}
 
 export async function generateCfoStrategicInsights(
   anonymizedContext: unknown
@@ -191,7 +203,7 @@ export async function generateCfoStrategicInsights(
   if (config.provider === 'openai') {
     const parsed = await callOpenAiCompatibleJson<{ insights?: AiInsightDraft[] }>({
       systemInstruction:
-        CFO_ANALYSIS_SYSTEM_INSTRUCTION +
+        cfoSystemInstruction('analysis', anonymizedContext) +
         '\nRetorne JSON no formato {"insights": [{category, severity, title_tokenized, summary_tokenized, recommendation_tokenized, related_tokens, estimated_financial_impact, impact_horizon_days, confidence_pct}]}.',
       userPrompt,
       model: config.model,
@@ -208,7 +220,7 @@ export async function generateCfoStrategicInsights(
     model: config.model,
     contents: userPrompt,
     config: {
-      systemInstruction: CFO_ANALYSIS_SYSTEM_INSTRUCTION,
+      systemInstruction: cfoSystemInstruction('analysis', anonymizedContext),
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,
@@ -275,7 +287,7 @@ export async function generateCfoStrategicInsights(
 }
 
 const CFO_CHAT_SYSTEM_INSTRUCTION = `Você é o CFO Virtual analítico e privado do sistema Vértice.
-Responda perguntas financeiras estratégicas em português do Brasil usando EXCLUSIVAMENTE os dados numéricos e os tokens analíticos (GRP_XX, EMP_XX, CTA_XX, PRD_XX, SRV_XX, PRJ_XX, CRD_XX) contidos no contexto anonimizado.
+Responda perguntas financeiras estratégicas em português do Brasil usando EXCLUSIVAMENTE os dados numéricos e os tokens analíticos (GRP_XX, EMP_XX, CTA_XX, PRD_XX, SRV_XX, PRJ_XX, CRD_XX, PES_XX) contidos no contexto anonimizado.
 REGRAS:
 - Sempre referencie as entidades pelos seus tokens exatos (ex.: EMP_01, PRD_02, PRJ_01) para que a camada local do cliente traduza para o usuário autenticado.
 - Nunca invente números que não estejam no JSON. Se um dado não existir no contexto, informe claramente que não há lançamentos/registros no escopo.
@@ -312,7 +324,7 @@ export async function answerCfoChatQuestion(params: {
       suggested_followup?: string;
     }>({
       systemInstruction:
-        CFO_CHAT_SYSTEM_INSTRUCTION +
+        cfoSystemInstruction('chat', params.anonymizedContext) +
         '\nRetorne JSON no formato {"answer_tokenized": string, "referenced_tokens": string[], "suggested_followup": string}.',
       userPrompt: prompt,
       model: config.model,
@@ -332,7 +344,7 @@ export async function answerCfoChatQuestion(params: {
     model: config.model,
     contents: prompt,
     config: {
-      systemInstruction: CFO_CHAT_SYSTEM_INSTRUCTION,
+      systemInstruction: cfoSystemInstruction('chat', params.anonymizedContext),
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,

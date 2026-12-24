@@ -33,7 +33,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T14 — Declaração pela linha do extrato, dos dois lados; `off_statement` nunca é sugerido. Teste antes. **Pronto quando:** importar os dois extratos sugere ligar o lançamento espelhado e nada é duplicado. (CA3, CA4)
 
 ## Parte 4 — CFO virtual e fechamento
-- [ ] T15 — CFO Virtual na visão Pessoal: perfil inteiro, `profile: 'personal'`, gravação em `PES_01`, instrução de pessoa física. Teste antes. **Pronto quando:** o contexto enviado não tem CPF nem nomes e o das empresas não tem nada pessoal. (CA6)
+- [x] T15 — CFO Virtual na visão Pessoal: perfil inteiro, `profile: 'personal'`, gravação em `PES_01`, instrução de pessoa física. Teste antes. **Pronto quando:** o contexto enviado não tem CPF nem nomes e o das empresas não tem nada pessoal. (CA6)
 - [ ] T16 — Teste de ponta a ponta de privacidade (MCP, e-mail, WhatsApp, agenda, IA) e `docs/architecture.md`. **Pronto quando:** testes verdes e as duas visões descritas. (CA5, CA6)
 - [ ] T17 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 012`). **Pronto quando:** cada CA tem resultado, evidência e data na spec, e os dados "ZZ Teste" foram apagados. (CA1–CA6)
 
@@ -51,3 +51,4 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T12 (2026-12-24):** Um caso por linha da tabela, conferindo DRE, resultado pessoal e saldos (core/__tests__/crossMovements.test.ts).
 - **T13 (2026-12-24):** Conferido na demonstração local: pró-labore apareceu nos dois lados; excluir no Pessoal (com aviso) removeu o da empresa. Perfil não tem botão de exclusão na tela.
 - **T14 (2026-12-24):** Coberto por teste (integrations/__tests__/crossStatement.test.ts); a tela não existe na demonstração local, só com o banco.
+- **T15 (2026-12-24):** Teste do contexto enviado à IA (ai-cfo/__tests__/personalCfo.test.ts); tela conferida na demonstração local sem chamar a IA. A análise automática diária continua só das empresas.

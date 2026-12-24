@@ -1,5 +1,6 @@
 import { addMonthsISO, getMonthRangeISO, getTodayISO } from '../../lib/utils';
 import { computeAccountBalances, getScopedIds } from '../core/repository';
+import { isPersonalView } from '../core/workspaceSpace';
 import type {
   AccountingRegime,
   ActiveContext,
@@ -148,6 +149,8 @@ export interface AnonymizedCashRisk45d {
 
 export interface AnonymizedFinancialContext {
   schemaVersion: '1.0-zero-leak';
+  /** Presente só na análise do Pessoal (spec 012). */
+  profile?: 'personal';
   generatedAtDate: string;
   scopeType: ActiveContext['scope'];
   scopeToken: string;
@@ -819,6 +822,7 @@ export function buildAnonymizedCfoContext(
 
   const rawContext: AnonymizedFinancialContext = {
     schemaVersion: '1.0-zero-leak',
+    ...(isPersonalView(input.companies) ? { profile: 'personal' as const } : {}),
     generatedAtDate: todayISO,
     scopeType: input.activeContext.scope,
     scopeToken,
@@ -887,7 +891,7 @@ export function buildAnonymizedCfoContext(
   // Gate estrito Zero-Leakage antes de qualquer envio externo
   const gate = assertZeroLeakagePayload(rawContext, effectiveVault, allSensitiveTerms);
 
-  const tokenMatches = gate.serializedJson.match(/\b(?:GRP|EMP|CTA|PRD|SRV|PRJ|CRD)_\d{2,}\b/g);
+  const tokenMatches = gate.serializedJson.match(/\b(?:GRP|EMP|PES|CTA|PRD|SRV|PRJ|CRD)_\d{2,}\b/g);
   const tokensDetected = Array.from(new Set(tokenMatches ?? [])).sort();
 
   return {

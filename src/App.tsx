@@ -467,7 +467,7 @@ export default function App(): React.JSX.Element {
               taxObligations={view.taxObligations}
               vault={snapshot.vault}
               aiInsights={view.aiInsights}
-              activeContext={viewContext}
+              activeContext={profile ? { scope: 'company', companyId: profile.id } : viewContext}
               onNavigate={navigate}
               onRefresh={refreshWorkspace}
             />

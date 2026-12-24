@@ -58,7 +58,7 @@ export function runRoutesTests(): RoutesTestResult[] {
   });
 
   record('a visão Pessoal só abre as próprias telas (spec 012)', () => {
-    for (const s of ['overview', 'transactions', 'debts_taxes', 'reconciliation', 'hierarchy'] as const) {
+    for (const s of ['overview', 'ai_cfo', 'transactions', 'debts_taxes', 'reconciliation', 'hierarchy'] as const) {
       assert(isSectionAllowed('personal', s), `Pessoal deveria abrir ${s}`);
     }
     for (const s of ['health', 'dre', 'projects', 'catalog', 'integrations', 'automation', 'mcp_settings', 'vault', 'security'] as const) {

@@ -36,7 +36,7 @@ export const PrivacyInspectorModal: React.FC<PrivacyInspectorModalProps> = ({
   const inspection = useMemo(() => {
     const serialized = JSON.stringify(payload ?? {}, null, 2);
     const check = verifyZeroLeakage(payload ?? {}, vault, sensitiveTerms);
-    const tokenMatches = serialized.match(/\b(?:GRP|EMP|CTA|PRD|SRV|PRJ|CRD)_\d{2,}\b/g);
+    const tokenMatches = serialized.match(/\b(?:GRP|EMP|PES|CTA|PRD|SRV|PRJ|CRD)_\d{2,}\b/g);
     const tokensDetected = Array.from(new Set(tokenMatches ?? [])).sort();
     const byteSize = new TextEncoder().encode(serialized).length;
     return {

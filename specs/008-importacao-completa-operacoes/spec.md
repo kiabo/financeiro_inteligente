@@ -1,9 +1,9 @@
 # Spec 008 — Importação completa das operações financeiras (visão geral e regras)
 
-- **Status:** rascunho
+- **Status:** aprovado
 - **Criada em:** 2026-11-27
 - **Atualizada em:** 2026-12-24 (conversa sobre os modelos de consolidação)
-- **Aprovada em:** —
+- **Aprovada em:** 2026-12-24
 - **Responsável pela aprovação:** usuário
 
 ## Problema

@@ -249,7 +249,7 @@ export async function startRun(
 
   const active = await deps.runs.findRunning(tenantId, connection.id);
   if (active) {
-    throw new HistoryRunError('Já existe uma importação em andamento nesta conexão. Retome ou cancele antes de iniciar outra.', 409, toPublicRun(active));
+    throw new HistoryRunError(runningMessage(active.kind), 409, toPublicRun(active));
   }
 
   // Testa a chave com 1 consulta (mensagem clara quando inválida)
@@ -442,6 +442,11 @@ export async function stepRun(
     throw err;
   }
 }
+
+/** Uma execução ativa por conexão, de qualquer tipo: a mensagem diz onde retomar ou cancelar. */
+export const runningMessage = (kind: RunKind): string =>
+  `Há uma importação de ${kind === 'statement' ? 'movimentações' : 'cobranças'} em andamento nesta conexão. ` +
+  `Abra “Importar ${kind === 'statement' ? 'movimentações' : 'histórico'}” para retomar ou cancelar.`;
 
 /** Retomar: uma execução `failed` volta a `running` (a chave é relida a cada passo, então pode ter sido trocada). */
 export async function resumeRun(deps: Pick<HistoryDeps, 'runs'>, run: RunRecord): Promise<RunRecord> {

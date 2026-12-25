@@ -8,6 +8,7 @@ import {
   HistoryRunError,
   finishRun,
   resumeRun,
+  runningMessage,
   toPublicRun,
   type HistoryDeps,
   type PublicRun,
@@ -167,7 +168,7 @@ export async function startStatementRun(
 
   const active = await deps.runs.findRunning(tenantId, connection.id);
   if (active) {
-    throw new HistoryRunError('Já existe uma importação em andamento nesta conexão. Retome ou cancele antes de iniciar outra.', 409, toPublicRun(active));
+    throw new HistoryRunError(runningMessage(active.kind), 409, toPublicRun(active));
   }
 
   // Testa a chave com a própria consulta do extrato
@@ -218,7 +219,7 @@ interface Context {
   customers: Record<string, string>;
 }
 
-/** Contadores: criadas = linhas novas; atualizadas = resolvidas sozinhas; ignoradas = já importadas; à parte = antes do início. */
+/** Contadores: criadas = linhas novas; atualizadas = resolvidas sozinhas; ignoradas = já importadas; à parte = fora (antes do início ou zeradas). */
 export async function stepStatementRun(
   deps: StatementDeps,
   params: { tenantId: string; runId: string; connection: IntegrationConnectionRow; apiKey: string | null }
@@ -268,7 +269,7 @@ export async function stepStatementRun(
       kept.push(entry);
       const amount = roundMoney(entry.value);
       if (amount === 0) {
-        counts.ignored += 1;
+        counts.marked_apart += 1;
         continue;
       }
 

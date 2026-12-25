@@ -14,7 +14,7 @@ import { OPERATION_TYPES, suggestOperationType } from '../operationTypes';
 import { matchStatementLines, parseOFX, suggestSumMatches } from '../reconciliationEngine';
 import { buildStatementActions, installmentSurcharge, natureCategoryId, STATEMENT_NATURES, type StatementActions } from '../reconciliationPlan';
 import { balanceDifference, selectNewLines, splitByStartDate } from '../statementLines';
-import { CREATED_BY_RULE, planRuleActions, type StatementRule } from '../statementRules';
+import { CREATED_BY_RULE, planLineRules, planRuleActions, ruleCandidates, type StatementRule } from '../statementRules';
 
 interface TestResult {
   name: string;
@@ -333,6 +333,36 @@ export async function runExtratoTests(): Promise<TestResult[]> {
     expect(after.length, 2);
     expect(after.every((t) => t.notes?.includes(CREATED_BY_RULE)), true);
     expect(matchStatementLines([line(-12)], after, 'c6')[0]?.status, 'unmatched');
+  });
+
+  check('linhas já gravadas pela API: a regra resolve a transferência, sem tocar em linha com cobrança ou sugestão (spec 009)', () => {
+    const stored = (over: Partial<Parameters<typeof ruleCandidates>[0][number]>) => ({
+      import_id: 'imp', line_index: 0, line_date: '2026-12-10', amount: -50, description: 'Transação via Pix com chave para CDB Próprio',
+      resolution: 'pending' as const, payment_ref: null, ...over,
+    });
+    const candidates = ruleCandidates(
+      [
+        stored({}),
+        stored({ line_index: 1, payment_ref: 'pay_1' }),
+        stored({ line_index: 2, resolution: 'created' }),
+        stored({ line_index: 3, import_id: 'outra' }),
+        stored({ line_index: 4, amount: -77 }),
+      ],
+      'imp'
+    );
+    expect(candidates.map((l) => l.index), [0, 4]);
+    const out = planLineRules({
+      lines: candidates,
+      transactions: [tx({ id: 'manual', amount: 77, payment_date: '2026-12-10' })],
+      linked: new Set<string>(),
+      rules: [rule({ match_text: 'cdb', category_id: null, other_account_id: 'c6', operation_type: 'transfer' })],
+      account: ASAAS,
+      accounts: ACCOUNTS,
+      categories: CATEGORIES,
+    });
+    expect(out.map((o) => o.index), [0], 'a linha com lançamento parecido fica na fila:');
+    const [t] = apply([], '2026-12-10', out[0]!.actions!);
+    expect([t?.transaction_type, t?.destination_account_id], ['transfer', 'c6']);
   });
 
   check('nomes e documentos que vêm no extrato não entram no contexto de IA (CA11)', () => {

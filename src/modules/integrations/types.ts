@@ -85,7 +85,8 @@ export interface BankStatementImport {
   company_id: string;
   account_id: string;
   file_name: string;
-  file_format: 'ofx' | 'csv' | 'pdf';
+  /** `api`: extrato importado direto do provedor (spec 009) */
+  file_format: 'ofx' | 'csv' | 'pdf' | 'api';
   file_sha256: string;
   period_start: string | null;
   period_end: string | null;
@@ -96,6 +97,8 @@ export interface BankStatementImport {
   status: 'reconciling' | 'completed';
   source_balance: number | null;
   source_balance_date: string | null;
+  /** Saldo do provedor na véspera da data de início da conta, quando o período a alcança */
+  source_opening_balance: number | null;
   created_at: string;
 }
 
@@ -122,6 +125,10 @@ export interface ReconciliationItem {
   resolved_at: string | null;
   operation_type: string | null;
   line_key: string | null;
+  /** Só no extrato por API: quem recebeu, o tipo no provedor e a cobrança relacionada */
+  counterparty_name: string | null;
+  source_type: string | null;
+  payment_ref: string | null;
 }
 
 export interface ReceiptDraft {
@@ -242,6 +249,8 @@ export const PROVIDER_SECRET_HELP: Record<IntegrationProvider, string> = {
 // Importação de histórico por API
 // ============================================================================
 export type HistoryImportStatus = 'running' | 'completed' | 'failed' | 'canceled';
+/** Cobranças (spec 004) ou movimentações do extrato (spec 009) */
+export type HistoryImportKind = 'payments' | 'statement';
 
 export interface HistoryImportRun {
   id: string;
@@ -252,6 +261,8 @@ export interface HistoryImportRun {
   period_end: string;
   status: HistoryImportStatus;
   phase: 'customers' | 'payments';
+  kind: HistoryImportKind;
+  import_id: string | null;
   window_index: number;
   window_total: number;
   counts: { created: number; updated: number; ignored: number; marked_apart: number; failed: number };

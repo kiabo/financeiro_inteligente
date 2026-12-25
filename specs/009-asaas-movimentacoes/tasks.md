@@ -23,8 +23,8 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. A conta Asaas é rea
 - [x] T09 — Rotas e serviço: `kind` em `history/start`, `step` escolhe o executor, `PublicRun` com `kind` e `import_id`; conferir o backup. **Pronto quando:** `statement` fora do Asaas é recusado, há uma execução ativa por conexão e a importação de cobranças segue igual. (CA11)
 
 ## Parte 3 — Telas
-- [ ] T10 — Ação "Importar movimentações" na conexão Asaas, com progresso, cancelar, retomar e resumo (novas, já importadas, resolvidas, a classificar, ignoradas). **Pronto quando:** funciona no ambiente local com o executor de exemplo ou em teste, e a importação de cobranças não muda. (CA1, CA11)
-- [ ] T11 — Regras do titular aplicadas ao terminar (extrair de `importStatement`). Teste antes. **Pronto quando:** uma transferência com regra salva é resolvida sozinha e a importação por arquivo segue igual. (CA7)
+- [x] T10 — Ação "Importar movimentações" na conexão Asaas, com progresso, cancelar, retomar e resumo (novas, já importadas, resolvidas, a classificar, ignoradas). **Pronto quando:** funciona no ambiente local com o executor de exemplo ou em teste, e a importação de cobranças não muda. (CA1, CA11)
+- [x] T11 — Regras do titular aplicadas ao terminar (extrair de `importStatement`). Teste antes. **Pronto quando:** uma transferência com regra salva é resolvida sozinha e a importação por arquivo segue igual. (CA7)
 - [ ] T12 — Conciliação: favorecido na linha e no lançamento criado, estorno pré-preenchido, saldo do Asaas na véspera. Teste antes para as ações. **Pronto quando:** confirmar um estorno grava a chave da cobrança e um webhook depois não duplica. (CA7, CA9)
 - [ ] T13 — Categoria 7.5 nas empresas: fora do Resultado, com a baixa abatendo das Entradas; teste de privacidade (contexto de IA sem favorecido nem textos das linhas); `docs/architecture.md`. **Pronto quando:** testes verdes; uma venda antecipada aparece uma vez em Entradas e não altera o Resultado. (CA6, CA12)
 
@@ -65,3 +65,8 @@ A conta ligada à conexão Asaas (CTA_03) tem data de início 2026-11-27, 40 lan
 - O teste achou um caso de duplicidade: a linha da taxa criava a receita mesmo havendo um lançamento manual igual. A proteção passou para `ensureCharge` e vale pelos dois caminhos.
 - `statementStore.ts` não é coberto por teste automatizado (os testes usam o armazenamento em memória); a função do banco é coberta por `0012_test.sql`.
 - Backup: exporta as tabelas com `select *`, então as colunas novas entram sem mudança.
+
+### T10–T11 — tela e regras (2026-12-25)
+- "Última execução" passou a ser pedida por tipo (`?kind=`), para uma janela não mostrar a importação da outra.
+- As regras rodam no navegador quando a execução termina; linha com cobrança conhecida (`payment_ref`) não recebe regra.
+- A tela nova foi conferida por tipos, testes e build; o teste visual fica para o cfo (login com TOTP é do usuário).

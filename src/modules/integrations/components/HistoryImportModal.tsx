@@ -6,11 +6,14 @@ import { Input, Label } from '../../../components/ui/input';
 import type { FinancialAccount } from '../../core/types';
 import { cancelHistoryImport, fetchLatestHistoryImport, startHistoryImport, stepHistoryImport } from '../integrationsApi';
 import { presetPeriod, validateHistoryPeriod } from '../historyPeriod';
-import { PROVIDER_LABELS, type HistoryImportRun, type IntegrationConnection } from '../types';
+import { PROVIDER_LABELS, type HistoryImportKind, type HistoryImportRun, type IntegrationConnection } from '../types';
 import { NativeSelect, Notice } from './moduleUi';
 
 interface HistoryImportModalProps {
   connection: IntegrationConnection | null;
+  kind: HistoryImportKind;
+  /** Só nas movimentações: aplica as regras do titular às linhas que sobraram */
+  applyRules?: (run: HistoryImportRun) => Promise<{ byRule: number; ruleFailures: number }>;
   /** Contas da empresa da conexão (os lançamentos herdam a empresa) */
   accounts: FinancialAccount[];
   onClose: () => void;
@@ -35,7 +38,18 @@ const COUNTERS: Array<{ key: keyof HistoryImportRun['counts']; label: string }> 
   { key: 'failed', label: 'Erros' },
 ];
 
-export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connection, accounts, onClose, onFinished }) => {
+/** Resumo do extrato; "a classificar" é o que entrou e não foi resolvido sozinho. */
+const statementSummary = (run: HistoryImportRun, byRule: number): Array<{ label: string; value: number }> => [
+  { label: 'Linhas novas', value: run.counts.created },
+  { label: 'Resolvidas sozinhas', value: run.counts.updated + byRule },
+  { label: 'A classificar', value: Math.max(0, run.counts.created - run.counts.updated - byRule) },
+  { label: 'Já importadas', value: run.counts.ignored },
+  { label: 'Fora do período da conta', value: run.counts.marked_apart },
+  { label: 'Erros', value: run.counts.failed },
+];
+
+export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connection, kind, applyRules, accounts, onClose, onFinished }) => {
+  const statement = kind === 'statement';
   const initial = useMemo(() => presetRange(3), []);
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
@@ -44,6 +58,8 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [loadingLatest, setLoadingLatest] = useState(false);
+  const [rules, setRules] = useState<{ byRule: number; ruleFailures: number } | null>(null);
+  const [rulesFailed, setRulesFailed] = useState(false);
   const stopRef = useRef(false);
   const touchedRef = useRef(false);
 
@@ -62,9 +78,11 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
     setRun(null);
     setError(null);
     setWorking(false);
+    setRules(null);
+    setRulesFailed(false);
     let cancelled = false;
     setLoadingLatest(true);
-    fetchLatestHistoryImport(connection.id)
+    fetchLatestHistoryImport(connection.id, kind)
       .then((latest) => {
         if (!cancelled && latest && (latest.status === 'running' || latest.status === 'failed')) setRun(latest);
       })
@@ -74,7 +92,7 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
       cancelled = true;
       stopRef.current = true;
     };
-  }, [connection]);
+  }, [connection, kind]);
 
   const periodCheck = useMemo(
     () => (provider ? validateHistoryPeriod({ start, end, today: todayISO(), provider }) : null),
@@ -95,14 +113,22 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
           setRun(current);
           if (current.status !== 'running') break;
         }
-        if (current.status === 'completed') onFinished();
+        if (current.status === 'completed') {
+          if (applyRules) {
+            // O extrato já está gravado: falha nas regras não é falha de importação
+            await applyRules(current)
+              .then(setRules)
+              .catch(() => setRulesFailed(true));
+          }
+          onFinished();
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Falha ao processar a importação. Use "Retomar" para continuar.');
       } finally {
         setWorking(false);
       }
     },
-    [onFinished]
+    [onFinished, applyRules]
   );
 
   const handleStart = async (e: React.FormEvent) => {
@@ -119,7 +145,7 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
     }
     setWorking(true);
     try {
-      const started = await startHistoryImport(connection.id, { period_start: start, period_end: end, account_id: accountId });
+      const started = await startHistoryImport(connection.id, { period_start: start, period_end: end, account_id: accountId, kind });
       stopRef.current = false;
       touchedRef.current = true;
       setRun(started);
@@ -161,10 +187,14 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
     <Dialog open={connection !== null} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Importar histórico — {connection?.label}</DialogTitle>
+          <DialogTitle>
+            {statement ? 'Importar movimentações' : 'Importar histórico'} — {connection?.label}
+          </DialogTitle>
           <DialogDescription>
-            Busca no {providerName} as cobranças criadas no período e cria os lançamentos. O sistema apenas lê dados do {providerName}; nada é alterado lá.
-            Importar o mesmo período de novo não duplica lançamentos.
+            {statement
+              ? `Busca no ${providerName} o extrato da conta no período: cada movimentação vira uma linha na Conciliação Bancária. Recebimentos de cobranças, taxas e antecipações são resolvidos sozinhos; o resto fica para você classificar. Importar o mesmo período de novo não duplica.`
+              : `Busca no ${providerName} as cobranças criadas no período e cria os lançamentos. Importar o mesmo período de novo não duplica lançamentos.`}{' '}
+            O sistema apenas lê dados do {providerName}; nada é alterado lá.
           </DialogDescription>
         </DialogHeader>
 
@@ -207,12 +237,14 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                 {periodError ? (
                   <p className="text-[12px] text-[#991B1B] dark:text-[#FCA5A5]">{periodError}</p>
                 ) : (
-                  <p className="text-[11px] text-[#72787D]">Cobranças criadas no período, no máximo 12 meses por importação.</p>
+                  <p className="text-[11px] text-[#72787D]">
+                    {statement ? 'Movimentações do período' : 'Cobranças criadas no período'}, no máximo 12 meses por importação.
+                  </p>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="hist-account">Conta de destino *</Label>
+                <Label htmlFor="hist-account">{statement ? 'Conta do extrato *' : 'Conta de destino *'}</Label>
                 <NativeSelect
                   id="hist-account"
                   required
@@ -222,7 +254,9 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                   options={accounts.map((a) => ({ value: a.id, label: a.name }))}
                 />
                 <p className="text-[11px] text-[#72787D]">
-                  Os lançamentos importados entram nesta conta, mesmo que seja diferente da conta de recebimento configurada na conexão.
+                  {statement
+                    ? `Escolha a conta que representa o saldo do ${providerName}. Linhas anteriores à data de início dela ficam de fora.`
+                    : 'Os lançamentos importados entram nesta conta, mesmo que seja diferente da conta de recebimento configurada na conexão.'}
                 </p>
               </div>
 
@@ -232,7 +266,7 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                 </Button>
                 <Button type="submit" disabled={working || !accountId || Boolean(periodError)}>
                   {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  Importar histórico
+                  {statement ? 'Importar movimentações' : 'Importar histórico'}
                 </Button>
               </div>
             </form>
@@ -262,10 +296,10 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                {COUNTERS.map((c) => (
-                  <div key={c.key} className="rounded-[6px] border border-[#E2E8F0] px-2.5 py-2 dark:border-[#1E2F3F]">
-                    <p className="text-[18px] font-semibold tabular-nums">{run.counts[c.key]}</p>
+              <div className={`grid grid-cols-2 gap-2 ${statement ? 'sm:grid-cols-3' : 'sm:grid-cols-5'}`}>
+                {(statement ? statementSummary(run, rules?.byRule ?? 0) : COUNTERS.map((c) => ({ label: c.label, value: run.counts[c.key] }))).map((c) => (
+                  <div key={c.label} className="rounded-[6px] border border-[#E2E8F0] px-2.5 py-2 dark:border-[#1E2F3F]">
+                    <p className="text-[18px] font-semibold tabular-nums">{c.value}</p>
                     <p className="text-[11px] leading-4 text-[#72787D]">{c.label}</p>
                   </div>
                 ))}
@@ -276,8 +310,17 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                 <Notice tone="success">
                   <span className="inline-flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4" />
-                    Importação concluída. Os lançamentos já estão disponíveis; cancelados e estornados aparecem marcados e não alteram o saldo.
+                    {statement
+                      ? 'Importação concluída. Classifique o que sobrou e confira o saldo na Conciliação Bancária.'
+                      : 'Importação concluída. Os lançamentos já estão disponíveis; cancelados e estornados aparecem marcados e não alteram o saldo.'}
                   </span>
+                </Notice>
+              )}
+              {(rulesFailed || (rules?.ruleFailures ?? 0) > 0) && (
+                <Notice tone="info">
+                  {rulesFailed
+                    ? 'As suas regras não puderam ser aplicadas desta vez; as linhas continuam a classificar.'
+                    : `${rules!.ruleFailures} linha(s) com regra que não pôde ser aplicada; continuam a classificar.`}
                 </Notice>
               )}
               {run.status === 'canceled' && (
@@ -290,7 +333,9 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
               )}
               {run.errors.length > 0 && (
                 <div className="space-y-1">
-                  <p className="text-[12px] font-semibold">Pagamentos com erro (reimportar tenta de novo só o que faltou)</p>
+                  <p className="text-[12px] font-semibold">
+                    {statement ? 'Movimentações com erro (ficam a classificar)' : 'Pagamentos com erro (reimportar tenta de novo só o que faltou)'}
+                  </p>
                   <ul className="max-h-28 space-y-0.5 overflow-y-auto text-[11px] text-[#72787D]">
                     {run.errors.slice(0, 10).map((er) => (
                       <li key={`${er.ref}-${er.message}`}>
@@ -319,7 +364,14 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                   </>
                 )}
                 {finished && (
-                  <Button variant="outline" onClick={() => setRun(null)}>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setRun(null);
+                      setRules(null);
+                      setRulesFailed(false);
+                    }}
+                  >
                     Nova importação
                   </Button>
                 )}

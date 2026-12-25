@@ -7,6 +7,7 @@ import {
   toPublicRun,
   type HistoryDeps,
   type PublicRun,
+  type RunKind,
 } from './historyRunner.ts';
 import { startStatementRun, stepStatementRun, type StatementDeps } from './statementRunner.ts';
 import type { IntegrationConnectionRow } from '../webhooks/webhookCore.ts';
@@ -19,7 +20,7 @@ import type { IntegrationConnectionRow } from '../webhooks/webhookCore.ts';
 export interface HistoryServiceDeps extends HistoryDeps {
   loadConnection(tenantId: string, connectionId: string): Promise<IntegrationConnectionRow | null>;
   getApiKey(connection: IntegrationConnectionRow): string | null;
-  findLatest(tenantId: string, connectionId: string): Promise<import('./historyRunner.ts').RunRecord | null>;
+  findLatest(tenantId: string, connectionId: string, kind: RunKind): Promise<import('./historyRunner.ts').RunRecord | null>;
   /** Dependências da importação do extrato (spec 009) */
   statement: StatementDeps;
 }
@@ -63,9 +64,9 @@ export const cancelHistoryImport = (deps: HistoryServiceDeps, params: { tenantId
 /** Execução mais recente da conexão (ou `null`), para oferecer "Retomar" ao reabrir a tela. */
 export async function latestHistoryImport(
   deps: HistoryServiceDeps,
-  params: { tenantId: string; connectionId: string }
+  params: { tenantId: string; connectionId: string; kind?: string }
 ): Promise<PublicRun | null> {
   await requireConnection(deps, params.tenantId, params.connectionId);
-  const run = await deps.findLatest(params.tenantId, params.connectionId);
+  const run = await deps.findLatest(params.tenantId, params.connectionId, params.kind === 'statement' ? 'statement' : 'payments');
   return run ? toPublicRun(run) : null;
 }

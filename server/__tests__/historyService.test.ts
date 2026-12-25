@@ -95,8 +95,8 @@ async function makeService(connection: IntegrationConnectionRow | null, seenKeys
     now: () => NOW,
     loadConnection: async (tenantId, id) => (connection && connection.tenant_id === tenantId && connection.id === id ? connection : null),
     getApiKey: (c) => withCredentialsKeySync(() => decryptConnectionApiKey(c)),
-    findLatest: async (tenantId, connectionId) => {
-      const all = runs.runs.filter((r) => r.tenant_id === tenantId && r.connection_id === connectionId);
+    findLatest: async (tenantId, connectionId, kind) => {
+      const all = runs.runs.filter((r) => r.tenant_id === tenantId && r.connection_id === connectionId && r.kind === kind);
       return all.length ? JSON.parse(JSON.stringify(all[all.length - 1])) : null;
     },
   };
@@ -135,6 +135,8 @@ const cases: TestCase[] = [
     assertEqual(statements.imports.length, 1, 'um extrato');
     const payments = await startHistoryImport(deps, { tenantId: T, connectionId: 'conn-1', body });
     assertEqual(payments.kind, 'payments', 'padrão');
+    const latest = await latestHistoryImport(deps, { tenantId: T, connectionId: 'conn-1', kind: 'statement' });
+    assertEqual(latest?.id, run.id, 'a última de cada tipo');
   }],
   ['conexão devolvida ao navegador: só api_key_configured; nenhum campo cifrado nem a chave (CA1)', async () => {
     const sealed = await sealedKey(API_KEY);

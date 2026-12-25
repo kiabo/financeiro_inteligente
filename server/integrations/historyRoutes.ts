@@ -37,7 +37,7 @@ function buildServiceDeps(): HistoryServiceDeps {
       return (data as IntegrationConnectionRow | null) ?? null;
     },
     getApiKey: decryptConnectionApiKey,
-    findLatest: (tenantId, connectionId) => base.runs.findLatest(tenantId, connectionId),
+    findLatest: (tenantId, connectionId, kind) => base.runs.findLatest(tenantId, connectionId, kind),
   };
 }
 
@@ -86,7 +86,11 @@ export function createHistoryRouter(deps: () => HistoryServiceDeps = buildServic
       return;
     }
     try {
-      const run = await latestHistoryImport(deps(), { tenantId: getAuthUser(req).id, connectionId: String(req.params.id) });
+      const run = await latestHistoryImport(deps(), {
+        tenantId: getAuthUser(req).id,
+        connectionId: String(req.params.id),
+        kind: typeof req.query.kind === 'string' ? req.query.kind : undefined,
+      });
       res.json({ run });
     } catch (err) {
       sendError(res, err);

@@ -1,4 +1,4 @@
-import { Check, Copy, Download, FlaskConical, KeyRound, Lock, Pause, Play, Plug, Plus, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Check, Copy, Download, FlaskConical, KeyRound, Lock, Pause, Play, Plug, Plus, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
@@ -6,11 +6,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input, Label } from '../../components/ui/input';
 import { StatusChip } from '../../components/ui/status-chip';
 import { formatCurrencyBRL, formatDateTimeBR } from '../../lib/utils';
-import type { AuthSessionState, Category, Company, FinancialAccount, ProductService } from '../core/types';
+import type { AuthSessionState, Category, Company, FinancialAccount, ProductService, Transaction } from '../core/types';
 import { isSupabaseConfigured } from '../core/supabase';
 import { HistoryImportModal } from './components/HistoryImportModal';
 import { ModuleHeader, NativeSelect, Notice, SandboxGate, Toggle } from './components/moduleUi';
 import {
+  applyStatementRules,
   createConnection,
   deleteConnection,
   fetchConnections,
@@ -23,6 +24,8 @@ import {
   PROVIDER_LABELS,
   PROVIDER_SECRET_HELP,
   type CustomFieldMappingConfig,
+  type HistoryImportKind,
+  type HistoryImportRun,
   type IntegrationConnection,
   type IntegrationProvider,
   type WebhookEventRow,
@@ -34,6 +37,7 @@ interface IntegrationsHubViewProps {
   accounts: FinancialAccount[];
   categories: Category[];
   productsServices: ProductService[];
+  transactions: Transaction[];
   onRefresh: () => Promise<void>;
 }
 
@@ -64,6 +68,7 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
   accounts,
   categories,
   productsServices,
+  transactions,
   onRefresh,
 }) => {
   const [connections, setConnections] = useState<IntegrationConnection[]>([]);
@@ -93,6 +98,7 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
 
   // Chave de API de uma conexão existente (a chave nunca volta do servidor)
   const [historyConn, setHistoryConn] = useState<IntegrationConnection | null>(null);
+  const [historyKind, setHistoryKind] = useState<HistoryImportKind>('payments');
   const [sourceFilter, setSourceFilter] = useState<'' | 'api' | 'webhook'>('');
   const [keyDialog, setKeyDialog] = useState<IntegrationConnection | null>(null);
   const [keyValue, setKeyValue] = useState('');
@@ -103,6 +109,16 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
   const [secretValue, setSecretValue] = useState('');
   const [secretError, setSecretError] = useState<string | null>(null);
   const [secretSaving, setSecretSaving] = useState(false);
+
+  // Precisa ser estável: o modal o usa dentro do laço da importação
+  const applyRulesToRun = useCallback(
+    async (run: HistoryImportRun) => {
+      const account = accounts.find((a) => a.id === run.account_id);
+      if (!account || !run.import_id) return { byRule: 0, ruleFailures: 0 };
+      return applyStatementRules({ importId: run.import_id, account, accounts, categories, transactions });
+    },
+    [accounts, categories, transactions]
+  );
 
   const companyAccounts = useMemo(() => accounts.filter((a) => a.company_id === companyId), [accounts, companyId]);
   const companyProducts = useMemo(
@@ -409,10 +425,28 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
                       variant="outline"
                       disabled={busyId === c.id || !c.api_key_configured}
                       title={c.api_key_configured ? 'Traz do provedor o histórico de cobranças de um período' : 'Configure a chave de API para importar o histórico'}
-                      onClick={() => setHistoryConn(c)}
+                      onClick={() => {
+                        setHistoryKind('payments');
+                        setHistoryConn(c);
+                      }}
                     >
                       <Download className="h-3.5 w-3.5" />
                       Importar histórico
+                    </Button>
+                  )}
+                  {c.provider === 'asaas' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busyId === c.id || !c.api_key_configured}
+                      title={c.api_key_configured ? 'Traz o extrato da conta: recebimentos, taxas, transferências e pagamentos' : 'Configure a chave de API para importar as movimentações'}
+                      onClick={() => {
+                        setHistoryKind('statement');
+                        setHistoryConn(c);
+                      }}
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5" />
+                      Importar movimentações
                     </Button>
                   )}
                   <Button size="sm" variant="outline" disabled={busyId === c.id} onClick={() => void handleToggleStatus(c)}>
@@ -662,6 +696,8 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
 
       <HistoryImportModal
         connection={historyConn}
+        kind={historyKind}
+        applyRules={historyKind === 'statement' ? applyRulesToRun : undefined}
         accounts={historyConn ? accounts.filter((a) => a.company_id === historyConn.company_id) : []}
         onClose={() => setHistoryConn(null)}
         onFinished={() => void Promise.all([load(), onRefresh()])}

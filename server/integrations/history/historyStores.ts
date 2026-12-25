@@ -7,6 +7,7 @@ import {
   type EventLog,
   type HistoryDeps,
   type HistoryEvent,
+  type RunKind,
   type RunRecord,
   type RunStore,
 } from './historyRunner.ts';
@@ -48,13 +49,14 @@ export class SupabaseRunStore implements RunStore {
     return (data as unknown as RunRecord | null) ?? null;
   }
 
-  /** Execução mais recente da conexão (qualquer status), para "Retomar" ao reabrir a tela. */
-  async findLatest(tenantId: string, connectionId: string): Promise<RunRecord | null> {
+  /** Execução mais recente da conexão e do tipo (qualquer status), para "Retomar" ao reabrir a tela. */
+  async findLatest(tenantId: string, connectionId: string, kind: RunKind): Promise<RunRecord | null> {
     const { data, error } = await getSupabaseAdmin()
       .from('import_runs')
       .select(RUN_COLUMNS)
       .eq('tenant_id', tenantId)
       .eq('connection_id', connectionId)
+      .eq('kind', kind)
       .order('started_at', { ascending: false })
       .limit(1)
       .maybeSingle();

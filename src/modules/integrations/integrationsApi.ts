@@ -14,11 +14,12 @@ import {
 } from './reconciliationEngine';
 import type { StatementActions } from './reconciliationPlan';
 import { normalizeStatementText, selectNewLines, splitByStartDate } from './statementLines';
-import { planRuleActions, type NewStatementRule, type StatementRule } from './statementRules';
+import { planLineRules, ruleCandidates, type NewStatementRule, type StatementRule } from './statementRules';
 import type {
   AutomationStatus,
   BackupLogRow,
   BankStatementImport,
+  HistoryImportKind,
   HistoryImportRun,
   EditablePreferences,
   IntegrationConnection,
@@ -107,11 +108,11 @@ export async function reprocessEvent(eventId: string): Promise<{ ok: boolean; tr
 // ----------------------------------------------------------------------------
 export async function startHistoryImport(
   connectionId: string,
-  input: { period_start: string; period_end: string; account_id: string }
+  input: { period_start: string; period_end: string; account_id: string; kind?: HistoryImportKind }
 ): Promise<HistoryImportRun> {
   const res = await apiJson<{ run: HistoryImportRun }>(`/api/integrations/connections/${connectionId}/history/start`, {
     method: 'POST',
-    body: JSON.stringify({ period_start: input.period_start, period_end: input.period_end, account_id: input.account_id }),
+    body: JSON.stringify({ period_start: input.period_start, period_end: input.period_end, account_id: input.account_id, kind: input.kind ?? 'payments' }),
   });
   return res.run;
 }
@@ -131,8 +132,8 @@ export async function cancelHistoryImport(runId: string): Promise<HistoryImportR
 }
 
 /** Execução mais recente da conexão (ou null), para oferecer "Retomar". */
-export async function fetchLatestHistoryImport(connectionId: string): Promise<HistoryImportRun | null> {
-  const res = await apiJson<{ run: HistoryImportRun | null }>(`/api/integrations/connections/${connectionId}/history/latest`);
+export async function fetchLatestHistoryImport(connectionId: string, kind: HistoryImportKind): Promise<HistoryImportRun | null> {
+  const res = await apiJson<{ run: HistoryImportRun | null }>(`/api/integrations/connections/${connectionId}/history/latest?kind=${kind}`);
   return res.run;
 }
 
@@ -258,7 +259,7 @@ export async function importStatement(params: {
     }
   }
   // A importação já está gravada: erro nas regras não pode parecer falha de importação
-  const applied = await applyRules({ ...params, importId, lines, matches, linked })
+  const applied = await applyRules({ ...params, importId, lines, linked })
     .then((r) => ({ ...r, rulesSkipped: false }))
     .catch(() => ({ byRule: 0, ruleFailures: 0, rulesSkipped: true }));
   return { total: lines.length, skippedDuplicates: skipped, beforeStart: ignored, ...applied };
@@ -272,12 +273,11 @@ async function applyRules(params: {
   transactions: readonly Transaction[];
   importId: string;
   lines: readonly StatementLine[];
-  matches: readonly LineMatchResult[];
   linked: ReadonlySet<string>;
 }): Promise<{ byRule: number; ruleFailures: number }> {
   const out = { byRule: 0, ruleFailures: 0 };
-  const rules = await fetchStatementRules();
-  if (!rules.some((r) => r.is_active)) return out;
+  const planned = planLineRules({ ...params, rules: await fetchStatementRules() });
+  if (planned.length === 0) return out;
 
   const sb = requireSupabase();
   const { data, error } = await fetchAllRows<{ id: string; line_index: number }, { message: string }>((from, to) =>
@@ -285,21 +285,12 @@ async function applyRules(params: {
   );
   if (error) throw new Error(error.message);
   const ids = new Map((data ?? []).map((r) => [r.line_index, r.id]));
-  const sums = suggestSumMatches(params.lines, params.matches, params.transactions, params.account.id, params.linked);
 
-  for (const [i, line] of params.lines.entries()) {
-    const id = ids.get(line.index);
+  for (const { index, actions } of planned) {
+    const id = ids.get(index);
     if (!id) continue;
     try {
-      const actions = planRuleActions({
-        line,
-        hasSuggestion: params.matches[i]?.status !== 'unmatched' || sums.has(line.index),
-        rules,
-        account: params.account,
-        accounts: params.accounts,
-        categories: params.categories,
-      });
-      if (!actions) continue;
+      if (!actions) throw new Error('regra inaplicável');
       await resolveStatementLine(id, actions);
       out.byRule += 1;
     } catch {
@@ -307,6 +298,18 @@ async function applyRules(params: {
     }
   }
   return out;
+}
+
+/** Spec 009: ao terminar a importação por API, as regras do titular valem para as linhas que sobraram. */
+export async function applyStatementRules(params: {
+  importId: string;
+  account: FinancialAccount;
+  accounts: readonly FinancialAccount[];
+  categories: readonly Category[];
+  transactions: readonly Transaction[];
+}): Promise<{ byRule: number; ruleFailures: number }> {
+  const [stored, linked] = await Promise.all([fetchAccountLines(params.account.id), fetchLinkedTransactionIds(params.account.id)]);
+  return applyRules({ ...params, lines: ruleCandidates(stored, params.importId), linked });
 }
 
 export async function fetchStatementRules(): Promise<StatementRule[]> {

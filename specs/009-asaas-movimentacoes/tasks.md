@@ -75,3 +75,11 @@ A conta ligada à conexão Asaas (CTA_03) tem data de início 2026-11-27, 40 lan
 - O estorno sugerido aparece só quando há receita da cobrança, não há estorno lançado e nenhum outro lançamento casa; a despesa nasce sem categoria, como no webhook.
 - CPF e CNPJ na descrição do extrato são mascarados na leitura (CA12).
 - A 7.5 é reconhecida pelo código e pelo grupo de movimentação financeira.
+
+### Ensaio com a conta real antes de publicar (2026-12-25)
+Só `GET` no Asaas e `SELECT` no Supabase, com gravação em memória; saída só com contagens. Período 2026-11-01 a 2026-12-25.
+- 103 linhas novas, 76 resolvidas sozinhas, 27 do cartão de débito a classificar, 112 anteriores à data de início, 0 erros.
+- As 14 linhas de recebimento ligaram-se a receitas que já existiam (nenhuma receita nova); as taxas de cobrança, idem.
+- O saldo do Asaas na véspera é igual ao saldo inicial da conta; véspera + linhas = último saldo.
+- A única diferença de saldo: 2 lançamentos (receita e taxa, 2026-12-04) criados pelo botão "Testar" da conexão (`pay_test_…`, inexistente no Asaas). Apagar depende de confirmação do usuário.
+- As leituras de `SupabaseStatementStore` funcionam no banco real. A categoria 7.5 ainda não existe na empresa (será criada na primeira importação).

@@ -15,7 +15,7 @@ import { SupabaseTransactionStore } from './supabaseTransactionStore.ts';
 /** Implementações Supabase (service role) das dependências da importação. Toda consulta filtra por `tenant_id`. */
 
 const RUN_COLUMNS =
-  'id, tenant_id, connection_id, provider, company_id, account_id, period_start, period_end, status, phase, cursor, customers, ' +
+  'id, tenant_id, connection_id, provider, company_id, account_id, period_start, period_end, status, phase, kind, import_id, cursor, customers, ' +
   'count_created, count_updated, count_ignored, count_marked_apart, count_failed, errors, last_error, started_at, finished_at';
 
 export class SupabaseRunStore implements RunStore {
@@ -66,7 +66,7 @@ export class SupabaseRunStore implements RunStore {
     // Lista explícita de colunas atualizáveis
     const columns: Record<string, unknown> = {};
     for (const key of [
-      'status', 'phase', 'cursor', 'customers', 'count_created', 'count_updated', 'count_ignored',
+      'status', 'phase', 'import_id', 'cursor', 'customers', 'count_created', 'count_updated', 'count_ignored',
       'count_marked_apart', 'count_failed', 'errors', 'last_error', 'finished_at',
     ] as const) {
       if (patch[key] !== undefined) columns[key] = patch[key];

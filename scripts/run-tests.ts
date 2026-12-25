@@ -41,6 +41,8 @@ import { runStatementMapperTests } from '../server/__tests__/statementMapper.tes
 
 import { runStatementClientTests } from '../server/__tests__/statementClient.test.ts';
 
+import { runStatementRunnerTests } from '../server/__tests__/statementRunner.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -80,6 +82,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Pessoal fora do MCP e dos avisos (spec 012)', runPersonalSeparationTests],
   ['Extrato do Asaas · tipos de movimentação (spec 009)', runStatementMapperTests],
   ['Extrato do Asaas · consultas (spec 009)', runStatementClientTests],
+  ['Extrato do Asaas · importação (spec 009)', runStatementRunnerTests],
 ];
 
 let failures = 0;

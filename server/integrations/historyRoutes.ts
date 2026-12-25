@@ -3,6 +3,7 @@ import { getAuthUser, requireUser } from '../authMiddleware.ts';
 import { getSupabaseAdmin, isServerSupabaseConfigured } from '../supabaseAdmin.ts';
 import { HistoryRunError } from './history/historyRunner.ts';
 import { createDefaultHistoryDeps, decryptConnectionApiKey } from './history/historyStores.ts';
+import { createStatementDeps } from './history/statementStore.ts';
 import {
   cancelHistoryImport,
   getHistoryImport,
@@ -14,12 +15,16 @@ import {
 import { isCredentialsKeyConfigured } from './routeHelpers.ts';
 import type { IntegrationConnectionRow } from './webhooks/webhookCore.ts';
 
-/** Rotas autenticadas (JWT aal2) da importação de histórico por API — spec 004. O tenant vem sempre do JWT. */
+/**
+ * Rotas autenticadas (JWT aal2) da importação por API: cobranças (spec 004) e, no Asaas, o extrato da conta
+ * (spec 009, `kind: 'statement'` no início). O tenant vem sempre do JWT.
+ */
 
 function buildServiceDeps(): HistoryServiceDeps {
   const base = createDefaultHistoryDeps();
   return {
     ...base,
+    statement: createStatementDeps(base),
     loadConnection: async (tenantId, connectionId) => {
       const { data, error } = await getSupabaseAdmin()
         .from('integration_connections')

@@ -17,10 +17,10 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. A conta Asaas é rea
 ## Parte 2 — Importação no servidor (testes antes, com respostas fictícias)
 - [x] T04 — `asaasStatementMapper.ts`: tipo do Asaas → tipo da 008 e ação, por lista explícita. **Pronto quando:** cada linha da tabela do plano tem teste; tipo desconhecido e sinal inesperado vão para a fila como o plano diz. (CA6, CA7, CA8)
 - [x] T05 — `AsaasClient`: extrato, cobrança e cliente, só `GET`, descartando documentos e dados pessoais além do nome. **Pronto quando:** testes de paginação, chave recusada e permissão negada passam. (CA1, CA11, CA12)
-- [ ] T06 — `statementRunner.ts` e `statementStore.ts`, parte 1: gravar as linhas (janelas, data de início, `line_key`, favorecido tirado da descrição, saldo e saldo na véspera) e retomar. **Pronto quando:** contagem e somas batem com o exemplo; reimportar e período sobreposto dão 0 linhas; falha no meio retoma; log e erros sem nomes nem textos. (CA1, CA2, CA10, CA11, CA12)
-- [ ] T07 — Parte 2: cobranças e taxas, com a taxa no valor da linha do extrato (`upsertPayment` + ligação), lançamento manual parecido, cobrança em outra conta, cancelada ou com valor diferente. **Pronto quando:** webhook e histórico antes ou depois não duplicam e cada taxa aparece uma vez. (CA3, CA4, CA5)
-- [ ] T08 — Parte 3: tarifas, antecipações (categoria 7.5 criada quando faltar, taxa em 8.2) e referência de cobrança nos estornos. **Pronto quando:** no exemplo completo, com a fila resolvida, o saldo fecha e a DRE tem a receita uma vez, as taxas e a taxa de antecipação. (CA5, CA6, CA9)
-- [ ] T09 — Rotas e serviço: `kind` em `history/start`, `step` escolhe o executor, `PublicRun` com `kind` e `import_id`; conferir o backup. **Pronto quando:** `statement` fora do Asaas é recusado, há uma execução ativa por conexão e a importação de cobranças segue igual. (CA11)
+- [x] T06 — `statementRunner.ts` e `statementStore.ts`, parte 1: gravar as linhas (janelas, data de início, `line_key`, favorecido tirado da descrição, saldo e saldo na véspera) e retomar. **Pronto quando:** contagem e somas batem com o exemplo; reimportar e período sobreposto dão 0 linhas; falha no meio retoma; log e erros sem nomes nem textos. (CA1, CA2, CA10, CA11, CA12)
+- [x] T07 — Parte 2: cobranças e taxas, com a taxa no valor da linha do extrato (`upsertPayment` + ligação), lançamento manual parecido, cobrança em outra conta, cancelada ou com valor diferente. **Pronto quando:** webhook e histórico antes ou depois não duplicam e cada taxa aparece uma vez. (CA3, CA4, CA5)
+- [x] T08 — Parte 3: tarifas, antecipações (categoria 7.5 criada quando faltar, taxa em 8.2) e referência de cobrança nos estornos. **Pronto quando:** no exemplo completo, com a fila resolvida, o saldo fecha e a DRE tem a receita uma vez, as taxas e a taxa de antecipação. (CA5, CA6, CA9)
+- [x] T09 — Rotas e serviço: `kind` em `history/start`, `step` escolhe o executor, `PublicRun` com `kind` e `import_id`; conferir o backup. **Pronto quando:** `statement` fora do Asaas é recusado, há uma execução ativa por conexão e a importação de cobranças segue igual. (CA11)
 
 ## Parte 3 — Telas
 - [ ] T10 — Ação "Importar movimentações" na conexão Asaas, com progresso, cancelar, retomar e resumo (novas, já importadas, resolvidas, a classificar, ignoradas). **Pronto quando:** funciona no ambiente local com o executor de exemplo ou em teste, e a importação de cobranças não muda. (CA1, CA11)
@@ -59,3 +59,9 @@ Só `GET`; nada gravado; o script temporário foi apagado.
 ### T03 — 0012 aplicada no Supabase (2026-12-25)
 SQL Editor, com autorização do usuário; hash do editor igual ao do arquivo. Colunas, CHECK, função e permissões conferidos por consulta de leitura; a Conciliação do cfo abre e lista as linhas.
 A conta ligada à conexão Asaas (CTA_03) tem data de início 2026-11-27, 40 lançamentos com chave `asaas` e um CSV de janeiro todo ignorado (sem sobreposição com a API a partir da data de início).
+
+### T06–T09 — importação no servidor (2026-12-25)
+- Uma página de 25 linhas por passo; retomada pelo cursor; linha de outra importação (ou reaberta pelo titular) não é resolvida de novo.
+- O teste achou um caso de duplicidade: a linha da taxa criava a receita mesmo havendo um lançamento manual igual. A proteção passou para `ensureCharge` e vale pelos dois caminhos.
+- `statementStore.ts` não é coberto por teste automatizado (os testes usam o armazenamento em memória); a função do banco é coberta por `0012_test.sql`.
+- Backup: exporta as tabelas com `select *`, então as colunas novas entram sem mudança.

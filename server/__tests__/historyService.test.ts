@@ -14,6 +14,8 @@ import { presentConnection } from '../integrations/webhookRoutes.ts';
 import type { IntegrationConnectionRow } from '../integrations/webhooks/webhookCore.ts';
 import { loadFixture } from './history.test.ts';
 import { MemoryEventLog, MemoryRunStore } from './helpers/memoryRuns.ts';
+import { MemoryStatementStore } from './helpers/memoryStatement.ts';
+import type { StatementDeps } from '../integrations/history/statementRunner.ts';
 import { MemoryTransactionStore } from './helpers/memoryStore.ts';
 
 type Obj = Record<string, unknown>;
@@ -61,9 +63,27 @@ function fakeSource(seen: { keys: string[] }): HistorySource {
 
 async function makeService(connection: IntegrationConnectionRow | null, seenKeys: string[] = []) {
   const runs = new MemoryRunStore();
+  const txStore = new MemoryTransactionStore();
+  const statements = new MemoryStatementStore(txStore);
+  statements.accounts.set('acc-a', { id: 'acc-a', company_id: 'comp-1', opening_balance_date: null });
+  const statement: StatementDeps = {
+    runs,
+    txStore,
+    statements,
+    createStatementSource: () => ({
+      listStatement: async () => ({ items: [], hasMore: false }),
+      getPayment: async () => ({}),
+      getCustomerName: async () => null,
+    }),
+    loadCatalog: async () => ({ categories: [], products: [] }),
+    audit: async () => undefined,
+    now: () => NOW,
+    hash: (text) => `sha:${text}`,
+  };
   const deps: HistoryServiceDeps = {
     runs,
-    txStore: new MemoryTransactionStore(),
+    statement,
+    txStore,
     events: new MemoryEventLog(),
     loadCatalog: async () => ({ categories: [], products: [] }),
     getAccount: async (tenantId, id) => (tenantId === T && id === 'acc-a' ? { id, company_id: 'comp-1' } : null),
@@ -80,7 +100,7 @@ async function makeService(connection: IntegrationConnectionRow | null, seenKeys
       return all.length ? JSON.parse(JSON.stringify(all[all.length - 1])) : null;
     },
   };
-  return { deps, runs };
+  return { deps, runs, statements };
 }
 
 function withCredentialsKeySync<T2>(fn: () => T2): T2 {
@@ -97,6 +117,25 @@ function withCredentialsKeySync<T2>(fn: () => T2): T2 {
 const body = { account_id: 'acc-a', period_start: '2026-01-01', period_end: '2026-02-28' };
 
 const cases: TestCase[] = [
+  ['tipo da execução escolhe o executor: extrato só quando pedido; tipo desconhecido é recusado (spec 009)', async () => {
+    const connection = connectionRow({ credentials_encrypted: await sealedKey(API_KEY) });
+    const { deps, statements } = await makeService(connection);
+    let invalid = 0;
+    try {
+      await startHistoryImport(deps, { tenantId: T, connectionId: 'conn-1', body: { ...body, kind: 'outro' } });
+    } catch {
+      invalid += 1;
+    }
+    assertEqual(invalid, 1, 'tipo inválido');
+    let run = await startHistoryImport(deps, { tenantId: T, connectionId: 'conn-1', body: { ...body, kind: 'statement' } });
+    assertEqual(run.kind, 'statement', 'tipo');
+    assert(!!run.import_id, 'extrato criado');
+    for (let i = 0; i < 10 && run.status === 'running'; i += 1) run = await stepHistoryImport(deps, { tenantId: T, runId: run.id });
+    assertEqual(run.status, 'completed', 'concluiu');
+    assertEqual(statements.imports.length, 1, 'um extrato');
+    const payments = await startHistoryImport(deps, { tenantId: T, connectionId: 'conn-1', body });
+    assertEqual(payments.kind, 'payments', 'padrão');
+  }],
   ['conexão devolvida ao navegador: só api_key_configured; nenhum campo cifrado nem a chave (CA1)', async () => {
     const sealed = await sealedKey(API_KEY);
     assert(sealed.startsWith('v1:') && !sealed.includes(API_KEY) && !sealed.includes('CHAVE_SECRETA'), 'chave cifrada no formato v1');

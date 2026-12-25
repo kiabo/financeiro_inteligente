@@ -8,6 +8,7 @@ import {
   type HistoryDeps,
   type PublicRun,
 } from './historyRunner.ts';
+import { startStatementRun, stepStatementRun, type StatementDeps } from './statementRunner.ts';
 import type { IntegrationConnectionRow } from '../webhooks/webhookCore.ts';
 
 /**
@@ -19,6 +20,8 @@ export interface HistoryServiceDeps extends HistoryDeps {
   loadConnection(tenantId: string, connectionId: string): Promise<IntegrationConnectionRow | null>;
   getApiKey(connection: IntegrationConnectionRow): string | null;
   findLatest(tenantId: string, connectionId: string): Promise<import('./historyRunner.ts').RunRecord | null>;
+  /** Dependências da importação do extrato (spec 009) */
+  statement: StatementDeps;
 }
 
 async function requireConnection(deps: HistoryServiceDeps, tenantId: string, connectionId: string): Promise<IntegrationConnectionRow> {
@@ -33,21 +36,25 @@ export async function startHistoryImport(
 ): Promise<PublicRun> {
   const connection = await requireConnection(deps, params.tenantId, params.connectionId);
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  return startRun(deps, {
+  const kind = text(params.body.kind) || 'payments';
+  if (kind !== 'payments' && kind !== 'statement') throw new HistoryRunError('Tipo de importação inválido.', 400);
+  const input = {
     tenantId: params.tenantId,
     connection,
     apiKey: deps.getApiKey(connection),
     accountId: text(params.body.account_id),
     start: text(params.body.period_start),
     end: text(params.body.period_end),
-  });
+  };
+  return kind === 'statement' ? startStatementRun(deps.statement, input) : startRun(deps, input);
 }
 
 export async function stepHistoryImport(deps: HistoryServiceDeps, params: { tenantId: string; runId: string }): Promise<PublicRun> {
   const run = await deps.runs.get(params.tenantId, params.runId);
   if (!run) throw new HistoryRunError('Importação não encontrada.', 404);
   const connection = await requireConnection(deps, params.tenantId, run.connection_id);
-  return stepRun(deps, { tenantId: params.tenantId, runId: params.runId, connection, apiKey: deps.getApiKey(connection) });
+  const input = { tenantId: params.tenantId, runId: params.runId, connection, apiKey: deps.getApiKey(connection) };
+  return run.kind === 'statement' ? stepStatementRun(deps.statement, input) : stepRun(deps, input);
 }
 
 export const getHistoryImport = (deps: HistoryServiceDeps, params: { tenantId: string; runId: string }) => getRun(deps, params);

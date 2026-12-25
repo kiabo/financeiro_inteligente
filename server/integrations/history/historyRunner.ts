@@ -31,6 +31,8 @@ import {
 type Obj = Record<string, unknown>;
 
 export type RunStatus = 'running' | 'completed' | 'failed' | 'canceled';
+/** Cobranças (spec 004) ou extrato da conta (spec 009) */
+export type RunKind = 'payments' | 'statement';
 
 export interface RunCursor {
   /** Índice da janela mensal em andamento */
@@ -41,6 +43,8 @@ export interface RunCursor {
   customersOffset: number;
   /** Mercado Pago: id da conta dona do token, para separar recebimentos de compras */
   providerAccountId?: string;
+  /** Extrato: o saldo na véspera da data de início já foi gravado */
+  openingSet?: boolean;
 }
 
 export interface RunError {
@@ -59,6 +63,9 @@ export interface RunRecord {
   period_end: string;
   status: RunStatus;
   phase: 'customers' | 'payments';
+  kind: RunKind;
+  /** Extrato: a importação (bank_statement_imports) desta execução */
+  import_id: string | null;
   cursor: RunCursor;
   /** id do cliente → nome (Asaas); fica só no servidor */
   customers: Record<string, string>;
@@ -83,6 +90,8 @@ export interface PublicRun {
   period_end: string;
   status: RunStatus;
   phase: 'customers' | 'payments';
+  kind: RunKind;
+  import_id: string | null;
   window_index: number;
   window_total: number;
   counts: { created: number; updated: number; ignored: number; marked_apart: number; failed: number };
@@ -188,6 +197,8 @@ export function toPublicRun(run: RunRecord): PublicRun {
     period_end: run.period_end,
     status: run.status,
     phase: run.phase,
+    kind: run.kind,
+    import_id: run.import_id,
     window_index: Math.min(run.cursor.window, Math.max(0, buildMonthlyWindows(run.period_start, run.period_end).length - 1)),
     window_total: buildMonthlyWindows(run.period_start, run.period_end).length,
     counts: {
@@ -262,6 +273,8 @@ export async function startRun(
     period_end: period.end,
     status: 'running',
     phase: connection.provider === 'asaas' ? 'customers' : 'payments',
+    kind: 'payments',
+    import_id: null,
     cursor: { window: 0, offset: 0, customersOffset: 0, ...(providerAccountId ? { providerAccountId } : {}) },
     customers: {},
     count_created: 0,
@@ -308,14 +321,7 @@ export async function stepRun(
   if (run.status === 'completed' || run.status === 'canceled') return toPublicRun(run);
   if (!params.apiKey) throw new HistoryRunError('Configure a chave de API desta conexão para continuar.', 400);
 
-  // Retomar: uma execução `failed` volta a `running` (a chave é relida a cada passo, então pode ter sido trocada)
-  if (run.status === 'failed') {
-    const active = await deps.runs.findRunning(tenantId, run.connection_id);
-    if (active && active.id !== run.id) {
-      throw new HistoryRunError('Já existe outra importação em andamento nesta conexão.', 409, toPublicRun(active));
-    }
-    run = await deps.runs.update(tenantId, run.id, { status: 'running', last_error: null });
-  }
+  run = await resumeRun(deps, run);
 
   const windows = buildMonthlyWindows(run.period_start, run.period_end);
   const source = deps.createSource(run.provider, params.apiKey);
@@ -343,7 +349,7 @@ export async function stepRun(
 
     // ---- Fase 2: pagamentos, uma página por passo
     const window = windows[run.cursor.window];
-    if (!window) return toPublicRun(await finish(deps, run));
+    if (!window) return toPublicRun(await finishRun(deps, run));
 
     // Mercado Pago: sem o id da conta não dá para separar recebimentos de compras — não importa nada às cegas
     let providerAccountId = run.cursor.providerAccountId ?? '';
@@ -425,7 +431,7 @@ export async function stepRun(
       count_failed: run.count_failed + counts.failed,
       errors,
     });
-    if (cursor.window >= windows.length) run = await finish(deps, run);
+    if (cursor.window >= windows.length) run = await finishRun(deps, run);
     return toPublicRun(run);
   } catch (err) {
     if (err instanceof ProviderError) {
@@ -437,10 +443,21 @@ export async function stepRun(
   }
 }
 
-async function finish(deps: HistoryDeps, run: RunRecord): Promise<RunRecord> {
+/** Retomar: uma execução `failed` volta a `running` (a chave é relida a cada passo, então pode ter sido trocada). */
+export async function resumeRun(deps: Pick<HistoryDeps, 'runs'>, run: RunRecord): Promise<RunRecord> {
+  if (run.status !== 'failed') return run;
+  const active = await deps.runs.findRunning(run.tenant_id, run.connection_id);
+  if (active && active.id !== run.id) {
+    throw new HistoryRunError('Já existe outra importação em andamento nesta conexão.', 409, toPublicRun(active));
+  }
+  return deps.runs.update(run.tenant_id, run.id, { status: 'running', last_error: null });
+}
+
+export async function finishRun(deps: Pick<HistoryDeps, 'runs' | 'audit' | 'now'>, run: RunRecord): Promise<RunRecord> {
   const done = await deps.runs.update(run.tenant_id, run.id, { status: 'completed', finished_at: deps.now().toISOString(), last_error: null });
   await deps.audit(run.tenant_id, 'integration.history_imported', run.connection_id, {
     provider: run.provider,
+    kind: run.kind,
     period_start: run.period_start,
     period_end: run.period_end,
     created: done.count_created,

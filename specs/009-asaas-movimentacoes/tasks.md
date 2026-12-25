@@ -11,7 +11,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. A conta Asaas é rea
 
 ## Parte 1 — Conferir o Asaas e preparar o banco
 - [x] T01 — **(usuário: autorizar)** Consulta de leitura ao extrato da conta real (e a um boleto, uma transferência e uma cobrança) para confirmar ordem das linhas, datas inclusivas, sinal de `value` por tipo, `balance` e alcance no passado. **Pronto quando:** as respostas estão nas notas abaixo, só com tipos, sinais e datas (sem nomes, valores ou documentos); diferença em relação ao plano → parar e atualizar o plano. (CA1, CA11)
-- [ ] T02 — `supabase/migrations/0012_extrato_asaas.sql` (colunas em `import_runs`, `bank_statement_imports` e `reconciliation_items`; formato `api`; `resolve_statement_line` com chave externa e `GRANT` a `service_role`; rollback comentado) e `supabase/tests/0012_test.sql`. **Pronto quando:** roda duas vezes num Postgres descartável; os testes passam, incluindo decisão sem os campos novos, chave externa repetida recusada e isolamento entre dois logins. (CA2, CA3)
+- [x] T02 — `supabase/migrations/0012_extrato_asaas.sql` (colunas em `import_runs`, `bank_statement_imports` e `reconciliation_items`; formato `api`; `resolve_statement_line` com chave externa e `GRANT` a `service_role`; rollback comentado) e `supabase/tests/0012_test.sql`. **Pronto quando:** roda duas vezes num Postgres descartável; os testes passam, incluindo decisão sem os campos novos, chave externa repetida recusada e isolamento entre dois logins. (CA2, CA3)
 - [ ] T03 — **(usuário: autorizar)** Aplicar a `0012` no Supabase. **Pronto quando:** colunas e função conferidas por consulta de leitura, e a conciliação do cfo atual segue funcionando.
 
 ## Parte 2 — Importação no servidor (testes antes, com respostas fictícias)
@@ -19,14 +19,14 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. A conta Asaas é rea
 - [ ] T05 — `AsaasClient`: extrato, cobrança e cliente, só `GET`, descartando documentos e dados pessoais além do nome. **Pronto quando:** testes de paginação, chave recusada e permissão negada passam. (CA1, CA11, CA12)
 - [ ] T06 — `statementRunner.ts` e `statementStore.ts`, parte 1: gravar as linhas (janelas, data de início, `line_key`, favorecido tirado da descrição, saldo e saldo na véspera) e retomar. **Pronto quando:** contagem e somas batem com o exemplo; reimportar e período sobreposto dão 0 linhas; falha no meio retoma; log e erros sem nomes nem textos. (CA1, CA2, CA10, CA11, CA12)
 - [ ] T07 — Parte 2: cobranças e taxas, com a taxa no valor da linha do extrato (`upsertPayment` + ligação), lançamento manual parecido, cobrança em outra conta, cancelada ou com valor diferente. **Pronto quando:** webhook e histórico antes ou depois não duplicam e cada taxa aparece uma vez. (CA3, CA4, CA5)
-- [ ] T08 — Parte 3: tarifas, antecipações (categoria 7.4 criada quando faltar, taxa em 8.2) e referência de cobrança nos estornos. **Pronto quando:** no exemplo completo, com a fila resolvida, o saldo fecha e a DRE tem a receita uma vez, as taxas e a taxa de antecipação. (CA5, CA6, CA9)
+- [ ] T08 — Parte 3: tarifas, antecipações (categoria 7.5 criada quando faltar, taxa em 8.2) e referência de cobrança nos estornos. **Pronto quando:** no exemplo completo, com a fila resolvida, o saldo fecha e a DRE tem a receita uma vez, as taxas e a taxa de antecipação. (CA5, CA6, CA9)
 - [ ] T09 — Rotas e serviço: `kind` em `history/start`, `step` escolhe o executor, `PublicRun` com `kind` e `import_id`; conferir o backup. **Pronto quando:** `statement` fora do Asaas é recusado, há uma execução ativa por conexão e a importação de cobranças segue igual. (CA11)
 
 ## Parte 3 — Telas
 - [ ] T10 — Ação "Importar movimentações" na conexão Asaas, com progresso, cancelar, retomar e resumo (novas, já importadas, resolvidas, a classificar, ignoradas). **Pronto quando:** funciona no ambiente local com o executor de exemplo ou em teste, e a importação de cobranças não muda. (CA1, CA11)
 - [ ] T11 — Regras do titular aplicadas ao terminar (extrair de `importStatement`). Teste antes. **Pronto quando:** uma transferência com regra salva é resolvida sozinha e a importação por arquivo segue igual. (CA7)
 - [ ] T12 — Conciliação: favorecido na linha e no lançamento criado, estorno pré-preenchido, saldo do Asaas na véspera. Teste antes para as ações. **Pronto quando:** confirmar um estorno grava a chave da cobrança e um webhook depois não duplica. (CA7, CA9)
-- [ ] T13 — Categoria 7.4 nas empresas: fora do Resultado, com a baixa abatendo das Entradas; teste de privacidade (contexto de IA sem favorecido nem textos das linhas); `docs/architecture.md`. **Pronto quando:** testes verdes; uma venda antecipada aparece uma vez em Entradas e não altera o Resultado. (CA6, CA12)
+- [ ] T13 — Categoria 7.5 nas empresas: fora do Resultado, com a baixa abatendo das Entradas; teste de privacidade (contexto de IA sem favorecido nem textos das linhas); `docs/architecture.md`. **Pronto quando:** testes verdes; uma venda antecipada aparece uma vez em Entradas e não altera o Resultado. (CA6, CA12)
 
 ## Parte 4 — Publicar e verificar
 - [ ] T14 — Publicar (`dev` → `main`). **Pronto quando:** deploy com sucesso e a tela de Integrações e a Conciliação abrem no cfo.
@@ -49,3 +49,9 @@ Só `GET`; nada gravado; o script temporário foi apagado.
 - **Descrições:** as de transferência trazem o favorecido depois de "para".
 - **Taxa:** em cobrança antecipada `netValue` = `value`, apesar da `PAYMENT_FEE` no extrato (plano ajustado).
 - **Antecipação:** presente em quase toda cobrança; a baixa costuma cair no dia do recebimento (139 de 141 dias).
+
+### T02 — migration 0012 (2026-12-25)
+- Testada em Postgres 17 descartável, aplicada duas vezes. Com ela aplicada: 20 verificações da 0010, 28 da 0011 e 23 da 0012.
+- O código 7.4 já é "Aporte e Empréstimo do Titular" (0011): a antecipação usa **7.5**.
+- `resolve_statement_line` parte da versão da 0011, não da 0010.
+- Excluir empresa ou conta com execução de extrato funciona (coberto no teste).

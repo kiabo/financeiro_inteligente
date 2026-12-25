@@ -35,10 +35,10 @@ e a visão de todas as empresas soma tudo: um cadastro "pessoal" entraria na DRE
 7. O CFO virtual do próprio sistema pode analisar o Pessoal, com os mesmos tokens analíticos, em análise separada da das empresas. CPF e nomes nunca vão à IA.
 
 ## Critérios de aceite
-- [ ] CA1: criar o perfil Pessoal com CPF válido, com contas e categorias de pessoa física.
-- [ ] CA2: lançamentos pessoais não alteram DRE, totais, fluxo nem saúde financeira das empresas, inclusive na visão de todas as empresas.
+- [x] CA1: criar o perfil Pessoal com CPF válido, com contas e categorias de pessoa física.
+- [x] CA2: lançamentos pessoais não alteram DRE, totais, fluxo nem saúde financeira das empresas, inclusive na visão de todas as empresas.
 - [ ] CA3: cada linha da tabela produz os dois lados com uma única declaração; excluir ou corrigir não deixa um lado sobrando.
-- [ ] CA4: importar o extrato dos dois lados não duplica a movimentação entre eles.
+- [x] CA4: importar o extrato dos dois lados não duplica a movimentação entre eles.
 - [ ] CA5: nenhum dado do Pessoal aparece em e-mail, WhatsApp ou MCP.
 - [ ] CA6: o CFO virtual analisa o Pessoal sem receber CPF nem nomes, e não o mistura nas análises das empresas.
 
@@ -77,3 +77,17 @@ a visão Empresas segue com os dados de antes, a Conciliação abre, e a visão 
 | CA4 | pendente | teste automático; a importação de extrato não existe na demonstração local |
 | CA5 | pendente | testes de MCP, agenda, alerta e resumo semanal |
 | CA6 | pendente | teste do contexto enviado à IA; nenhuma análise real foi pedida |
+
+### 2026-12-25: verificação no cfo (perfil Pessoal criado pelo usuário)
+`tsc`, 291 testes e build passaram. Dados de teste marcados "ZZ Teste", ainda **não apagados**.
+
+| CA | Resultado | Evidência no cfo |
+|---|---|---|
+| CA1 | ok | perfil `PES_01` com 3 contas (`CTA_14` a `CTA_16`) e categorias de pessoa física |
+| CA2 | ok | após despesa pessoal de R$ 1,11, saldo, projetado e DRE das empresas idênticos; após os movimentos, a DRE deu R$ 1.079,85, o calculado só com as pontas da empresa |
+| CA3 | parcial | os 8 tipos da tabela declarados uma vez, com os dois lados e saldos como o calculado; correção de data refletiu na outra ponta. Falta a exclusão |
+| CA4 | ok | extratos fictícios dos dois lados: linhas reconhecidas como exatas, um movimento declarado pela própria linha, nada duplicado (Pessoal 11, empresa 10 lançamentos) |
+| CA5 | parcial | MCP real só devolve a empresa, inclusive com despesa pessoal em aberto. Falta conferir um envio real de e-mail/WhatsApp |
+| CA6 | pendente | contexto auditado na tela só tem `PES_01` e `CTA_14` a `CTA_16`, sem nome, CPF, banco ou empresa. A análise não rodou: 4 respostas 503 do provedor de IA |
+
+**Defeito encontrado:** trocar entre Empresas e Pessoal com a Conciliação aberta mantém a conta do outro lado: o seletor mostra uma conta pessoal e a lista traz as linhas da empresa. Recarregar a página contorna. Ver T18.

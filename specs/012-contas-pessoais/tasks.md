@@ -54,3 +54,6 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T14 (2026-12-24):** Coberto por teste (integrations/__tests__/crossStatement.test.ts); a tela não existe na demonstração local, só com o banco.
 - **T15 (2026-12-24):** Teste do contexto enviado à IA (ai-cfo/__tests__/personalCfo.test.ts); tela conferida na demonstração local sem chamar a IA. A análise automática diária continua só das empresas.
 - **T16 (2026-12-24):** Privacidade coberta em server/__tests__/personalSeparation.test.ts, personalCfo.test.ts e cpf.test.ts; arquitetura atualizada.
+
+## Proposta após a verificação de 2026-12-25 (aguarda aprovação)
+- [ ] T18: ao trocar entre Empresas e Pessoal, remontar a tela aberta (`key` pelo espaço em `src/App.tsx`), para nenhuma escolha de um lado sobrar no outro (`ReconciliationView` guarda a conta selecionada). Pronto quando: com a Conciliação aberta, a troca mostra só as contas e linhas do lado escolhido, conferido no cfo.

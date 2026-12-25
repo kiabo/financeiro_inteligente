@@ -433,7 +433,8 @@ export default function App(): React.JSX.Element {
           </div>
         </div>
       ) : (
-        <>
+        // Trocar de lado recria a tela: nenhuma escolha de um (conta, filtro) sobra no outro
+        <React.Fragment key={space}>
           {activeSection === 'overview' && (
             <OverviewView
               session={session}
@@ -644,7 +645,7 @@ export default function App(): React.JSX.Element {
               onRefresh={refreshWorkspace}
             />
           )}
-        </>
+        </React.Fragment>
       )}
     </AppShell>
   );

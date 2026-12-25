@@ -1,0 +1,51 @@
+# Tasks 009 — Asaas: movimentações da conta
+
+- **Status:** em-andamento
+- **Plan:** `specs/009-asaas-movimentacoes/plan.md` (aprovado em 2026-12-25)
+- **Branch:** `feat/009-asaas-movimentacoes` (sai da `dev` atualizada)
+- **Aprovado em:** 2026-12-25
+
+Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(009): descrição (T01)`.
+Antes de cada commit: `npx tsc --noEmit && npm test && npm run build`.
+Tarefas marcadas **(usuário)** dependem de uma ação sua. A conta Asaas é real: **só consultas** (`GET`).
+
+## Parte 1 — Conferir o Asaas e preparar o banco
+- [x] T01 — **(usuário: autorizar)** Consulta de leitura ao extrato da conta real (e a um boleto, uma transferência e uma cobrança) para confirmar ordem das linhas, datas inclusivas, sinal de `value` por tipo, `balance` e alcance no passado. **Pronto quando:** as respostas estão nas notas abaixo, só com tipos, sinais e datas (sem nomes, valores ou documentos); diferença em relação ao plano → parar e atualizar o plano. (CA1, CA11)
+- [ ] T02 — `supabase/migrations/0012_extrato_asaas.sql` (colunas em `import_runs`, `bank_statement_imports` e `reconciliation_items`; formato `api`; `resolve_statement_line` com chave externa e `GRANT` a `service_role`; rollback comentado) e `supabase/tests/0012_test.sql`. **Pronto quando:** roda duas vezes num Postgres descartável; os testes passam, incluindo decisão sem os campos novos, chave externa repetida recusada e isolamento entre dois logins. (CA2, CA3)
+- [ ] T03 — **(usuário: autorizar)** Aplicar a `0012` no Supabase. **Pronto quando:** colunas e função conferidas por consulta de leitura, e a conciliação do cfo atual segue funcionando.
+
+## Parte 2 — Importação no servidor (testes antes, com respostas fictícias)
+- [ ] T04 — `asaasStatementMapper.ts`: tipo do Asaas → tipo da 008 e ação, por lista explícita. **Pronto quando:** cada linha da tabela do plano tem teste; tipo desconhecido e sinal inesperado vão para a fila como o plano diz. (CA6, CA7, CA8)
+- [ ] T05 — `AsaasClient`: extrato, cobrança e cliente, só `GET`, descartando documentos e dados pessoais além do nome. **Pronto quando:** testes de paginação, chave recusada e permissão negada passam. (CA1, CA11, CA12)
+- [ ] T06 — `statementRunner.ts` e `statementStore.ts`, parte 1: gravar as linhas (janelas, data de início, `line_key`, favorecido tirado da descrição, saldo e saldo na véspera) e retomar. **Pronto quando:** contagem e somas batem com o exemplo; reimportar e período sobreposto dão 0 linhas; falha no meio retoma; log e erros sem nomes nem textos. (CA1, CA2, CA10, CA11, CA12)
+- [ ] T07 — Parte 2: cobranças e taxas, com a taxa no valor da linha do extrato (`upsertPayment` + ligação), lançamento manual parecido, cobrança em outra conta, cancelada ou com valor diferente. **Pronto quando:** webhook e histórico antes ou depois não duplicam e cada taxa aparece uma vez. (CA3, CA4, CA5)
+- [ ] T08 — Parte 3: tarifas, antecipações (categoria 7.4 criada quando faltar, taxa em 8.2) e referência de cobrança nos estornos. **Pronto quando:** no exemplo completo, com a fila resolvida, o saldo fecha e a DRE tem a receita uma vez, as taxas e a taxa de antecipação. (CA5, CA6, CA9)
+- [ ] T09 — Rotas e serviço: `kind` em `history/start`, `step` escolhe o executor, `PublicRun` com `kind` e `import_id`; conferir o backup. **Pronto quando:** `statement` fora do Asaas é recusado, há uma execução ativa por conexão e a importação de cobranças segue igual. (CA11)
+
+## Parte 3 — Telas
+- [ ] T10 — Ação "Importar movimentações" na conexão Asaas, com progresso, cancelar, retomar e resumo (novas, já importadas, resolvidas, a classificar, ignoradas). **Pronto quando:** funciona no ambiente local com o executor de exemplo ou em teste, e a importação de cobranças não muda. (CA1, CA11)
+- [ ] T11 — Regras do titular aplicadas ao terminar (extrair de `importStatement`). Teste antes. **Pronto quando:** uma transferência com regra salva é resolvida sozinha e a importação por arquivo segue igual. (CA7)
+- [ ] T12 — Conciliação: favorecido na linha e no lançamento criado, estorno pré-preenchido, saldo do Asaas na véspera. Teste antes para as ações. **Pronto quando:** confirmar um estorno grava a chave da cobrança e um webhook depois não duplica. (CA7, CA9)
+- [ ] T13 — Categoria 7.4 nas empresas: fora do Resultado, com a baixa abatendo das Entradas; teste de privacidade (contexto de IA sem favorecido nem textos das linhas); `docs/architecture.md`. **Pronto quando:** testes verdes; uma venda antecipada aparece uma vez em Entradas e não altera o Resultado. (CA6, CA12)
+
+## Parte 4 — Publicar e verificar
+- [ ] T14 — Publicar (`dev` → `main`). **Pronto quando:** deploy com sucesso e a tela de Integrações e a Conciliação abrem no cfo.
+- [ ] T15 — **(usuário)** Conferir se há OFX/CSV já importado na conta Asaas, o saldo inicial e a data de início; importar **um mês** e comparar contagem e somas com o painel do Asaas. **Pronto quando:** os números conferem. (CA1, CA9, CA10)
+- [ ] T16 — Verificação final no cfo contra todos os critérios (`/sdd-verify 009`). **Pronto quando:** CA1–CA13 têm resultado, evidência e data na spec. (CA1–CA13)
+
+## Notas de execução
+(decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)
+
+### T01 — conferência só de leitura na conta real (2026-12-25)
+Só `GET`; nada gravado; o script temporário foi apagado.
+
+- **Ordem:** `order=asc` devolve do mais antigo ao mais novo; sem `order` vem do mais novo (e `order=desc` é igual). `balance` = anterior + `value` em todas as linhas de 12 meses.
+- **Datas:** `startDate` e `finishDate` são inclusivas. O extrato alcança 2022-06-15.
+- **Saldo:** o `balance` da última linha é o saldo atual de `/finance/balance`.
+- **Entradas (+):** `PAYMENT_RECEIVED`, `RECEIVABLE_ANTICIPATION_GROSS_CREDIT`, `PAYMENT_FEE_REVERSAL`, `ASAAS_CARD_TRANSACTION_REFUND`, `PIX_TRANSACTION_DEBIT_REFUND`.
+- **Saídas (−):** `PAYMENT_FEE`, `PAYMENT_MESSAGING_NOTIFICATION_FEE`, `INSTANT_TEXT_MESSAGE_FEE`, `INVOICE_FEE`, `PAYMENT_REVERSAL`, `RECEIVABLE_ANTICIPATION_DEBIT`, `RECEIVABLE_ANTICIPATION_FEE`, `TRANSFER`, `BILL_PAYMENT`, `ASAAS_CARD_TRANSACTION`.
+- **Ids:** cobrança nas linhas de cobrança e notificação; só `anticipationId` nas de antecipação; `transferId` e `pixTransactionId` nas transferências; cartão sem id.
+- **Permissões:** transferências, boletos e transações Pix respondem `403`; cobranças, extrato, saldo e antecipações funcionam.
+- **Descrições:** as de transferência trazem o favorecido depois de "para".
+- **Taxa:** em cobrança antecipada `netValue` = `value`, apesar da `PAYMENT_FEE` no extrato (plano ajustado).
+- **Antecipação:** presente em quase toda cobrança; a baixa costuma cair no dia do recebimento (139 de 141 dias).

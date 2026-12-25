@@ -39,6 +39,8 @@ import { runPersonalCfoTests } from '../src/modules/ai-cfo/__tests__/personalCfo
 
 import { runStatementMapperTests } from '../server/__tests__/statementMapper.test.ts';
 
+import { runStatementClientTests } from '../server/__tests__/statementClient.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -77,6 +79,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['CPF fora da IA (spec 012)', runCpfPrivacyTests],
   ['Pessoal fora do MCP e dos avisos (spec 012)', runPersonalSeparationTests],
   ['Extrato do Asaas · tipos de movimentação (spec 009)', runStatementMapperTests],
+  ['Extrato do Asaas · consultas (spec 009)', runStatementClientTests],
 ];
 
 let failures = 0;

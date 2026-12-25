@@ -161,6 +161,27 @@ export interface AsaasCustomerLite {
   deleted: boolean;
 }
 
+/** Movimentação do extrato (`GET /financialTransactions`), só com os campos usados. */
+export interface AsaasStatementEntry {
+  id: string;
+  /** Positivo = entrada */
+  value: number;
+  /** Saldo da conta depois desta movimentação */
+  balance: number | null;
+  type: string;
+  date: string;
+  description: string;
+  paymentId: string | null;
+}
+
+export const ASAAS_STATEMENT_PAGE_SIZE = 25;
+
+/** Campos da cobrança que o mapeamento usa; o resto (cartão, Pix, documentos) nem é guardado. */
+const PAYMENT_FIELDS = [
+  'id', 'status', 'value', 'netValue', 'billingType', 'customer', 'description', 'externalReference', 'deleted',
+  'dueDate', 'dateCreated', 'paymentDate', 'clientPaymentDate', 'confirmedDate', 'creditDate', 'estimatedCreditDate',
+] as const;
+
 export class AsaasClient extends ReadOnlyClient {
   private readonly baseUrl: string;
 
@@ -170,7 +191,7 @@ export class AsaasClient extends ReadOnlyClient {
   ) {
     super(
       'Asaas',
-      'O Asaas recusou a chave de API. Confira se é a chave de produção e se não foi revogada.',
+      'O Asaas recusou a chave de API. Confira se é a chave de produção, se não foi revogada e se tem permissão de consulta.',
       options
     );
     this.baseUrl = asaasBaseUrl(apiKey);
@@ -209,6 +230,50 @@ export class AsaasClient extends ReadOnlyClient {
       }
     }
     return { items, hasMore: page.hasMore };
+  }
+
+  /** Extrato entre `start` e `end` (inclusive), da movimentação mais antiga para a mais nova. */
+  async listStatement(params: { start: string; end: string; offset: number; limit?: number }): Promise<{ items: AsaasStatementEntry[]; hasMore: boolean }> {
+    const page = await this.page('/financialTransactions', {
+      startDate: params.start,
+      finishDate: params.end,
+      order: 'asc',
+      offset: params.offset,
+      limit: params.limit ?? ASAAS_STATEMENT_PAGE_SIZE,
+    });
+    const items = page.items.map((raw) => {
+      const value = Number(raw.value);
+      // Linha sem identificador, data ou valor não pode ser descartada em silêncio: o saldo não fecharia
+      if (typeof raw.id !== 'string' || !raw.id || !/^\d{4}-\d{2}-\d{2}$/.test(String(raw.date)) || !Number.isFinite(value)) {
+        throw new ProviderRequestError('Resposta inesperada do Asaas.', true);
+      }
+      return {
+        id: raw.id,
+        value,
+        balance: typeof raw.balance === 'number' ? raw.balance : null,
+        type: typeof raw.type === 'string' ? raw.type : '',
+        date: String(raw.date),
+        description: typeof raw.description === 'string' ? raw.description : '',
+        paymentId: typeof raw.paymentId === 'string' && raw.paymentId ? raw.paymentId : null,
+      };
+    });
+    return { items, hasMore: page.hasMore };
+  }
+
+  private async one(path: string): Promise<Record<string, unknown>> {
+    const body = await this.getJson(`${this.baseUrl}${path}`, { access_token: this.apiKey });
+    if (!isObj(body) || typeof body.id !== 'string') throw new ProviderRequestError('Resposta inesperada do Asaas.', true);
+    return body;
+  }
+
+  async getPayment(id: string): Promise<Record<string, unknown>> {
+    const body = await this.one(`/payments/${encodeURIComponent(id)}`);
+    return Object.fromEntries(PAYMENT_FIELDS.filter((key) => body[key] !== undefined).map((key) => [key, body[key]]));
+  }
+
+  async getCustomerName(id: string): Promise<string | null> {
+    const body = await this.one(`/customers/${encodeURIComponent(id)}`);
+    return typeof body.name === 'string' && body.name.trim() ? body.name.trim() : null;
   }
 
   /** Teste barato de chave: 1 cobrança. Lança ProviderAuthError se a chave for recusada. */

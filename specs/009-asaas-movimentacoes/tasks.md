@@ -89,3 +89,8 @@ Só `GET` no Asaas e `SELECT` no Supabase, com gravação em memória; saída s�
 
 ### Lançamentos de teste excluídos (2026-12-25)
 Com confirmação do usuário: a receita e a taxa do botão "Testar" (pagas em 2026-12-04, conta Asaas). Não havia outros lançamentos de teste. O evento continua no log de eventos.
+
+### T15–T16 — importação real e verificação (2026-12-25)
+- Importação de 27/11 a 25/12 feita pela tela, com o ok do usuário (não há OFX do Asaas): 103 linhas, 76 resolvidas, 27 a classificar, 0 erros; reimportação sobreposta sem nada novo.
+- T15 fica aberta até o usuário comparar com o painel do Asaas. T16 fica aberta até fechar os critérios pendentes (tabela na spec).
+- Para desfazer a importação: ver "Rollback" no plano. Além dos 50 lançamentos criados, 12 taxas passaram de pendente a paga.

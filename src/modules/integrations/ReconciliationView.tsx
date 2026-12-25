@@ -24,6 +24,8 @@ import {
   fetchAccountLines,
   fetchLinkedTransactionIds,
   fetchStatementImports,
+  fetchRefundableCharges,
+  type ChargeIncome,
   fetchStatementRules,
   importStatement,
   resolveStatementLine,
@@ -202,6 +204,8 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
   const [items, setItems] = useState<ReconciliationItem[]>([]);
   const [linked, setLinked] = useState<Set<string>>(new Set());
   const [rules, setRules] = useState<StatementRule[]>([]);
+  // Spec 009: cobranças conhecidas das linhas de estorno ainda a classificar
+  const [charges, setCharges] = useState<Map<string, ChargeIncome>>(new Map());
   // Spec 012: cada lado só vê as próprias regras (regra sem conta vale pelo que ela referencia)
   const sideRules = rules.filter(
     (r) =>
@@ -244,7 +248,11 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
       fetchLinkedTransactionIds(id),
       fetchStatementRules(),
     ]);
+    const refundable = await fetchRefundableCharges(
+      lines.flatMap((l) => (l.resolution === 'pending' && l.operation_type === 'refund' && l.payment_ref ? [l.payment_ref] : []))
+    );
     if (shownAccount.current !== id) return; // resposta de uma conta que já saiu da tela
+    setCharges(refundable);
     setImports(allImports.filter((i) => i.account_id === id));
     setItems(lines);
     setLinked(ids);
@@ -255,6 +263,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
     setItems([]);
     setImports([]);
     setRules([]);
+    setCharges(new Map());
     setEditor(null);
     load(accountId).catch((err) => setFeedback({ tone: 'error', text: err instanceof Error ? err.message : 'Falha ao carregar o extrato.' }));
   }, [accountId, load]);
@@ -288,6 +297,15 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
     const source = { amount: Number(latest.source_balance), date: latest.source_balance_date! };
     return { ...balanceDifference(account, transactions, source), date: source.date };
   }, [imports, account, transactions]);
+
+  // Spec 009: saldo do provedor na véspera da data de início, para o titular conferir o saldo inicial
+  const eveBalance = useMemo(() => {
+    const found = imports.find((i) => i.source_opening_balance !== null && i.source_opening_balance !== undefined);
+    if (!account?.opening_balance_date || !found) return null;
+    const eve = new Date(`${account.opening_balance_date}T00:00:00Z`);
+    eve.setUTCDate(eve.getUTCDate() - 1);
+    return { amount: Number(found.source_opening_balance), date: eve.toISOString().slice(0, 10) };
+  }, [imports, account]);
 
   const handleFile = async (file: File) => {
     if (!account) {
@@ -341,7 +359,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
     await resolveStatementLine(
       item.id,
       buildStatementActions({
-        line: { date: item.line_date, amount: item.amount, description: item.description },
+        line: { date: item.line_date, amount: item.amount, description: item.description, counterparty: item.counterparty_name },
         account,
         accounts,
         categories,
@@ -442,7 +460,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
         eyebrow="Conciliação Bancária"
         title="Conciliação Bancária Inteligente"
         glossaryKey="conciliacao_bancaria"
-        description="Importe o extrato (OFX, CSV ou PDF) e diga o que é cada linha: um lançamento que já existe, um novo, ou uma transferência entre as suas contas."
+        description="Importe o extrato (OFX, CSV ou PDF; no Asaas, use Importar movimentações em Integrações) e diga o que é cada linha: um lançamento que já existe, um novo, ou uma transferência entre as suas contas."
       />
 
       <SandboxGate isSandbox={!isSupabaseConfigured}>
@@ -486,7 +504,15 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
             tone={!balance ? 'neutral' : balance.difference === 0 ? 'positive' : 'alert'}
           />
         </div>
-        {!balance && <p className="text-[12px] text-[#72787D]">A comparação de saldo aparece quando o extrato informa o saldo (arquivos OFX).</p>}
+        {!balance && (
+          <p className="text-[12px] text-[#72787D]">A comparação de saldo aparece quando o extrato informa o saldo (arquivo OFX ou movimentações do Asaas).</p>
+        )}
+        {eveBalance && account && (
+          <p className="text-[12px] text-[#72787D]">
+            Saldo do Asaas em {formatDateBR(eveBalance.date)}, véspera da data de início: <strong>{formatCurrencyBRL(eveBalance.amount)}</strong>. Saldo inicial
+            informado na conta: <strong>{formatCurrencyBRL(account.opening_balance ?? 0)}</strong>.
+          </p>
+        )}
 
         {items.length === 0 ? (
           <Card>
@@ -528,6 +554,10 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                 // Quando a soma fecha o valor, ela vale mais que um par só aproximado
                 const tx = !sum.length && match?.transactionId ? txById.get(match.transactionId) : undefined;
                 const isBusy = busy || busyItem === item.id;
+                const charge =
+                  item.resolution === 'pending' && item.operation_type === 'refund' && item.amount < 0 && !tx && !sum.length && item.payment_ref
+                    ? charges.get(item.payment_ref)
+                    : undefined;
                 const type = (item.operation_type as OperationType | null) ?? suggestOperationType(item.description, item.amount);
                 return (
                   <Card key={item.id} className={cn(item.resolution !== 'pending' && 'opacity-60')}>
@@ -538,6 +568,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                             {formatDateBR(item.line_date)} · {OPERATION_TYPES[type]}
                           </p>
                           <p className="truncate text-[13px] font-medium" title={item.description}>{item.description}</p>
+                          {item.counterparty_name && <p className="truncate text-[12px] text-[#72787D]">Para {item.counterparty_name}</p>}
                           <p className={cn('text-[15px] font-semibold tabular-nums', item.amount < 0 ? 'text-[#B91C1C] dark:text-[#FCA5A5]' : 'text-[#047857] dark:text-[#68DBA9]')}>
                             {formatCurrencyBRL(item.amount)}
                           </p>
@@ -565,6 +596,12 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 <p className="text-[15px] font-semibold tabular-nums">{formatCurrencyBRL(tx.amount)}</p>
                                 <p className="text-[11px] text-[#72787D]">{match?.reasons.join(' · ')}</p>
                               </>
+                            ) : charge ? (
+                              <>
+                                <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#72787D]">Sugestão · estorno de cobrança</p>
+                                <p className="truncate text-[13px] font-medium">{charge.description}</p>
+                                <p className="text-[11px] text-[#72787D]">Lança uma despesa de estorno, sem categoria (ajuste depois em Lançamentos).</p>
+                              </>
                             ) : (
                               <p className="text-[12px] text-[#72787D]">Nenhum lançamento compatível no sistema.</p>
                             )}
@@ -586,6 +623,27 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                               <Button size="sm" disabled={isBusy} onClick={() => void run(item.id, () => resolve(item, { kind: 'link_many', transactions: sum }))}>
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                                 Confirmar soma
+                              </Button>
+                            )}
+                            {charge && (
+                              <Button
+                                size="sm"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void run(item.id, () =>
+                                    resolve(item, {
+                                      kind: 'refund',
+                                      paymentRef: item.payment_ref!,
+                                      description: charge.description,
+                                      counterparty: charge.counterparty_name,
+                                      productId: charge.product_service_id,
+                                      projectId: charge.project_id,
+                                    })
+                                  )
+                                }
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Confirmar estorno
                               </Button>
                             )}
                             {tx && (

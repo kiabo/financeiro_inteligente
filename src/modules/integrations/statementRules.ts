@@ -85,12 +85,15 @@ export function planRuleActions(input: {
  * conhecida (estorno, por exemplo) fica na fila, para a sugestão própria gravar a chave do pagamento.
  */
 export function ruleCandidates(
-  items: ReadonlyArray<Pick<ReconciliationItem, 'import_id' | 'line_index' | 'line_date' | 'amount' | 'description' | 'resolution' | 'payment_ref'>>,
+  items: ReadonlyArray<
+    Pick<ReconciliationItem, 'import_id' | 'line_index' | 'line_date' | 'amount' | 'description' | 'resolution' | 'payment_ref'> &
+      Partial<Pick<ReconciliationItem, 'counterparty_name'>>
+  >,
   importId: string
 ): StatementLine[] {
   return items
     .filter((i) => i.import_id === importId && i.resolution === 'pending' && !i.payment_ref)
-    .map((i) => ({ index: i.line_index, date: i.line_date, amount: i.amount, description: i.description, fitId: null }));
+    .map((i) => ({ index: i.line_index, date: i.line_date, amount: i.amount, description: i.description, fitId: null, counterparty: i.counterparty_name ?? null }));
 }
 
 /** O que as regras mandam fazer com cada linha; `actions: null` é uma regra que não pôde ser aplicada. */

@@ -12,6 +12,8 @@ export interface StatementLineData {
   date: string;
   amount: number; // positivo = entrada
   description: string;
+  /** Spec 009: quem recebeu, quando o extrato do provedor informa */
+  counterparty?: string | null;
 }
 
 export type StatementDecision =
@@ -24,6 +26,8 @@ export type StatementDecision =
   | { kind: 'cross'; crossKind: CrossKind; nature?: CrossNature; categoryId?: string; otherAccountId: string; description: string }
   /** Pagamento (ou desconto da garantia) de uma fatura ainda não lançada, dividida em categorias. */
   | { kind: 'card_bill'; cardAccountId: string; competenceDate: string; parts: Array<{ categoryId: string | null; amount: number }> }
+  /** Spec 009: estorno de uma cobrança conhecida; grava a chave dela para o webhook não repetir. */
+  | { kind: 'refund'; paymentRef: string; description: string; counterparty: string | null; productId: string | null; projectId: string | null }
   | { kind: 'ignore' };
 
 export interface NewTransaction {
@@ -42,6 +46,9 @@ export interface NewTransaction {
   due_date: string;
   payment_date: string;
   notes: string | null;
+  external_source?: 'asaas';
+  external_ref?: string;
+  external_role?: 'refund';
 }
 
 export type StatementActions =
@@ -168,6 +175,7 @@ export function buildStatementActions(input: {
       project_id: decision.projectId,
       transaction_type: line.amount > 0 ? 'income' : 'expense',
       description: describe(decision.description),
+      counterparty_name: line.counterparty ?? null,
     };
     if (!decision.otherAccountId) return { resolution: 'apply', link: [], create: [entry] };
 
@@ -239,6 +247,32 @@ export function buildStatementActions(input: {
           due_date: date,
           payment_date: date,
         })),
+      ],
+    };
+  }
+
+  if (decision.kind === 'refund') {
+    if (line.amount >= 0) throw new Error('O estorno é uma saída.');
+    return {
+      resolution: 'apply',
+      operation_type: 'refund',
+      link: [],
+      create: [
+        {
+          ...base,
+          company_id: account.company_id,
+          account_id: account.id,
+          // Mesma regra do webhook: sem categoria; o titular ajusta em Lançamentos
+          category_id: null,
+          product_service_id: decision.productId,
+          project_id: decision.projectId,
+          transaction_type: 'expense',
+          description: describe(`Estorno Asaas: ${decision.description}`),
+          counterparty_name: decision.counterparty,
+          external_source: 'asaas',
+          external_ref: decision.paymentRef,
+          external_role: 'refund',
+        },
       ],
     };
   }

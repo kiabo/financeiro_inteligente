@@ -18,6 +18,8 @@ export interface StatementLine {
   amount: number; // positivo = crédito (entrada), negativo = débito (saída)
   description: string;
   fitId: string | null;
+  /** Spec 009: só nas linhas vindas da API */
+  counterparty?: string | null;
 }
 
 export interface ParsedStatement {

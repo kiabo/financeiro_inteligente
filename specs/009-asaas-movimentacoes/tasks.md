@@ -25,7 +25,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. A conta Asaas é rea
 ## Parte 3 — Telas
 - [x] T10 — Ação "Importar movimentações" na conexão Asaas, com progresso, cancelar, retomar e resumo (novas, já importadas, resolvidas, a classificar, ignoradas). **Pronto quando:** funciona no ambiente local com o executor de exemplo ou em teste, e a importação de cobranças não muda. (CA1, CA11)
 - [x] T11 — Regras do titular aplicadas ao terminar (extrair de `importStatement`). Teste antes. **Pronto quando:** uma transferência com regra salva é resolvida sozinha e a importação por arquivo segue igual. (CA7)
-- [ ] T12 — Conciliação: favorecido na linha e no lançamento criado, estorno pré-preenchido, saldo do Asaas na véspera. Teste antes para as ações. **Pronto quando:** confirmar um estorno grava a chave da cobrança e um webhook depois não duplica. (CA7, CA9)
+- [x] T12 — Conciliação: favorecido na linha e no lançamento criado, estorno pré-preenchido, saldo do Asaas na véspera. Teste antes para as ações. **Pronto quando:** confirmar um estorno grava a chave da cobrança e um webhook depois não duplica. (CA7, CA9)
 - [ ] T13 — Categoria 7.5 nas empresas: fora do Resultado, com a baixa abatendo das Entradas; teste de privacidade (contexto de IA sem favorecido nem textos das linhas); `docs/architecture.md`. **Pronto quando:** testes verdes; uma venda antecipada aparece uma vez em Entradas e não altera o Resultado. (CA6, CA12)
 
 ## Parte 4 — Publicar e verificar

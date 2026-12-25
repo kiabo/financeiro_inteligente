@@ -365,6 +365,41 @@ export async function runExtratoTests(): Promise<TestResult[]> {
     expect([t?.transaction_type, t?.destination_account_id], ['transfer', 'c6']);
   });
 
+  check('favorecido da linha vai para o lançamento criado, à mão ou por regra (spec 009)', () => {
+    const withName = { ...line(-90), counterparty: 'Favorecido Exemplo' };
+    const manual = buildStatementActions({
+      line: withName, account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES,
+      decision: { kind: 'create', description: 'Serviço', categoryId: 'e1-4.1', productId: null, projectId: null },
+    });
+    const byRuleOut = planRuleActions({ line: { ...withName, description: 'tarifa' }, hasSuggestion: false, rules: [rule({})], account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES });
+    for (const out of [manual, byRuleOut!]) {
+      expect(out.resolution === 'apply' && out.create[0]?.counterparty_name, 'Favorecido Exemplo');
+    }
+  });
+
+  check('estorno de cobrança conhecida: despesa com a chave da cobrança, para o webhook não repetir (spec 009)', () => {
+    const out = buildStatementActions({
+      line: line(-100, '2026-12-10', 'Estorno de cobrança'), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES,
+      decision: { kind: 'refund', paymentRef: 'pay_1', description: 'Consultoria', counterparty: 'Cliente Exemplo', productId: 'prd', projectId: null },
+    });
+    if (out.resolution !== 'apply') throw new Error('deveria aplicar');
+    const [row] = out.create;
+    expect(
+      [out.operation_type, row?.transaction_type, row?.amount, row?.description, row?.counterparty_name, row?.product_service_id, row?.external_source, row?.external_ref, row?.external_role],
+      ['refund', 'expense', 100, 'Estorno Asaas: Consultoria', 'Cliente Exemplo', 'prd', 'asaas', 'pay_1', 'refund']
+    );
+    let refused = false;
+    try {
+      buildStatementActions({
+        line: line(100), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES,
+        decision: { kind: 'refund', paymentRef: 'pay_1', description: 'x', counterparty: null, productId: null, projectId: null },
+      });
+    } catch {
+      refused = true;
+    }
+    expect(refused, true, 'entrada não é estorno:');
+  });
+
   check('nomes e documentos que vêm no extrato não entram no contexto de IA (CA11)', () => {
     const text = 'PIX ENVIADO JOAQUIM PEREIRA QUEIROZ 123.456.789-09';
     const rules: StatementRule[] = [{ id: 'r', account_id: 'asaas', direction: 'out', match_text: 'joaquim pereira', operation_type: 'pix_sent', category_id: 'e1-4.1', other_account_id: null, is_active: true }];

@@ -351,6 +351,40 @@ export async function setStatementRuleActive(id: string, isActive: boolean): Pro
   if (error) throw new Error(error.message);
 }
 
+export interface ChargeIncome {
+  description: string;
+  counterparty_name: string | null;
+  product_service_id: string | null;
+  project_id: string | null;
+}
+
+/**
+ * Spec 009: receitas das cobranças do Asaas que ainda não têm estorno lançado, pela chave do pagamento.
+ * Usado para deixar o estorno do extrato pronto para confirmar.
+ */
+export async function fetchRefundableCharges(paymentRefs: readonly string[]): Promise<Map<string, ChargeIncome>> {
+  const out = new Map<string, ChargeIncome>();
+  const refs = [...new Set(paymentRefs)];
+  if (refs.length === 0) return out;
+  const sb = requireSupabase();
+  const refunded = new Set<string>();
+  for (let i = 0; i < refs.length; i += 100) {
+    const { data, error } = await sb
+      .from('transactions')
+      .select('external_ref, external_role, description, counterparty_name, product_service_id, project_id')
+      .eq('external_source', 'asaas')
+      .in('external_ref', refs.slice(i, i + 100))
+      .in('external_role', ['income', 'refund']);
+    if (error) throw new Error(error.message);
+    for (const row of (data ?? []) as Array<ChargeIncome & { external_ref: string; external_role: string }>) {
+      if (row.external_role === 'refund') refunded.add(row.external_ref);
+      else out.set(row.external_ref, row);
+    }
+  }
+  refunded.forEach((ref) => out.delete(ref));
+  return out;
+}
+
 /** Grava a decisão sobre uma linha: lançamentos, ligações e resolução numa só transação (0010). */
 export async function resolveStatementLine(itemId: string, actions: StatementActions): Promise<void> {
   const sb = requireSupabase();

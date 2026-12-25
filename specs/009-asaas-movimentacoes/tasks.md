@@ -29,7 +29,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. A conta Asaas é rea
 - [x] T13 — Categoria 7.5 nas empresas: fora do Resultado, com a baixa abatendo das Entradas; teste de privacidade (contexto de IA sem favorecido nem textos das linhas); `docs/architecture.md`. **Pronto quando:** testes verdes; uma venda antecipada aparece uma vez em Entradas e não altera o Resultado. (CA6, CA12)
 
 ## Parte 4 — Publicar e verificar
-- [ ] T14 — Publicar (`dev` → `main`). **Pronto quando:** deploy com sucesso e a tela de Integrações e a Conciliação abrem no cfo.
+- [x] T14 — Publicar (`dev` → `main`). **Pronto quando:** deploy com sucesso e a tela de Integrações e a Conciliação abrem no cfo.
 - [ ] T15 — **(usuário)** Conferir se há OFX/CSV já importado na conta Asaas, o saldo inicial e a data de início; importar **um mês** e comparar contagem e somas com o painel do Asaas. **Pronto quando:** os números conferem. (CA1, CA9, CA10)
 - [ ] T16 — Verificação final no cfo contra todos os critérios (`/sdd-verify 009`). **Pronto quando:** CA1–CA13 têm resultado, evidência e data na spec. (CA1–CA13)
 
@@ -83,3 +83,6 @@ Só `GET` no Asaas e `SELECT` no Supabase, com gravação em memória; saída s�
 - O saldo do Asaas na véspera é igual ao saldo inicial da conta; véspera + linhas = último saldo.
 - A única diferença de saldo: 2 lançamentos (receita e taxa, 2026-12-04) criados pelo botão "Testar" da conexão (`pay_test_…`, inexistente no Asaas). Apagar depende de confirmação do usuário.
 - As leituras de `SupabaseStatementStore` funcionam no banco real. A categoria 7.5 ainda não existe na empresa (será criada na primeira importação).
+
+### T14 — publicação (2026-12-25)
+`dev` e `main` em `301ee70`, os dois deploys com sucesso. No cfo: Integrações mostra "Importar movimentações" só no Asaas e a janela abre; Conciliação e Fluxo & Lançamentos carregam, sem erro no console. Nenhuma importação foi iniciada.

@@ -61,7 +61,7 @@ A spec 008 já criou o modelo (extrato em duas camadas, classificação, fila de
 - [ ] CA10: linhas anteriores à data de início da conta não entram.
 - [ ] CA11: a importação só faz consultas ao Asaas; chave sem permissão ou inválida mostra mensagem clara; falha no meio permite retomar sem perder nem repetir.
 - [ ] CA12: nomes de favorecidos, emissores e textos das linhas não saem para IA externa; o log da importação não os guarda e documentos (CPF/CNPJ) e dados bancários de terceiros não são armazenados.
-- [ ] CA13: testes automáticos cobrem tipos do extrato, ligação com cobranças, taxas, antecipação, repetição e paginação, com respostas de exemplo.
+- [x] CA13: testes automáticos cobrem tipos do extrato, ligação com cobranças, taxas, antecipação, repetição e paginação, com respostas de exemplo.
 
 ## Fora de escopo
 - Escrever no Asaas ou movimentar dinheiro; alterar webhooks.
@@ -95,3 +95,23 @@ Nenhuma.
 
 ## Registro de verificação
 (preenchido por `/sdd-verify`: critério, resultado, evidência, data)
+
+**Parcial, 2026-12-25** (publicado em `301ee70`; a importação real, T15, ainda não foi feita).
+"Ensaio" = leitura da conta real com gravação só em memória (ver notas das tarefas).
+
+| Critério | Resultado | Evidência até agora | O que falta no cfo |
+|---|---|---|---|
+| CA1 | pendente | teste; ensaio: 103 linhas e a cadeia de saldo fecha | comparar contagem e somas com o painel do Asaas |
+| CA2 | pendente | teste (mesmo período e sobreposto) e `0012_test.sql` | reimportar |
+| CA3 | pendente | teste; ensaio: os 14 recebimentos ligaram-se a receitas existentes | conferir depois de importar |
+| CA4 | pendente | teste | não havia cobrança ausente no período do ensaio |
+| CA5 | pendente | teste; ensaio: taxas ligadas ou criadas uma vez | conferir depois de importar |
+| CA6 | pendente | testes (7.5, 8.2, Visão Geral) | DRE e Fluxo depois de importar |
+| CA7 | pendente | testes (fila, favorecido, regra) | não há transferência após a data de início da conta |
+| CA8 | pendente | testes (mapeamento e executor) | só se aparecer tipo desconhecido |
+| CA9 | pendente | ensaio: saldo na véspera igual ao saldo inicial | classificar a fila; há 2 lançamentos de teste na conta |
+| CA10 | pendente | teste; ensaio: 112 anteriores ficaram de fora | conferir depois de importar |
+| CA11 | pendente | testes (só `GET`, chave recusada, retomada) | conferir na importação |
+| CA12 | pendente | testes (contexto de IA, log, máscara de CPF/CNPJ) | conferir as linhas gravadas |
+| CA13 | ok | `npm test`: 329/329, com respostas de exemplo | nada |
+

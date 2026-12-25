@@ -37,6 +37,8 @@ import { runCrossMovementTests } from '../src/modules/core/__tests__/crossMoveme
 import { runCrossStatementTests } from '../src/modules/integrations/__tests__/crossStatement.test.ts';
 import { runPersonalCfoTests } from '../src/modules/ai-cfo/__tests__/personalCfo.test.ts';
 
+import { runStatementMapperTests } from '../server/__tests__/statementMapper.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -74,6 +76,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['CFO Virtual no Pessoal (spec 012)', runPersonalCfoTests],
   ['CPF fora da IA (spec 012)', runCpfPrivacyTests],
   ['Pessoal fora do MCP e dos avisos (spec 012)', runPersonalSeparationTests],
+  ['Extrato do Asaas · tipos de movimentação (spec 009)', runStatementMapperTests],
 ];
 
 let failures = 0;

@@ -12,10 +12,10 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. A conta Asaas é rea
 ## Parte 1 — Conferir o Asaas e preparar o banco
 - [x] T01 — **(usuário: autorizar)** Consulta de leitura ao extrato da conta real (e a um boleto, uma transferência e uma cobrança) para confirmar ordem das linhas, datas inclusivas, sinal de `value` por tipo, `balance` e alcance no passado. **Pronto quando:** as respostas estão nas notas abaixo, só com tipos, sinais e datas (sem nomes, valores ou documentos); diferença em relação ao plano → parar e atualizar o plano. (CA1, CA11)
 - [x] T02 — `supabase/migrations/0012_extrato_asaas.sql` (colunas em `import_runs`, `bank_statement_imports` e `reconciliation_items`; formato `api`; `resolve_statement_line` com chave externa e `GRANT` a `service_role`; rollback comentado) e `supabase/tests/0012_test.sql`. **Pronto quando:** roda duas vezes num Postgres descartável; os testes passam, incluindo decisão sem os campos novos, chave externa repetida recusada e isolamento entre dois logins. (CA2, CA3)
-- [ ] T03 — **(usuário: autorizar)** Aplicar a `0012` no Supabase. **Pronto quando:** colunas e função conferidas por consulta de leitura, e a conciliação do cfo atual segue funcionando.
+- [x] T03 — **(usuário: autorizar)** Aplicar a `0012` no Supabase. **Pronto quando:** colunas e função conferidas por consulta de leitura, e a conciliação do cfo atual segue funcionando.
 
 ## Parte 2 — Importação no servidor (testes antes, com respostas fictícias)
-- [ ] T04 — `asaasStatementMapper.ts`: tipo do Asaas → tipo da 008 e ação, por lista explícita. **Pronto quando:** cada linha da tabela do plano tem teste; tipo desconhecido e sinal inesperado vão para a fila como o plano diz. (CA6, CA7, CA8)
+- [x] T04 — `asaasStatementMapper.ts`: tipo do Asaas → tipo da 008 e ação, por lista explícita. **Pronto quando:** cada linha da tabela do plano tem teste; tipo desconhecido e sinal inesperado vão para a fila como o plano diz. (CA6, CA7, CA8)
 - [ ] T05 — `AsaasClient`: extrato, cobrança e cliente, só `GET`, descartando documentos e dados pessoais além do nome. **Pronto quando:** testes de paginação, chave recusada e permissão negada passam. (CA1, CA11, CA12)
 - [ ] T06 — `statementRunner.ts` e `statementStore.ts`, parte 1: gravar as linhas (janelas, data de início, `line_key`, favorecido tirado da descrição, saldo e saldo na véspera) e retomar. **Pronto quando:** contagem e somas batem com o exemplo; reimportar e período sobreposto dão 0 linhas; falha no meio retoma; log e erros sem nomes nem textos. (CA1, CA2, CA10, CA11, CA12)
 - [ ] T07 — Parte 2: cobranças e taxas, com a taxa no valor da linha do extrato (`upsertPayment` + ligação), lançamento manual parecido, cobrança em outra conta, cancelada ou com valor diferente. **Pronto quando:** webhook e histórico antes ou depois não duplicam e cada taxa aparece uma vez. (CA3, CA4, CA5)
@@ -55,3 +55,7 @@ Só `GET`; nada gravado; o script temporário foi apagado.
 - O código 7.4 já é "Aporte e Empréstimo do Titular" (0011): a antecipação usa **7.5**.
 - `resolve_statement_line` parte da versão da 0011, não da 0010.
 - Excluir empresa ou conta com execução de extrato funciona (coberto no teste).
+
+### T03 — 0012 aplicada no Supabase (2026-12-25)
+SQL Editor, com autorização do usuário; hash do editor igual ao do arquivo. Colunas, CHECK, função e permissões conferidos por consulta de leitura; a Conciliação do cfo abre e lista as linhas.
+A conta ligada à conexão Asaas (CTA_03) tem data de início 2026-11-27, 40 lançamentos com chave `asaas` e um CSV de janeiro todo ignorado (sem sobreposição com a API a partir da data de início).

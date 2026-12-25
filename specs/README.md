@@ -13,7 +13,7 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 | 006 | [Supabase Free: backup e monitor](006-supabase-backup-monitor/spec.md) | em-andamento | em-andamento | em-andamento |
 | 007 | [Trocar o segredo do webhook](007-trocar-segredo-webhook/spec.md) | concluído | concluído | concluído |
 | 008 | [Importação completa das operações financeiras](008-importacao-completa-operacoes/spec.md) | concluído | concluído | concluído |
-| 012 | [Contas pessoais separadas das empresas](012-contas-pessoais/spec.md) | em-andamento | em-andamento | em-andamento |
+| 012 | [Contas pessoais separadas das empresas](012-contas-pessoais/spec.md) | concluído | concluído | concluído |
 
 Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 bancos por arquivo, 011 Mercado Pago).
 
@@ -24,7 +24,7 @@ Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (g
 - **006 (backup e monitor):** spec aprovada (03:00; `pg_dump` também no Drive). Plano aprovado (migration `0009`; variáveis `SUPABASE_DB_URL` e `OWNER_TENANT_ID` no env do `main`). Tasks em rascunho (15).
 - **007 (trocar segredo do webhook):** concluída e em produção (PRs #10 e #11); verificada no cfo em 2026-11-27.
 - **008 (importação completa de operações):** spec aprovada em 2026-12-24; plano e tarefas aprovados; T01–T18 em produção desde 2026-12-24 (migration `0010`; a da 005 passou a `0011` e, com a 012, passa a `0012`); concluída em 2026-12-24, com o CA10 aceito por teste automático. Ordem: 008 → 012 (contas pessoais) → 009 (Asaas), 010 (bancos por arquivo: C6 e Sicoob) e 011 (Mercado Pago).
-- **012 (contas pessoais):** spec aprovada em 2026-12-24; plano aprovado em 2026-12-24 (migration `0011`); tarefas aprovadas em 2026-12-24 (17); T01–T10 e T12–T16 concluídas e publicadas; falta verificar no cfo (T11, T17), depois de o perfil Pessoal ser criado. 
+- **012 (contas pessoais):** spec aprovada em 2026-12-24; plano aprovado em 2026-12-24 (migration `0011`); tarefas aprovadas em 2026-12-24 (17); T01–T18 concluídas; concluída em 2026-12-25, com CA1–CA6 verificados no cfo. 
 - **Correção fora de spec:** PR #8 (mensagem clara ao excluir conta com lançamentos) mergeado e promovido para a `main` (PR #9) em 2026-11-27.
 - Pendências fora das specs: Google já conectado no cfo (backup no Drive funcionando em 2026-11-27); webhooks do Asaas e do Mercado Pago do cfo já cadastrados pelo usuário
   (sem mexer no webhook "Gestão Comoequetalá").

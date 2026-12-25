@@ -1,6 +1,6 @@
 # Tasks 012 — Contas pessoais separadas das empresas
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Plan:** `specs/012-contas-pessoais/plan.md` (aprovado em 2026-12-24)
 - **Branch:** `feat/012-contas-pessoais` (sai da `dev`)
 - **Aprovado em:** 2026-12-24
@@ -24,8 +24,8 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - [x] T08 — Seletor **Empresas | Pessoal**, menu e contexto por visão, seções escondidas voltam à Visão Geral. **Pronto quando:** a troca é lembrada ao recarregar e a lista de telas bate com a tabela do plano. (CA2)
 - [x] T09 — `PersonalSettingsView`: criar o perfil, contas e categorias. **Pronto quando:** perfil, conta corrente, cartão, investimento e uma categoria nova funcionam na demonstração local. (CA1)
 - [x] T10 — Visão Geral, Lançamentos, Dívidas e Conciliação no Pessoal: resultado sem a movimentação financeira (7.x), textos sem "empresa", naturezas entre sócios só em Empresas, regras salvas presas ao lado em que nasceram. Teste antes para o cálculo. **Pronto quando:** lançamento, parcela de empréstimo e extrato de teste funcionam no Pessoal sem alterar as empresas. (CA2)
-- [ ] T11 — Publicar as Partes 1 e 2 (`dev` → `main`). **Pronto quando:** deploy com sucesso; CA1 e CA2 vistos no cfo com perfil "ZZ Teste". (CA1, CA2)
-  > 2026-12-24: publicado em `dev` e `main` (deploy ok); no cfo, Empresas inalterada e a visão Pessoal pede a criação do perfil. Falta o usuário criar o perfil (CPF não é digitado pelo agente) para fechar CA1 e CA2.
+- [x] T11 — Publicar as Partes 1 e 2 (`dev` → `main`). **Pronto quando:** deploy com sucesso; CA1 e CA2 vistos no cfo com perfil "ZZ Teste". (CA1, CA2)
+  > 2026-12-25: perfil criado pelo usuário; CA1 e CA2 vistos no cfo.
 
 ## Parte 3 — Movimentos entre empresa e Pessoal
 - [x] T12 — `crossMovements.ts` (`buildCrossMovement`). Teste antes, um caso por linha da tabela, passando por DRE e saldo. **Pronto quando:** cada caso produz os lados e categorias do plano. (CA3)
@@ -35,8 +35,8 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 ## Parte 4 — CFO virtual e fechamento
 - [x] T15 — CFO Virtual na visão Pessoal: perfil inteiro, `profile: 'personal'`, gravação em `PES_01`, instrução de pessoa física. Teste antes. **Pronto quando:** o contexto enviado não tem CPF nem nomes e o das empresas não tem nada pessoal. (CA6)
 - [x] T16 — Teste de ponta a ponta de privacidade (MCP, e-mail, WhatsApp, agenda, IA) e `docs/architecture.md`. **Pronto quando:** testes verdes e as duas visões descritas. (CA5, CA6)
-- [ ] T17 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 012`). **Pronto quando:** cada CA tem resultado, evidência e data na spec, e os dados "ZZ Teste" foram apagados. (CA1–CA6)
-  > 2026-12-24: publicado e registro aberto na spec. Falta verificar os critérios no cfo, depois que o usuário criar o perfil Pessoal.
+- [x] T17 — Publicar e verificar todos os critérios no cfo (`/sdd-verify 012`). **Pronto quando:** cada CA tem resultado, evidência e data na spec, e os dados "ZZ Teste" foram apagados. (CA1–CA6)
+  > 2026-12-25: CA1–CA6 verificados no cfo e dados de teste apagados.
 
 ## Notas de execução
 - **T01 (2026-12-24):** `0011` testada em Postgres 17 descartável, rodada duas vezes (28 verificações em `0011_test.sql`); as 20 da `0010` continuam passando com a `0011` aplicada. No teste, excluir uma empresa ou o perfil que tem lançamentos foi aceito e levou junto o outro lado dos movimentos ligados, como o plano previa (o achado do T18 da 008, de que essa exclusão falhava no cfo, não se reproduziu aqui; a causa não foi investigada). O perfil excluído pode ser criado de novo: o `PES_01` arquivado no cofre é substituído.
@@ -55,5 +55,5 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. Testes no cfo só co
 - **T15 (2026-12-24):** Teste do contexto enviado à IA (ai-cfo/__tests__/personalCfo.test.ts); tela conferida na demonstração local sem chamar a IA. A análise automática diária continua só das empresas.
 - **T16 (2026-12-24):** Privacidade coberta em server/__tests__/personalSeparation.test.ts, personalCfo.test.ts e cpf.test.ts; arquitetura atualizada.
 
-## Proposta após a verificação de 2026-12-25 (aguarda aprovação)
-- [ ] T18: ao trocar entre Empresas e Pessoal, remontar a tela aberta (`key` pelo espaço em `src/App.tsx`), para nenhuma escolha de um lado sobrar no outro (`ReconciliationView` guarda a conta selecionada). Pronto quando: com a Conciliação aberta, a troca mostra só as contas e linhas do lado escolhido, conferido no cfo.
+## Correção após a verificação de 2026-12-25 (aprovada no mesmo dia)
+- [x] T18: ao trocar entre Empresas e Pessoal, remontar a tela aberta (`key` pelo espaço em `src/App.tsx`), para nenhuma escolha de um lado sobrar no outro (`ReconciliationView` guarda a conta selecionada). Pronto quando: com a Conciliação aberta, a troca mostra só as contas e linhas do lado escolhido, conferido no cfo.

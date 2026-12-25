@@ -1,6 +1,6 @@
 # Plan 012 — Contas pessoais separadas das empresas
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Spec:** `specs/012-contas-pessoais/spec.md` (aprovado em 2026-12-24)
 - **Criado em:** 2026-12-24
 - **Aprovado em:** 2026-12-24

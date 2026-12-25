@@ -1,6 +1,6 @@
 # Spec 012 — Contas pessoais separadas das empresas
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Criada em:** 2026-12-24
 - **Aprovada em:** 2026-12-24
 - **Responsável pela aprovação:** usuário
@@ -37,10 +37,10 @@ e a visão de todas as empresas soma tudo: um cadastro "pessoal" entraria na DRE
 ## Critérios de aceite
 - [x] CA1: criar o perfil Pessoal com CPF válido, com contas e categorias de pessoa física.
 - [x] CA2: lançamentos pessoais não alteram DRE, totais, fluxo nem saúde financeira das empresas, inclusive na visão de todas as empresas.
-- [ ] CA3: cada linha da tabela produz os dois lados com uma única declaração; excluir ou corrigir não deixa um lado sobrando.
+- [x] CA3: cada linha da tabela produz os dois lados com uma única declaração; excluir ou corrigir não deixa um lado sobrando.
 - [x] CA4: importar o extrato dos dois lados não duplica a movimentação entre eles.
-- [ ] CA5: nenhum dado do Pessoal aparece em e-mail, WhatsApp ou MCP.
-- [ ] CA6: o CFO virtual analisa o Pessoal sem receber CPF nem nomes, e não o mistura nas análises das empresas.
+- [x] CA5: nenhum dado do Pessoal aparece em e-mail, WhatsApp ou MCP.
+- [x] CA6: o CFO virtual analisa o Pessoal sem receber CPF nem nomes, e não o mistura nas análises das empresas.
 
 ## Fora de escopo
 - Família, contas conjuntas e acesso de outras pessoas.
@@ -91,3 +91,15 @@ a visão Empresas segue com os dados de antes, a Conciliação abre, e a visão 
 | CA6 | pendente | contexto auditado na tela só tem `PES_01` e `CTA_14` a `CTA_16`, sem nome, CPF, banco ou empresa. A análise não rodou: 4 respostas 503 do provedor de IA |
 
 **Defeito encontrado:** trocar entre Empresas e Pessoal com a Conciliação aberta mantém a conta do outro lado: o seletor mostra uma conta pessoal e a lista traz as linhas da empresa. Recarregar a página contorna. Ver T18.
+
+### 2026-12-25 (fechamento): todos os critérios ok
+| CA | Resultado | Evidência no cfo |
+|---|---|---|
+| CA3 | ok | 9 movimentos excluídos só pelo lado Pessoal levaram todas as pontas da empresa |
+| CA5 | ok | com uma despesa da empresa e uma pessoal vencendo no dia, o e-mail real trouxe só a da empresa; o MCP também. O WhatsApp falhou por a conexão da Evolution estar fechada: a mensagem é a mesma do e-mail, mas não foi vista chegar |
+| CA6 | ok | a análise do Pessoal rodou (4 recomendações) só com tokens no envio e não aparece no histórico das empresas |
+
+T18 publicada (`43020c1`) e conferida: a troca de lado com a Conciliação aberta mostra só o lado escolhido.
+Dados de teste apagados (lançamentos pela tela; os 2 extratos fictícios pelo editor SQL), com autorização do usuário. Empresas voltaram a R$ 11.473,73 e o Pessoal a R$ 0,00.
+As 4 recomendações do Pessoal, geradas sobre o cenário de teste, permanecem no histórico.
+

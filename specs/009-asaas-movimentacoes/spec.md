@@ -109,7 +109,7 @@ Nenhuma.
 | CA6 | pendente | testes (7.5, 8.2, Visão Geral) | DRE e Fluxo depois de importar |
 | CA7 | pendente | testes (fila, favorecido, regra) | não há transferência após a data de início da conta |
 | CA8 | pendente | testes (mapeamento e executor) | só se aparecer tipo desconhecido |
-| CA9 | pendente | ensaio: saldo na véspera igual ao saldo inicial | classificar a fila; há 2 lançamentos de teste na conta |
+| CA9 | pendente | ensaio: saldo na véspera igual ao saldo inicial | classificar a fila (os 2 lançamentos de teste foram excluídos em 2026-12-25) |
 | CA10 | pendente | teste; ensaio: 112 anteriores ficaram de fora | conferir depois de importar |
 | CA11 | pendente | testes (só `GET`, chave recusada, retomada) | conferir na importação |
 | CA12 | pendente | testes (contexto de IA, log, máscara de CPF/CNPJ) | conferir as linhas gravadas |

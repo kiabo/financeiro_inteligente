@@ -86,3 +86,6 @@ Só `GET` no Asaas e `SELECT` no Supabase, com gravação em memória; saída s�
 
 ### T14 — publicação (2026-12-25)
 `dev` e `main` em `301ee70`, os dois deploys com sucesso. No cfo: Integrações mostra "Importar movimentações" só no Asaas e a janela abre; Conciliação e Fluxo & Lançamentos carregam, sem erro no console. Nenhuma importação foi iniciada.
+
+### Lançamentos de teste excluídos (2026-12-25)
+Com confirmação do usuário: a receita e a taxa do botão "Testar" (pagas em 2026-12-04, conta Asaas). Não havia outros lançamentos de teste. O evento continua no log de eventos.

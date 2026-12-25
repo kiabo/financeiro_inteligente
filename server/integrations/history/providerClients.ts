@@ -176,6 +176,10 @@ export interface AsaasStatementEntry {
 
 export const ASAAS_STATEMENT_PAGE_SIZE = 25;
 
+/** CPF e CNPJ de terceiros não são guardados (spec 009, CA12): vêm, por exemplo, no nome de um MEI. */
+const maskDocuments = (text: string): string =>
+  text.replace(/(?<!\d)(?:\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|\d{3}\.?\d{3}\.?\d{3}-?\d{2})(?!\d)/g, '***');
+
 /** Campos da cobrança que o mapeamento usa; o resto (cartão, Pix, documentos) nem é guardado. */
 const PAYMENT_FIELDS = [
   'id', 'status', 'value', 'netValue', 'billingType', 'customer', 'description', 'externalReference', 'deleted',
@@ -253,7 +257,7 @@ export class AsaasClient extends ReadOnlyClient {
         balance: typeof raw.balance === 'number' ? raw.balance : null,
         type: typeof raw.type === 'string' ? raw.type : '',
         date: String(raw.date),
-        description: typeof raw.description === 'string' ? raw.description : '',
+        description: typeof raw.description === 'string' ? maskDocuments(raw.description) : '',
         paymentId: typeof raw.paymentId === 'string' && raw.paymentId ? raw.paymentId : null,
       };
     });

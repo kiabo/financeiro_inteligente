@@ -43,6 +43,12 @@ const cases: TestCase[] = [
       await assertRejects(() => http.client.listStatement({ start: '2026-12-01', end: '2026-12-31', offset: 0 }), /Resposta inesperada/, 'linha inválida');
     }
   }],
+  ['extrato: CPF e CNPJ na descrição são mascarados antes de qualquer uso (CA12)', async () => {
+    const description = 'Pix para Pessoa Exemplo 12345678909 e Empresa 12.345.678/0001-90, pedido 1234567890';
+    const http = fakeHttp([{ body: { data: [entry({ description })], hasMore: false } }]);
+    const page = await http.client.listStatement({ start: '2026-12-01', end: '2026-12-31', offset: 0 });
+    eq(page.items[0]!.description, 'Pix para Pessoa Exemplo *** e Empresa ***, pedido 1234567890');
+  }],
   ['cobrança e cliente: só o necessário, sem documento, e-mail ou telefone (CA12)', async () => {
     const http = fakeHttp([
       { body: { id: 'pay_1', status: 'RECEIVED', value: 10, netValue: 9, customer: 'cus_1', description: 'x', creditCard: { number: '1' }, pixTransaction: 'y' } },

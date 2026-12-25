@@ -1,5 +1,5 @@
 import { assertEqual, runCases } from '../../../../scripts/testHarness.ts';
-import { computePeriodMetrics, personalNonResultCategoryIds } from '../repository.ts';
+import { anticipationCategoryIds, computePeriodMetrics, personalNonResultCategoryIds } from '../repository.ts';
 import { splitWorkspace } from '../workspaceSpace.ts';
 import { planRuleActions, type StatementRule } from '../../integrations/statementRules.ts';
 import { mixedWorkspace } from './fixtures/mixedWorkspace.ts';
@@ -32,6 +32,29 @@ export function runPersonalResultTests() {
     record('nas empresas nada é excluído', () => {
       const business = splitWorkspace(mixedWorkspace().mixed, 'business');
       assertEqual(personalNonResultCategoryIds(business.companies, business.categories).size, 0, 'conjunto');
+    });
+
+    record('antecipação nas empresas: a venda entra uma vez e o resultado não muda (spec 009, CA6)', () => {
+      const business = splitWorkspace(mixedWorkspace().mixed, 'business');
+      const company = business.companies[0]!;
+      const bank = business.accounts.find((a) => a.company_id === company.id)!;
+      const advance = { ...business.categories[0]!, id: 'b-75', code: '7.5', group_type: 'financial_movement' as const };
+      const categories = [...business.categories, advance];
+      const row = (id: string, type: 'income' | 'expense', amount: number, categoryId: string | null) => ({
+        ...tx(id, type, amount, categoryId), company_id: company.id, account_id: bank.id,
+      });
+      // Venda de 200 antecipada: taxa 5, crédito 200, recebimento 200 e quitação 200
+      const sale = [row('s', 'income', 200, null), row('c', 'income', 200, advance.id), row('f', 'expense', 5, null), row('d', 'expense', 200, advance.id)];
+      const run = (rows: typeof sale) =>
+        computePeriodMetrics(rows, [company], [bank], { scope: 'company', companyId: company.id }, 'cash', '2026-12-01', '2026-12-31', '2026-12-24', new Set(), anticipationCategoryIds(categories));
+      const m = run(sale);
+      assertEqual(m.inflows, 200, 'entradas');
+      assertEqual(m.outflows, 5, 'saídas');
+      assertEqual(m.periodResult, 195, 'resultado');
+      assertEqual(m.projectedBalance - m.previousBalance, 195, 'saldo segue o caixa');
+      // Só o crédito no período: o dinheiro entrou, mas não é resultado
+      const credit = run([row('c', 'income', 200, advance.id)]);
+      assertEqual([credit.inflows, credit.periodResult].join(), '200,0', 'crédito sozinho');
     });
 
     record('regra criada nas empresas não age no Pessoal', () => {

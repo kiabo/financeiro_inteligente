@@ -48,6 +48,7 @@ import {
   resolveEffectiveStatus,
   transactionTouchesContext,
   personalNonResultCategoryIds,
+  anticipationCategoryIds,
 } from '../repository';
 import { isPersonal, isPersonalView } from '../workspaceSpace';
 import { crossEntryCount } from '../crossMovements';
@@ -146,7 +147,8 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
         periodBounds.start,
         periodBounds.end,
         todayISO,
-        personalNonResultCategoryIds(companies, categories)
+        personalNonResultCategoryIds(companies, categories),
+        anticipationCategoryIds(categories)
       ),
     [transactions, companies, accounts, categories, activeContext, regime, periodBounds, todayISO]
   );

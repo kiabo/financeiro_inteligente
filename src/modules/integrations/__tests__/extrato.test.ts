@@ -414,6 +414,22 @@ export async function runExtratoTests(): Promise<TestResult[]> {
     expect(/joaquim|queiroz|123\.456\.789|pix enviado/i.test(serializedJson), false, 'vazamento:');
   });
 
+  check('favorecido e texto do extrato por API não entram no contexto de IA (spec 009, CA12)', () => {
+    const out = buildStatementActions({
+      line: { ...line(-90, '2026-12-10', 'Transação via Pix com chave para Joaquim Pereira Queiroz'), counterparty: 'Joaquim Pereira Queiroz' },
+      account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES,
+      decision: { kind: 'create', description: '', categoryId: 'e1-4.1', productId: null, projectId: null },
+    });
+    const after = apply([], '2026-12-10', out);
+    const { serializedJson } = buildAnonymizedCfoContext({
+      groups: [], companies: COMPANIES, accounts: ACCOUNTS, categories: CATEGORIES, productsServices: [], projects: [],
+      projectForecastItems: [], transactions: after, debts: [], debtInstallments: [], taxObligations: [], vault: [],
+      activeContext: { scope: 'all_independent' }, todayISO: '2026-12-20', referenceMonth: '2026-12',
+    });
+    expect(serializedJson.includes('EMP_01'), true, 'contexto montado:');
+    expect(/joaquim|queiroz|via pix/i.test(serializedJson), false, 'vazamento:');
+  });
+
   await (async () => {
     const name = 'parcela de empréstimo: só os juros e encargos entram na DRE e o saldo sai uma vez (CA8)';
     const memory = new Map<string, string>();

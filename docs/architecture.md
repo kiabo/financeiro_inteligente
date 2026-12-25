@@ -63,6 +63,14 @@ Conciliação Bancária, toda no navegador com RLS (`src/modules/integrations/`)
 - **DRE e saldo:** transferências e o grupo de movimentação financeira (7.x) ficam fora da DRE. Despesa de outra empresa = transferência + despesa na conta dela, marcadas na observação para não serem sugeridas no extrato dessa conta.
 - **Privacidade:** descrições de extrato podem ter nomes; ficam no banco com RLS e entram só na lista de termos proibidos do contexto de IA (CA11).
 
+## Extrato do Asaas por API (spec 009)
+"Importar movimentações" na conexão Asaas. Reaproveita a execução em passos da spec 004 (`import_runs.kind = 'statement'`) e a camada de extrato da 008, no servidor (`server/integrations/history/`).
+- **Executor** (`statementRunner.ts`): uma página de 25 linhas por passo, em janelas mensais; cada movimentação vira uma linha com `line_key = asaas:{id}`; linha de outra importação nunca é mexida. O saldo da última linha e o da véspera da data de início ficam na importação (`bank_statement_imports.file_format = 'api'`).
+- **O que é certo** (`asaasStatementMapper.ts`, lista explícita): recebimento e taxa de cobrança (mesma chave de pagamento do webhook e do histórico, `paymentUpsert.ts`; a taxa vem do valor da linha), tarifas (2.2), antecipação (7.5, criada na primeira) e taxa de antecipação (8.2). Tudo gravado por `resolve_statement_line` (0012 aceita a chave externa). O resto fica na fila.
+- **Regras do titular:** aplicadas no navegador quando a execução termina; o estorno de cobrança conhecida fica pronto para confirmar na Conciliação.
+- **Antecipação na Visão Geral:** a 7.5 fica fora do Resultado e a quitação abate das Entradas (`anticipationCategoryIds`).
+- **Privacidade:** o favorecido vem da descrição e fica em `counterparty_name`; CPF/CNPJ são mascarados na leitura; log e erros guardam só o id da movimentação.
+
 ## Empresas e Pessoal (spec 012)
 O titular tem um perfil **Pessoal** (linha de `companies` com `kind = 'personal'`, CPF no lugar do CNPJ, token `PES_01`, um por login). As duas visões nunca se somam.
 - **Separação:** uma função só, `splitWorkspace` (`core/workspaceSpace.ts`), usada no navegador (telas, ponte MCP, análise diária) e no servidor (`loadTenantWorkspace`, de onde saem MCP, e-mail, WhatsApp e agenda). O cofre vai inteiro, porque é a lista de termos proibidos. O backup cifrado usa `selectTenantRows` e leva tudo, por ser cópia de segurança.

@@ -811,6 +811,14 @@ export function personalNonResultCategoryIds(companies: readonly Company[], cate
   );
 }
 
+/**
+ * Spec 009: antecipação de recebíveis (7.5). O crédito antecipado e a quitação não são resultado, e a quitação
+ * abate das Entradas, para a mesma venda não aparecer duas vezes.
+ */
+export function anticipationCategoryIds(categories: readonly Category[]): Set<string> {
+  return new Set(categories.filter((c) => c.code === '7.5' && c.group_type === 'financial_movement').map((c) => c.id));
+}
+
 export function computePeriodMetrics(
   transactions: readonly Transaction[],
   companies: readonly Company[],
@@ -821,7 +829,9 @@ export function computePeriodMetrics(
   periodEnd: string | null,
   todayISO: string = getTodayISO(),
   /** Categorias que não são renda nem gasto (spec 012: movimentação financeira no Pessoal). */
-  outOfResult: ReadonlySet<string> = new Set()
+  outOfResult: ReadonlySet<string> = new Set(),
+  /** Categorias de antecipação de recebíveis (`anticipationCategoryIds`) */
+  anticipation: ReadonlySet<string> = new Set()
 ): PeriodSummaryMetrics {
   const { accountIds } = getScopedIds(companies, accounts, activeContext);
 
@@ -900,8 +910,16 @@ export function computePeriodMetrics(
       continue;
     }
 
-    if (tx.category_id && outOfResult.has(tx.category_id)) {
+    const anticipated = !!tx.category_id && anticipation.has(tx.category_id);
+    if (tx.category_id && (anticipated || outOfResult.has(tx.category_id))) {
       outOfResultNet += tx.transaction_type === 'income' ? tx.amount : -tx.amount;
+    }
+    // A quitação desconta do que entrou, em vez de virar saída
+    if (anticipated && tx.transaction_type === 'expense') {
+      inflows -= tx.amount;
+      if (effectiveStatus === 'paid') inflowsRealized -= tx.amount;
+      else inflowsPending -= tx.amount;
+      continue;
     }
 
     if (tx.transaction_type === 'income') {

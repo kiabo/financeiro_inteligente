@@ -5,7 +5,7 @@ import { Card, CardContent } from '../../components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Input, Label } from '../../components/ui/input';
 import { useBrand } from '../core/brand';
-import { DEFAULT_LOGO, hasOpaqueBackground, resetBrand, saveBrandNames, uploadBrandImage } from '../core/brandApi';
+import { DEFAULT_LOGO, hasOpaqueBackground, resetBrand, saveBrand } from '../core/brandApi';
 
 const ACCEPT = 'image/png,image/jpeg,image/webp,image/x-icon,.ico';
 const LIMIT_KB = { logo: 512, favicon: 256 };
@@ -117,10 +117,7 @@ export const BrandSettingsView: React.FC = () => {
       }
     }
     void run(async () => {
-      let next = await saveBrandNames(appName, shortName);
-      setBrand(next);
-      if (logo) setBrand((next = await uploadBrandImage('logo', logo)));
-      if (favicon) setBrand((next = await uploadBrandImage('favicon', favicon)));
+      await saveBrand({ appName, shortName, logo, favicon }, setBrand);
       clearFiles();
     }, 'Marca salva.');
   };

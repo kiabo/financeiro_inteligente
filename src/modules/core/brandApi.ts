@@ -72,3 +72,23 @@ export const uploadBrandImage = (kind: 'logo' | 'favicon', file: Blob) =>
   apiJson<Brand>(`/api/brand/${kind}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
 
 export const resetBrand = () => apiJson<Brand>('/api/brand', { method: 'DELETE' });
+
+const brandWrites = {
+  names: saveBrandNames,
+  image: uploadBrandImage,
+};
+
+/** Nomes primeiro, imagens depois: se uma imagem for recusada, a mensagem diz que o nome já valeu. */
+export async function saveBrand(
+  input: { appName: string; shortName: string; logo: Blob | null; favicon: Blob | null },
+  apply: (brand: Brand) => void,
+  api: typeof brandWrites = brandWrites
+): Promise<void> {
+  apply(await api.names(input.appName, input.shortName));
+  try {
+    if (input.logo) apply(await api.image('logo', input.logo));
+    if (input.favicon) apply(await api.image('favicon', input.favicon));
+  } catch (err) {
+    throw new Error(`O nome foi salvo, mas a imagem não. ${err instanceof Error ? err.message : 'Tente enviá-la de novo.'}`);
+  }
+}

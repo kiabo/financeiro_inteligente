@@ -1,6 +1,6 @@
 # Spec 005 — Nome e marca do sistema
 
-- **Status:** aprovado
+- **Status:** em-andamento
 - **Criada em:** 2026-11-26
 - **Aprovada em:** 2026-11-27
 - **Responsável pela aprovação:** usuário

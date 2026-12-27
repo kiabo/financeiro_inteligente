@@ -327,6 +327,17 @@ export async function runExtratoTests(): Promise<TestResult[]> {
     expect([t?.transaction_type, t?.destination_account_id], ['transfer', 'c6']);
   });
 
+  check('regra não aplica categoria desativada e volta a valer quando reativada (spec 013, CA7)', () => {
+    const run = (is_active: boolean) =>
+      planRuleActions({
+        line: line(-12, '2026-12-10', 'tarifa'), hasSuggestion: false, rules: [rule({})], account: ASAAS, accounts: ACCOUNTS,
+        categories: CATEGORIES.map((c) => (c.id === 'e1-4.1' ? { ...c, is_active } : c)),
+      });
+    expect(run(false), null);
+    const active = run(true);
+    expect(active?.resolution === 'apply' && active.create[0]?.category_id, 'e1-4.1');
+  });
+
   check('regra de despesa de outra empresa mantém as duas marcas (CA6)', () => {
     const out = byRule('tarifa', -12, [rule({ category_id: 'e2-4.2', other_account_id: 'c6' })]);
     const after = apply([], '2026-12-10', out!);

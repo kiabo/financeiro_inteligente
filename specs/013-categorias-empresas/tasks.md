@@ -27,7 +27,7 @@ com a aprovação das tarefas.
   demonstração. **Pronto quando:** os testes criam, renomeiam, desativam e reativam numa empresa, as
   recusas funcionam, uma despesa na 4.4 aparece na DRE dentro de Despesas Fixas e o teste do Pessoal
   continua passando. (CA4, CA5, CA6, CA7, CA8, CA9)
-- [ ] T05 — Regra aprendida na Conciliação deixa de aplicar categoria desativada. **Pronto quando:** há
+- [x] T05 — Regra aprendida na Conciliação deixa de aplicar categoria desativada. **Pronto quando:** há
   teste com a categoria desativada (a linha fica na fila) e reativada (a regra volta a valer). (CA7)
 
 ## Parte 3 — Tela e publicação

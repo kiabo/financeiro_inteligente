@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { assert, assertEqual, assertRejects, runCases, type TestCase, type TestCaseResult } from '../../scripts/testHarness.ts';
 import { parsePgUrl, pgArgsFor, pgEnvFor, redactConnectionError } from '../integrations/dbBackup/pgConnection.ts';
 import { createPgRunner } from '../integrations/dbBackup/pgRunner.ts';
-import { evaluateUsage, parseUsageOutput, planLimits, readPlanUsage } from '../integrations/dbBackup/planUsage.ts';
+import { evaluateUsage, parseUsageOutput, planLimits, readPlanUsage, USAGE_SQL } from '../integrations/dbBackup/planUsage.ts';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
@@ -203,6 +203,10 @@ const cases: TestCase[] = [
       try { parseUsageOutput(bad); } catch { failed = true; }
       assert(failed, `deveria recusar "${bad}"`);
     }
+  }],
+  ['uso: o banco é medido como o Supabase mede, somando todos os bancos do servidor (CA4)', () => {
+    assert(/sum\(pg_database_size\(datname\)\) from pg_database/.test(USAGE_SQL), `consulta: ${USAGE_SQL}`);
+    assert(!USAGE_SQL.includes('current_database'), 'não pode medir só o banco atual');
   }],
   ['uso: 69% é normal, 70% avisa, 90% e 100% são críticos (CA4, CA5)', () => {
     const lim = 1000;

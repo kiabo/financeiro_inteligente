@@ -23,9 +23,12 @@ export interface PlanUsage {
   level: UsageLevel;
 }
 
-/** Tamanho do banco e soma dos arquivos do Storage, numa só consulta de leitura. */
+/**
+ * Tamanho do banco e soma dos arquivos do Storage, numa só consulta de leitura. O limite do plano vale para a soma
+ * de todos os bancos do servidor (inclusive os modelos), que é o número da página de uso do Supabase.
+ */
 export const USAGE_SQL =
-  "select pg_database_size(current_database()), coalesce((select sum((metadata->>'size')::bigint) from storage.objects), 0)";
+  "select (select sum(pg_database_size(datname)) from pg_database), coalesce((select sum((metadata->>'size')::bigint) from storage.objects), 0)";
 
 /** Saída do `psql -A -t`: `14784179|0`. */
 export function parseUsageOutput(out: string): { dbBytes: number; storageBytes: number } {

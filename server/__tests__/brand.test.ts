@@ -2,6 +2,14 @@ import express from 'express';
 import fs from 'fs';
 import type { AddressInfo } from 'net';
 import { assert, assertEqual, assertRejects, runCases, type TestCase, type TestCaseResult } from '../../scripts/testHarness.ts';
+import type { AnonymizedFinancialContext } from '../../src/modules/ai-cfo/aiContextBuilder.ts';
+import { cfoSystemInstruction } from '../aiProvider.ts';
+import { composeCfoCriticalMessage, composeDueTodayMessage, composeOverdueMessage, composeWeeklySummary } from '../integrations/alerts/notificationService.ts';
+import { calendarEventContent } from '../integrations/alerts/calendarSync.ts';
+import type { AgendaItem } from '../integrations/alerts/agendaBuilder.ts';
+import { BACKUP_FILE_PREFIX, backupFolderName } from '../integrations/backupService.ts';
+import { composeBackupFailedMessage } from '../integrations/dbBackup/dbBackupAlerts.ts';
+import { privacyNotice } from '../mcpHandler.ts';
 import { brandNameForAi } from '../brand/aiSafeName.ts';
 import { brandIndexHtml, brandManifest } from '../brand/brandPages.ts';
 import { createBrandRouter } from '../brand/brandRoutes.ts';
@@ -164,6 +172,47 @@ const cases: TestCase[] = [
     assertEqual(parsed.name, 'A & "B" $1 — Inteligência Financeira', 'name');
     assertEqual(parsed.short_name, 'A&B', 'short_name');
     assertEqual(parsed.start_url, '/', 'resto mantido');
+  }],
+
+  ['textos: com o nome novo, alertas, agenda, CFO e MCP usam o nome; sem ele, os de hoje (CA1, CA7)', () => {
+    const item = { date: '2026-12-27', status: 'pending', kind: 'payable', amount: 10, sourceType: 'transaction', companyToken: 'EMP_01', token: 'CTA_01', label: 'x' } as unknown as AgendaItem;
+    const overdue = { ...item, status: 'overdue' } as AgendaItem;
+    const ctx = {
+      periodCurrentLabel: 'dez',
+      healthSummary: { healthScore: 80, classification: 'Boa', freeCash: 1, runwayMonths: null, netResultCurrent: 1, netMarginPct: 1, grossRevenueCurrent: 1, grossRevenueCompare: 1, overdueInstallmentsCount: 0, overdueTaxesCount: 0 },
+      cashRisk45d: { pendingInflows45d: 0, pendingOutflows45d: 0, debtService45d: 0, taxOutflows45d: 0, projectedCash45d: 0, hasCashRisk45d: false, riskSeverity: 'none' },
+    } as unknown as AnonymizedFinancialContext;
+    const insight = [{ title: 't', summary: 's', impact: 1 }];
+    const texts = (brand?: string) =>
+      [
+        composeDueTodayMessage([item], false, '2026-12-27', brand),
+        composeDueTodayMessage([item], true, '2026-12-27', brand),
+        composeOverdueMessage([overdue], false, '2026-12-27', brand),
+        composeWeeklySummary(ctx, brand),
+        composeCfoCriticalMessage(insight, brand),
+        composeBackupFailedMessage('erro', new Date('2026-12-27T10:00:00Z'), brand),
+      ].map((m) => JSON.stringify(m));
+    for (const text of texts('Nome Teste')) assert(text.includes('Nome Teste ·') && !text.includes('Vértice'), text.slice(0, 120));
+    for (const text of texts()) assert(text.includes('Vértice ·'), text.slice(0, 120));
+    assertEqual(composeDueTodayMessage([item], false, '2026-12-27')!.subject.startsWith('Vértice · 1 vencimento(s) hoje'), true, 'assunto de hoje');
+    assert(calendarEventContent(item, false, 'Nome Teste').description.includes('Abra o Nome Teste'), 'agenda com o nome');
+    assert(calendarEventContent(item, false).description.startsWith('Origem: Vértice (transaction)'), 'agenda de hoje');
+    for (const kind of ['analysis', 'chat'] as const) {
+      assert(cfoSystemInstruction(kind, null, 'Nome Teste').includes('Nome Teste.'), `${kind} com o nome`);
+      assert(cfoSystemInstruction(kind, null).includes('Vértice.'), `${kind} de hoje`);
+      assert(!cfoSystemInstruction(kind, null, null).includes('Vértice'), `${kind} neutro`);
+    }
+    assertEqual(privacyNotice('Vértice'), '100% Anonimizado via Cofre Vértice (Zero-Leak Verified)', 'aviso de hoje');
+    assertEqual(privacyNotice(null), '100% Anonimizado via Cofre (Zero-Leak Verified)', 'aviso neutro');
+    assertEqual(backupFolderName('Vértice'), 'Vértice Backups (cifrados)', 'pasta de hoje');
+    assertEqual(backupFolderName('Nome Teste'), 'Nome Teste Backups (cifrados)', 'pasta nova');
+  }],
+  ['nomes técnicos não mudam (backup, MCP, Stripe, credenciais)', () => {
+    assertEqual(BACKUP_FILE_PREFIX, 'vertice-backup-', 'prefixo');
+    const read = (path: string) => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+    assert(read('integrations/backupService.ts').includes("format: 'vertice-backup'"), 'formato');
+    assert(read('integrations/backupService.ts').includes('.vtxbak'), 'extensão');
+    assert(read('mcpHandler.ts').includes("'vertice-privacy-mcp'"), 'servidor MCP');
   }],
 
   ['rotas: GET é público e devolve só os cinco campos (CA4)', () =>

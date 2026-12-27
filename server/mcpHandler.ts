@@ -18,6 +18,7 @@ import {
   type AnonymizedFinancialContext,
 } from '../src/modules/ai-cfo/aiContextBuilder.ts';
 import { assertServerPayloadZeroLeak } from './aiProvider.ts';
+import { getBrandStore } from './brand/brandStore.ts';
 import { getSupabaseAdmin, isServerSandboxMode } from './supabaseAdmin.ts';
 import { PERSONAL_TOKEN } from '../src/modules/core/workspaceSpace.ts';
 import { loadTenantWorkspace } from './tenantData.ts';
@@ -643,6 +644,9 @@ async function persistSimulatedDraftToDatabase(
   return { projectId: project.id, projectToken: project.analytical_token };
 }
 
+/** O aviso vai na resposta ao assistente de IA: o nome só entra quando pode sair (`brand/aiSafeName.ts`). */
+export const privacyNotice = (aiName: string | null) => `100% Anonimizado via Cofre${aiName ? ` ${aiName}` : ''} (Zero-Leak Verified)`;
+
 async function executeMcpTool(
   state: TenantMcpBridgeState,
   token: McpTokenRegistryRecord,
@@ -652,6 +656,7 @@ async function executeMcpTool(
   | { ok: true; payload: Record<string, unknown>; summary: string }
   | { ok: false; code: number; message: string }
 > {
+  const notice = privacyNotice(await getBrandStore().getAiBrandName());
   // Valida que nenhum argumento enviado contém PII ou campo identificável
   assertServerPayloadZeroLeak(rawArgs);
   const ctx = state.anonymizedContext;
@@ -671,7 +676,7 @@ async function executeMcpTool(
       : ctx.accounts;
 
     const payload = {
-      privacyNotice: '100% Anonimizado via Cofre Vértice (Zero-Leak Verified)',
+      privacyNotice: notice,
       scopeToken: entityToken ?? ctx.scopeToken,
       regime: ctx.regime,
       periodCurrent: ctx.periodCurrentLabel,
@@ -708,7 +713,7 @@ async function executeMcpTool(
     }
 
     const payload = {
-      privacyNotice: '100% Anonimizado via Cofre Vértice (Zero-Leak Verified)',
+      privacyNotice: notice,
       filterToken: projectToken ?? 'ALL_PROJECTS',
       projects: matchedProjects,
       companyCashContext: ctx.companies.map((c) => ({
@@ -740,7 +745,7 @@ async function executeMcpTool(
       });
 
     const payload: Record<string, unknown> = {
-      privacyNotice: '100% Anonimizado via Cofre Vértice (Zero-Leak Verified)',
+      privacyNotice: notice,
       periodCurrent: ctx.periodCurrentLabel,
       dimension,
     };
@@ -957,7 +962,7 @@ async function executeMcpTool(
     }
 
     const payload = {
-      privacyNotice: '100% Anonimizado via Cofre Vértice (Zero-Leak Verified)',
+      privacyNotice: notice,
       savedAsDraft: true,
       draftStatus: 'idea_simulation',
       draftId: draft.draftId,

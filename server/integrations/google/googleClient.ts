@@ -270,7 +270,7 @@ export interface DriveFile {
   md5Checksum?: string;
 }
 
-export async function ensureDriveFolder(tenantId: string, knownFolderId: string | null, folderName: string): Promise<string> {
+export async function ensureDriveFolder(tenantId: string, knownFolderId: string | null, folderName: string, brandName: string): Promise<string> {
   if (knownFolderId) {
     try {
       const f = await googleApi<{ id: string; trashed?: boolean }>(
@@ -288,7 +288,7 @@ export async function ensureDriveFolder(tenantId: string, knownFolderId: string 
     body: JSON.stringify({
       name: folderName,
       mimeType: 'application/vnd.google-apps.folder',
-      description: 'Backups criptografados (AES-256-GCM) da plataforma Vértice. Restauração exige a BACKUP_ENCRYPTION_KEY.',
+      description: `Backups criptografados (AES-256-GCM) da plataforma ${brandName}. Restauração exige a BACKUP_ENCRYPTION_KEY.`,
     }),
   });
   return created.id;

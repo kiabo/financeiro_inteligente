@@ -1,3 +1,4 @@
+import { getBrandName } from '../brand/brandStore.ts';
 import { buildAnonymizedCfoContext } from '../../src/modules/ai-cfo/aiContextBuilder.ts';
 import { rehydrateFromAI } from '../../src/modules/vault/anonymizer.ts';
 import { getSupabaseAdmin } from '../supabaseAdmin.ts';
@@ -106,14 +107,14 @@ export async function runDailyJobsForTenant(
   // 3. Alertas
   const items = buildAgendaItems(workspace, { todayISO, fromISO: addDaysISO(todayISO, -120), toISO: todayISO });
   if (prefs.notify_due_today) {
-    const msg = composeDueTodayMessage(items, prefs.include_real_labels, todayISO);
+    const msg = composeDueTodayMessage(items, prefs.include_real_labels, todayISO, await getBrandName());
     if (msg) {
       const results = await dispatchNotification({ prefs, kind: 'due_today', dedupeKey: `due_today:${todayISO}`, message: msg, itemsCount: items.filter((i) => i.date === todayISO).length });
       report.notifications.push({ kind: 'due_today', results });
     }
   }
   if (prefs.notify_overdue) {
-    const msg = composeOverdueMessage(items, prefs.include_real_labels, todayISO);
+    const msg = composeOverdueMessage(items, prefs.include_real_labels, todayISO, await getBrandName());
     if (msg) {
       const results = await dispatchNotification({ prefs, kind: 'overdue', dedupeKey: `overdue:${todayISO}`, message: msg, itemsCount: items.filter((i) => i.status === 'overdue').length });
       report.notifications.push({ kind: 'overdue', results });
@@ -126,7 +127,7 @@ export async function runDailyJobsForTenant(
     (!prefs.last_weekly_summary_at || now.getTime() - new Date(prefs.last_weekly_summary_at).getTime() > 6 * 24 * 3600 * 1000);
   if (weeklyDue && workspace.companies.length > 0) {
     const ctx = buildAnonymizedCfoContext({ ...workspace, activeContext: { scope: 'all_independent' }, regime: 'cash' }).context;
-    const results = await dispatchNotification({ prefs, kind: 'weekly_summary', dedupeKey: `weekly:${todayISO}`, message: composeWeeklySummary(ctx), itemsCount: 1 });
+    const results = await dispatchNotification({ prefs, kind: 'weekly_summary', dedupeKey: `weekly:${todayISO}`, message: composeWeeklySummary(ctx, await getBrandName()), itemsCount: 1 });
     report.notifications.push({ kind: 'weekly_summary', results });
     if (results.some((r) => r.status === 'sent')) {
       await admin.from('notification_preferences').update({ last_weekly_summary_at: now.toISOString() }).eq('tenant_id', tenantId);
@@ -148,7 +149,7 @@ export async function runDailyJobsForTenant(
         const base = { title: r.title_tokenized, summary: r.summary_tokenized, impact: Number(r.estimated_financial_impact ?? 0) };
         return prefs.include_real_labels ? rehydrateFromAI(base, workspace.vault, { isAuthenticatedClient: true, includeFormattedCnpj: false }) : base;
       });
-      const msg = composeCfoCriticalMessage(mapped);
+      const msg = composeCfoCriticalMessage(mapped, await getBrandName());
       if (msg) {
         const key = `cfo:${rows.map((r) => r.id).sort().join(',').slice(0, 180)}`;
         const results = await dispatchNotification({ prefs, kind: 'cfo_critical', dedupeKey: key, message: msg, itemsCount: rows.length });

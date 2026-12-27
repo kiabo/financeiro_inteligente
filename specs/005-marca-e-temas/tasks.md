@@ -34,7 +34,7 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 - [x] T06 — Manifesto e título servidos: `GET /manifest.webmanifest` dinâmico (lê o do `dist` e troca `name`/`short_name`), troca de `<title>`, `og:title` e `apple-mobile-web-app-title` no `index.html` servido em produção (valores escapados) e `globIgnores: ['manifest.webmanifest']` no Workbox em `vite.config.ts`.
   **Pronto quando:** testes confirmam o nome (escapado) no manifesto e no HTML servido, `npm run build` passa e `dist/sw.js` não pré-armazena o manifesto. (CA2, CA5)
 
-- [ ] T07 — Nome nos textos do servidor: `compose*` com `brandName` (padrão `'Vértice'`), `dailyJobs`/`automationRoutes` passam `await getBrandName()`, `calendarSync`, `dbBackupAlerts` (já aceita `brandName`; falta passar o nome), `aiProvider` (instruções viram funções), `mcpHandler` (`privacyNotice`), `webhookRoutes` ("Evento de teste"), nome exibido da pasta do Drive. Nomes técnicos intocados.
+- [x] T07 — Nome nos textos do servidor: `compose*` com `brandName` (padrão `'Vértice'`), `dailyJobs`/`automationRoutes` passam `await getBrandName()`, `calendarSync`, `dbBackupAlerts` (já aceita `brandName`; falta passar o nome), `aiProvider` (instruções viram funções), `mcpHandler` (`privacyNotice`), `webhookRoutes` ("Evento de teste"), nome exibido da pasta do Drive. Nomes técnicos intocados.
   **Pronto quando:** com `brandName: 'Nome Teste'` assunto, rodapé, WhatsApp de teste, instruções do CFO e mensagem do calendário usam o nome; sem ele os textos são idênticos aos de hoje (testes antigos verdes); um teste confere que prefixo, formato e extensão do backup e `vertice-privacy-mcp` não mudaram. (CA1, CA7)
 
 ## Cliente

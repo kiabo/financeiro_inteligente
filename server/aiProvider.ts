@@ -1,3 +1,5 @@
+import { getBrandStore } from './brand/brandStore.ts';
+import { DEFAULT_BRAND_NAME } from './brand/defaults.ts';
 import { GoogleGenAI, Type } from '@google/genai';
 
 export type AiProviderKind = 'gemini' | 'openai';
@@ -164,7 +166,7 @@ async function callOpenAiCompatibleJson<T>(params: {
   return JSON.parse(content) as T;
 }
 
-const CFO_ANALYSIS_SYSTEM_INSTRUCTION = `Você é o CFO Virtual da plataforma Vértice.
+const CFO_ANALYSIS_SYSTEM_INSTRUCTION = (name: string | null) => `Você é o CFO Virtual ${name ? `da plataforma ${name}` : 'desta plataforma'}.
 REGRAS INVIOLÁVEIS DE PRIVACIDADE E PRECISÃO MATEMÁTICA:
 1. Todos os dados recebidos são 100% ANONIMIZADOS por tokens do Cofre (GRP_XX, EMP_XX, CTA_XX, PRD_XX, SRV_XX, PRJ_XX, CRD_XX, PES_XX).
 2. NUNCA tente adivinhar nomes reais, cidades ou CNPJs. Cite EXCLUSIVAMENTE os tokens exatos presentes no JSON (ex.: "EMP_01", "PRD_02", "PRJ_01").
@@ -184,8 +186,9 @@ Os dados são as finanças pessoais do titular (token PES_01). Não é uma empre
 CNPJ nem faturamento. Trate receitas como renda e despesas como gastos, e foque em orçamento, reserva de emergência, dívidas e juros,
 impostos pessoais e risco de faltar caixa. Nunca tente identificar a pessoa.`;
 
-export function cfoSystemInstruction(kind: 'analysis' | 'chat', context: unknown): string {
-  const base = kind === 'analysis' ? CFO_ANALYSIS_SYSTEM_INSTRUCTION : CFO_CHAT_SYSTEM_INSTRUCTION;
+/** `aiName`: nome da marca que pode ir para a IA; `null` deixa o texto neutro (ver `brand/aiSafeName.ts`). */
+export function cfoSystemInstruction(kind: 'analysis' | 'chat', context: unknown, aiName: string | null = DEFAULT_BRAND_NAME): string {
+  const base = (kind === 'analysis' ? CFO_ANALYSIS_SYSTEM_INSTRUCTION : CFO_CHAT_SYSTEM_INSTRUCTION)(aiName);
   const personal = (context as { profile?: unknown } | null)?.profile === 'personal';
   return personal ? base + PERSONAL_INSTRUCTION : base;
 }
@@ -195,6 +198,7 @@ export async function generateCfoStrategicInsights(
 ): Promise<AiAnalysisResponse> {
   assertServerPayloadZeroLeak(anonymizedContext);
   const config = getAiProviderConfig();
+  const aiName = await getBrandStore().getAiBrandName();
 
   const userPrompt = `Analise o seguinte contexto financeiro 100% anonimizado e gere de 3 a 5 diagnósticos e recomendações estratégicas prioritárias em JSON:\n\n${JSON.stringify(
     anonymizedContext
@@ -203,7 +207,7 @@ export async function generateCfoStrategicInsights(
   if (config.provider === 'openai') {
     const parsed = await callOpenAiCompatibleJson<{ insights?: AiInsightDraft[] }>({
       systemInstruction:
-        cfoSystemInstruction('analysis', anonymizedContext) +
+        cfoSystemInstruction('analysis', anonymizedContext, aiName) +
         '\nRetorne JSON no formato {"insights": [{category, severity, title_tokenized, summary_tokenized, recommendation_tokenized, related_tokens, estimated_financial_impact, impact_horizon_days, confidence_pct}]}.',
       userPrompt,
       model: config.model,
@@ -220,7 +224,7 @@ export async function generateCfoStrategicInsights(
     model: config.model,
     contents: userPrompt,
     config: {
-      systemInstruction: cfoSystemInstruction('analysis', anonymizedContext),
+      systemInstruction: cfoSystemInstruction('analysis', anonymizedContext, aiName),
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,
@@ -286,7 +290,7 @@ export async function generateCfoStrategicInsights(
   };
 }
 
-const CFO_CHAT_SYSTEM_INSTRUCTION = `Você é o CFO Virtual analítico e privado do sistema Vértice.
+const CFO_CHAT_SYSTEM_INSTRUCTION = (name: string | null) => `Você é o CFO Virtual analítico e privado ${name ? `do sistema ${name}` : 'deste sistema'}.
 Responda perguntas financeiras estratégicas em português do Brasil usando EXCLUSIVAMENTE os dados numéricos e os tokens analíticos (GRP_XX, EMP_XX, CTA_XX, PRD_XX, SRV_XX, PRJ_XX, CRD_XX, PES_XX) contidos no contexto anonimizado.
 REGRAS:
 - Sempre referencie as entidades pelos seus tokens exatos (ex.: EMP_01, PRD_02, PRJ_01) para que a camada local do cliente traduza para o usuário autenticado.
@@ -305,6 +309,7 @@ export async function answerCfoChatQuestion(params: {
   });
 
   const config = getAiProviderConfig();
+  const aiName = await getBrandStore().getAiBrandName();
   const historyBlock =
     params.history.length > 0
       ? `Histórico recente (anonimizado):\n${params.history
@@ -324,7 +329,7 @@ export async function answerCfoChatQuestion(params: {
       suggested_followup?: string;
     }>({
       systemInstruction:
-        cfoSystemInstruction('chat', params.anonymizedContext) +
+        cfoSystemInstruction('chat', params.anonymizedContext, aiName) +
         '\nRetorne JSON no formato {"answer_tokenized": string, "referenced_tokens": string[], "suggested_followup": string}.',
       userPrompt: prompt,
       model: config.model,
@@ -344,7 +349,7 @@ export async function answerCfoChatQuestion(params: {
     model: config.model,
     contents: prompt,
     config: {
-      systemInstruction: cfoSystemInstruction('chat', params.anonymizedContext),
+      systemInstruction: cfoSystemInstruction('chat', params.anonymizedContext, aiName),
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,

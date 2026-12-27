@@ -27,12 +27,12 @@ O nome "Vértice" e o logo estão fixos no código (17 ocorrências do nome). O 
 - Nenhuma mudança de cores nem de tema.
 
 ## Critérios de aceite
-- [ ] CA1: sem personalização, as telas principais (claro e escuro) são visualmente idênticas às de hoje.
-- [ ] CA2: trocar o nome atualiza menu, login, título da aba e nome do PWA.
-- [ ] CA3: logo e favicon enviados aparecem no menu, no login e na aba (limite de tamanho e tipo de arquivo validado).
-- [ ] CA4: só `owner` e `admin` alteram a marca (um usuário `analyst` não vê a tela e a API recusa); qualquer pessoa lê, mesmo sem login, apenas nome, nome curto, logo e favicon, nada sensível.
-- [ ] CA5: a tela de login mostra a marca correta antes de autenticar.
-- [ ] CA6: o logo continua legível em fundo claro e escuro (a tela avisa se o arquivo enviado não tiver fundo transparente, quando isso piorar a leitura).
+- [x] CA1: sem personalização, as telas principais (claro e escuro) são visualmente idênticas às de hoje.
+- [x] CA2: trocar o nome atualiza menu, login, título da aba e nome do PWA.
+- [x] CA3: logo e favicon enviados aparecem no menu, no login e na aba (limite de tamanho e tipo de arquivo validado).
+- [x] CA4: só `owner` e `admin` alteram a marca (um usuário `analyst` não vê a tela e a API recusa); qualquer pessoa lê, mesmo sem login, apenas nome, nome curto, logo e favicon, nada sensível.
+- [x] CA5: a tela de login mostra a marca correta antes de autenticar.
+- [x] CA6: o logo continua legível em fundo claro e escuro (a tela avisa se o arquivo enviado não tiver fundo transparente, quando isso piorar a leitura).
 - [ ] CA7: o novo nome aparece nos e-mails e nos alertas de WhatsApp (assunto e rodapé) e nas instruções do CFO virtual. Nas instruções do CFO e no aviso do MCP, que vão para IA externa, o nome não entra quando bate com nome de empresa ou termo do Cofre (constituição nº 1): o texto fica neutro.
 
 ## Fora de escopo
@@ -54,4 +54,14 @@ O nome "Vértice" e o logo estão fixos no código (17 ocorrências do nome). O 
 - **Alcance da marca:** a mesma para todos os usuários; só administradores alteram; marca por empresa não é necessária por enquanto; o nome novo vale em e-mails e WhatsApp (2026-11-27). Motivo: o usuário não quer que o sistema se chame "Vértice".
 
 ## Registro de verificação
-—
+Verificado no cfo em 2026-12-27, com o nome de teste "Painel Exemplo" e imagens de teste, depois revertidos com "Restaurar padrão". `tsc`, 366 testes e build verdes.
+
+| CA | Resultado | Evidência |
+|---|---|---|
+| CA1 | ok | Sem personalização: Visão Geral em claro e escuro, login, título, manifesto e nome do app como antes; a única diferença é o item novo "Marca" no menu. Comparação visual, não pixel a pixel. |
+| CA2 | ok | Menu, título da aba, diálogo de instalar, `/manifest.webmanifest` (`name`, `short_name`) e `index.html` servido com o nome novo. Não testado: instalar o app num aparelho. |
+| CA3 | ok | Logo no menu, no login e ícone na aba; arquivo falso com nome `.png` recusado. Limites de tamanho por teste automático. |
+| CA4 | ok | Dono vê a tela; `PUT` e `DELETE` sem login dão 401; `GET /api/brand` devolve só os cinco campos. `analyst` só por teste automático (não há usuário `analyst`). |
+| CA5 | ok | Login aberto sem sessão (Chrome sem interface, perfil vazio) já com o nome e o logo novos. |
+| CA6 | ok | Aviso aparece no PNG com fundo e não no transparente; pré-visualização em claro e escuro. |
+| CA7 | pendente | Coberto por teste automático. Falta o "Testar alerta" no cfo, que envia e-mail/WhatsApp reais (precisa de ok). O texto enviado à IA só tem teste automático; com os dados reais, o nome da empresa seria barrado. |

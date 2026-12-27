@@ -107,4 +107,5 @@ Verificado em 2026-12-27, no cfo com `main` publicada; `tsc`, 343 testes e build
 | CA8 | ok | cfo: padrão sem "Desativar", grupos 7.0 e 8.0 sem botões nem criação, sem excluir nem trocar código ou tipo |
 | CA9 | ok | cfo: recusados nome repetido (sem acento), CPF e nome do Cofre, com o motivo; CNPJ por teste automático |
 
-A categoria "4.5 Teste renomeado" ficou desativada no cfo (a tela não exclui).
+A categoria de teste "4.5 Teste renomeado" foi apagada do banco em 2026-12-27, com o ok do titular; não tinha
+lançamentos, regras nem subcategorias.

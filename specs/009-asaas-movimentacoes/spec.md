@@ -49,7 +49,7 @@ A spec 008 já criou o modelo (extrato em duas camadas, classificação, fila de
 18. A tela mostra também o saldo do Asaas **na véspera da data de início** da conta (quando o período a alcança), para o titular conferir o saldo inicial. O sistema não o altera sozinho.
 
 ## Critérios de aceite
-- [ ] CA1: importar um período do Asaas cria uma linha por movimentação do extrato; contagem, soma das entradas e soma das saídas conferem com o extrato do painel do Asaas.
+- [x] CA1: importar um período do Asaas cria uma linha por movimentação do extrato; contagem, soma das entradas e soma das saídas conferem com o extrato do painel do Asaas.
 - [x] CA2: reimportar o mesmo período, ou um sobreposto, resulta em 0 linhas e 0 lançamentos novos.
 - [ ] CA3: o recebimento de uma cobrança já importada ou recebida por webhook é ligado a ela (que fica paga), sem lançamento novo; um webhook que chegue depois também não duplica.
 - [ ] CA4: o recebimento de uma cobrança ausente do sistema cria uma única receita; importar depois o histórico de cobranças não cria outra.
@@ -57,7 +57,7 @@ A spec 008 já criou o modelo (extrato em duas camadas, classificação, fila de
 - [x] CA6: numa antecipação, a DRE mostra a receita da cobrança uma vez e a taxa de antecipação como despesa financeira; o crédito e a quitação ficam fora da DRE e o saldo confere.
 - [ ] CA7: transferência, Pix enviado e pagamento de conta ficam na fila até o titular decidir (salvo regra dele), mostrando o favorecido ou emissor quando o Asaas informa.
 - [ ] CA8: uma movimentação de tipo desconhecido entra como "Outros" na fila e conta para o saldo depois de classificada.
-- [ ] CA9: com a fila vazia e o saldo inicial correto, a diferença entre o saldo do sistema e o do Asaas é R$ 0,00.
+- [x] CA9: com a fila vazia e o saldo inicial correto, a diferença entre o saldo do sistema e o do Asaas é R$ 0,00.
 - [x] CA10: linhas anteriores à data de início da conta não entram.
 - [ ] CA11: a importação só faz consultas ao Asaas; chave sem permissão ou inválida mostra mensagem clara; falha no meio permite retomar sem perder nem repetir.
 - [ ] CA12: nomes de favorecidos, emissores e textos das linhas não saem para IA externa; o log da importação não os guarda e documentos (CPF/CNPJ) e dados bancários de terceiros não são armazenados.
@@ -101,7 +101,7 @@ Conferido no banco (só leitura), contra o extrato consultado direto na API do A
 
 | Critério | Resultado | Evidência | O que falta |
 |---|---|---|---|
-| CA1 | pendente | 103 linhas = 103 movimentações da API, mesmos ids, somas de entradas e saídas iguais | o titular comparar com o painel do Asaas |
+| CA1 | ok (2026-12-27) | 103 linhas = 103 movimentações da API, mesmos ids, somas iguais; o titular conferiu com o painel do Asaas | — |
 | CA2 | ok | reimportação sobreposta: 0 linhas novas, 103 já importadas, nenhum lançamento novo ou alterado | nada |
 | CA3 | pendente | os 14 recebimentos ligaram-se a receitas existentes e pagas; nenhuma receita nova nem chave repetida | webhook chegando depois: só por teste automático |
 | CA4 | pendente | teste automático | não havia cobrança ausente no período |
@@ -109,7 +109,7 @@ Conferido no banco (só leitura), contra o extrato consultado direto na API do A
 | CA6 | ok | DRE de dezembro: receita das cobranças uma vez, taxa de antecipação em 8.2, 7.5 fora; sistema + fila = saldo do Asaas | nada |
 | CA7 | pendente | 27 compras no cartão ficaram na fila; transferência e Pix por teste automático | não houve transferência, Pix ou boleto desde a data de início |
 | CA8 | pendente | teste automático | nenhum tipo desconhecido no período |
-| CA9 | pendente | diferença na tela = soma da fila, sem lançamento pago fora do extrato; saldo na véspera = saldo inicial | o titular classificar as 27 compras e a diferença ir a R$ 0,00 |
+| CA9 | ok (2026-12-27) | no cfo, conta Asaas: 0 a classificar, banco R$ 362,83 = sistema R$ 362,83, diferença R$ 0,00 (extrato até 2026-12-25) | — |
 | CA10 | ok | 112 movimentações anteriores à data de início ficaram de fora; nenhuma linha anterior gravada | nada |
 | CA11 | pendente | testes (só `GET`, chave recusada, retomada); a importação real concluiu sem erro | chave inválida e falha no meio: só por teste automático |
 | CA12 | pendente | nenhuma linha ou lançamento com CPF/CNPJ; execuções sem erros registrados; contexto de IA por teste automático | decisão do titular sobre aceitar o teste |

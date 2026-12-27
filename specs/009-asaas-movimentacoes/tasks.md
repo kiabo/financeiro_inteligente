@@ -30,7 +30,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. A conta Asaas é rea
 
 ## Parte 4 — Publicar e verificar
 - [x] T14 — Publicar (`dev` → `main`). **Pronto quando:** deploy com sucesso e a tela de Integrações e a Conciliação abrem no cfo.
-- [ ] T15 — **(usuário)** Conferir se há OFX/CSV já importado na conta Asaas, o saldo inicial e a data de início; importar **um mês** e comparar contagem e somas com o painel do Asaas. **Pronto quando:** os números conferem. (CA1, CA9, CA10)
+- [x] T15 — **(usuário)** Conferir se há OFX/CSV já importado na conta Asaas, o saldo inicial e a data de início; importar **um mês** e comparar contagem e somas com o painel do Asaas. **Pronto quando:** os números conferem. (CA1, CA9, CA10)
 - [ ] T16 — Verificação final no cfo contra todos os critérios (`/sdd-verify 009`). **Pronto quando:** CA1–CA13 têm resultado, evidência e data na spec. (CA1–CA13)
 
 ## Notas de execução
@@ -92,5 +92,5 @@ Com confirmação do usuário: a receita e a taxa do botão "Testar" (pagas em 2
 
 ### T15–T16 — importação real e verificação (2026-12-25)
 - Importação de 27/11 a 25/12 feita pela tela, com o ok do usuário (não há OFX do Asaas): 103 linhas, 76 resolvidas, 27 a classificar, 0 erros; reimportação sobreposta sem nada novo.
-- T15 fica aberta até o usuário comparar com o painel do Asaas. T16 fica aberta até fechar os critérios pendentes (tabela na spec).
+- T15: o usuário conferiu com o painel do Asaas em 2026-12-27 e os números estão ok. T16 fica aberta até fechar os critérios pendentes (tabela na spec).
 - Para desfazer a importação: ver "Rollback" no plano. Além dos 50 lançamentos criados, 12 taxas passaram de pendente a paga.

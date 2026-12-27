@@ -13,7 +13,7 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 
 ## Banco
 
-- [ ] T01 — Escrever `supabase/migrations/0014_marca_do_sistema.sql`: valor de auditoria `branding.updated`, tabela `app_branding` de uma linha (`id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id)`, nomes com limites de tamanho, caminhos, `assets_version`, `updated_by`, `updated_at`) com RLS + FORCE RLS **sem política** e `REVOKE ALL` de `anon`/`authenticated`,
+- [x] T01 — Escrever `supabase/migrations/0014_marca_do_sistema.sql`: valor de auditoria `branding.updated`, tabela `app_branding` de uma linha (`id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id)`, nomes com limites de tamanho, caminhos, `assets_version`, `updated_by`, `updated_at`) com RLS + FORCE RLS **sem política** e `REVOKE ALL` de `anon`/`authenticated`,
   bucket privado `branding` (512 KB; PNG, JPEG, WebP, ICO) sem política em `storage.objects`, e rollback comentado.
   **Pronto quando:** o arquivo é idempotente, não usa o valor novo do enum na mesma transação e passa em leitura linha a linha contra a `0006` e a `0008`. (CA4)
 

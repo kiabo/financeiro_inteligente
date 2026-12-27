@@ -1,3 +1,5 @@
+import { getBrandName } from '../brand/brandStore.ts';
+import { DEFAULT_BRAND_NAME } from '../brand/defaults.ts';
 import express, { type Request, type Response } from 'express';
 import { getAuthUser, requireUser } from '../authMiddleware.ts';
 import { prepareSigningSecretChange, auditFieldsFor, MIN_SIGNING_SECRET_LENGTH } from './connectionSecrets.ts';
@@ -122,7 +124,8 @@ export function buildTestRequest(
   provider: WebhookProviderId,
   signingSecret: string,
   config: ConnectionConfig,
-  now: Date
+  now: Date,
+  brandName = DEFAULT_BRAND_NAME
 ): { rawBody: Buffer; headers: Record<string, string> } {
   const stamp = now.getTime();
   if (provider === 'stripe') {
@@ -135,7 +138,7 @@ export function buildTestRequest(
           id: `pi_test_${stamp}`,
           amount_received: 15000,
           currency: 'brl',
-          description: 'Evento de teste Vértice',
+          description: `Evento de teste ${brandName}`,
           metadata: {},
         },
       },
@@ -155,7 +158,7 @@ export function buildTestRequest(
         value: 150,
         netValue: 146.01,
         billingType: 'PIX',
-        description: 'Evento de teste Vértice',
+        description: `Evento de teste ${brandName}`,
         paymentDate: now.toISOString().slice(0, 10),
         creditDate: now.toISOString().slice(0, 10),
       },
@@ -185,7 +188,7 @@ export function buildTestRequest(
   setPath(mapping.fee_path, mapping.amount_in_cents ? 399 : 3.99);
   setPath(mapping.date_path, today);
   setPath(mapping.settlement_date_path, today);
-  setPath(mapping.description_path, 'Evento de teste Vértice');
+  setPath(mapping.description_path, `Evento de teste ${brandName}`);
   setPath(mapping.status_path, mapping.settled_values?.[0] ?? 'paid');
   const body = JSON.stringify(obj);
   const encoding = mapping.signature_encoding ?? 'hex';
@@ -468,7 +471,7 @@ export function createWebhookRouter(): express.Router {
       }
       const secrets = decryptConnectionSecrets(connection);
       const now = new Date();
-      const testReq = buildTestRequest(provider, secrets.signingSecret, connection.config ?? {}, now);
+      const testReq = buildTestRequest(provider, secrets.signingSecret, connection.config ?? {}, now, await getBrandName());
       const check = await checkConnectionWithEvent(connection, secrets, testReq, now);
       res.json({ test: true, ...check });
     } catch (err) {

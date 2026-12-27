@@ -16,6 +16,7 @@ import {
   Menu,
   Moon,
   Package,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
@@ -25,6 +26,9 @@ import {
 } from 'lucide-react';
 import React, { useState } from 'react';
 import { cn } from '../../../lib/utils';
+import { useBrand } from '../brand';
+import { DEFAULT_LOGO } from '../brandApi';
+import { canManageInstance } from '../roles';
 import { SECTION_TITLES, isSectionAllowed, sectionTitle } from '../routes';
 import type { Space } from '../workspaceSpace';
 import { OfflineIndicator } from '../pwa/OfflineIndicator';
@@ -173,6 +177,13 @@ const NAV_ITEMS: NavItem[] = [
     sectionGroup: 'governance',
     icon: Shield,
   },
+  {
+    id: 'brand',
+    label: SECTION_TITLES.brand,
+    mobileLabel: 'Marca',
+    sectionGroup: 'governance',
+    icon: Palette,
+  },
 ];
 
 // Barra inferior: 2 itens · botão central de ação rápida (foto/manual) · 1 item · "Mais"
@@ -199,7 +210,12 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const personal = space === 'personal';
-  const navItems = NAV_ITEMS.filter((item) => isSectionAllowed(space, item.id)).map((item) => ({
+  const { brand } = useBrand();
+  const logo = brand.logoUrl ?? DEFAULT_LOGO;
+  // "Marca" é da instância inteira: só quem a administra vê
+  const navItems = NAV_ITEMS.filter(
+    (item) => isSectionAllowed(space, item.id) && (item.id !== 'brand' || canManageInstance(session.role))
+  ).map((item) => ({
     ...item,
     label: sectionTitle(space, item.id),
     mobileLabel: personal && item.id === 'hierarchy' ? 'Contas' : item.mobileLabel,
@@ -229,13 +245,13 @@ export const AppShell: React.FC<AppShellProps> = ({
             )}
           >
             <img
-              src="/icon.svg"
-              alt="Vértice"
-              className="h-7 w-7 shrink-0 rounded-[4px] border border-[#E2E8F0] dark:border-[#2A3B4C]"
+              src={logo}
+              alt={brand.appName}
+              className="h-7 w-7 shrink-0 rounded-[4px] border border-[#E2E8F0] object-contain dark:border-[#2A3B4C]"
             />
             {!sidebarCollapsed && (
-              <span className="font-display text-[15px] font-semibold tracking-[-0.015em] text-[#0F172A] whitespace-nowrap dark:text-[#EAF1FF]">
-                Vértice
+              <span className="font-display text-[15px] font-semibold tracking-[-0.015em] text-[#0F172A] truncate dark:text-[#EAF1FF]">
+                {brand.appName}
               </span>
             )}
           </div>
@@ -362,9 +378,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         <header className="sticky top-0 z-20 flex h-13 md:h-14 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/95 px-4 backdrop-blur-sm sm:px-8 dark:border-[#1E2F3F] dark:bg-[#0D1A26]/95">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
-              src="/icon.svg"
-              alt="Vértice"
-              className="h-7 w-7 shrink-0 rounded-[4px] border border-[#E2E8F0] md:hidden dark:border-[#2A3B4C]"
+              src={logo}
+              alt={brand.appName}
+              className="h-7 w-7 shrink-0 rounded-[4px] border border-[#E2E8F0] object-contain md:hidden dark:border-[#2A3B4C]"
             />
             <div role="group" aria-label="Visão" className="flex shrink-0 rounded-[4px] border border-[#CBD5E1] p-0.5 dark:border-[#2A3B4C]">
               {([['business', 'Empresas'], ['personal', 'Pessoal']] as const).map(([value, label]) => (

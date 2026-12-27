@@ -1,3 +1,5 @@
+import { getBrandName } from '../../brand/brandStore.ts';
+import { DEFAULT_BRAND_NAME } from '../../brand/defaults.ts';
 import type { WorkspaceCfoSource } from '../../../src/modules/ai-cfo/cfoAgent.ts';
 import { addDaysISO } from './dateUtils.ts';
 import { sha256Hex } from '../../crypto/secretBox.ts';
@@ -36,16 +38,20 @@ const COLOR_BY_KIND: Record<string, string> = {
   project: '9',
 };
 
-function eventContent(item: AgendaItem, includeReal: boolean): { summary: string; description: string } {
+export function calendarEventContent(
+  item: AgendaItem,
+  includeReal: boolean,
+  brandName = DEFAULT_BRAND_NAME
+): { summary: string; description: string } {
   const label = pickLabel(item, includeReal);
   const amount = item.amount !== null ? ` — ${formatBRL(item.amount)}` : '';
   const prefix = item.status === 'overdue' ? '⚠ ATRASADO · ' : '';
   return {
     summary: `${prefix}${label}${amount}`,
     description: [
-      `Origem: Vértice (${item.sourceType})`,
+      `Origem: ${brandName} (${item.sourceType})`,
       `Empresa: ${item.companyToken}`,
-      includeReal ? '' : 'Rótulos anonimizados (tokens do Cofre). Abra o Vértice para ver os nomes reais.',
+      includeReal ? '' : `Rótulos anonimizados (tokens do Cofre). Abra o ${brandName} para ver os nomes reais.`,
     ]
       .filter(Boolean)
       .join('\n'),
@@ -60,6 +66,7 @@ export async function syncCalendarForTenant(params: {
   includeRealLabels: boolean;
   todayISO: string;
 }): Promise<CalendarSyncResult> {
+  const brandName = await getBrandName();
   const admin = getSupabaseAdmin();
   const fromISO = addDaysISO(params.todayISO, -7);
   const toISO = addDaysISO(params.todayISO, params.daysAhead);
@@ -80,7 +87,7 @@ export async function syncCalendarForTenant(params: {
   for (const item of items) {
     const key = `${item.sourceType}:${item.sourceId}`;
     seen.add(key);
-    const content = eventContent(item, params.includeRealLabels);
+    const content = calendarEventContent(item, params.includeRealLabels, brandName);
     const hash = sha256Hex(`${content.summary}|${item.date}|${content.description}|${params.calendarId}`);
     const existing = mappings.get(key);
     if (existing && existing.content_hash === hash) {

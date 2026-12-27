@@ -395,7 +395,8 @@ export type AppSection =
   | 'security'
   | 'integrations'
   | 'reconciliation'
-  | 'automation';
+  | 'automation'
+  | 'brand';
 
 export interface AuthSessionState {
   mode: 'supabase' | 'sandbox';

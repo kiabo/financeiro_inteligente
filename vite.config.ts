@@ -44,6 +44,15 @@ export default defineConfig(() => {
             },
           ],
         },
+        // O manifesto é servido com o nome atual da marca (spec 005): não pode ficar congelado no cache.
+        // O plugin o inclui no precache por fora dos filtros do Workbox, por isso sai aqui.
+        integration: {
+          beforeBuildServiceWorker: (options) => {
+            options.workbox.additionalManifestEntries = options.workbox.additionalManifestEntries?.filter(
+              (entry) => (typeof entry === 'string' ? entry : entry.url) !== 'manifest.webmanifest'
+            );
+          },
+        },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],

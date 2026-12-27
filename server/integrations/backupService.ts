@@ -1,3 +1,4 @@
+import { getBrandName } from '../brand/brandStore.ts';
 import crypto from 'crypto';
 import {
   decryptBackupPayload,
@@ -56,7 +57,8 @@ export const BACKUP_TABLES = [
   'audit_logs',
 ] as const;
 
-export const BACKUP_FOLDER_NAME = 'Vértice Backups (cifrados)';
+/** Nome exibido da pasta criada no Drive; uma pasta já existente é reaproveitada pelo id. */
+export const backupFolderName = (brandName: string) => `${brandName} Backups (cifrados)`;
 export const BACKUP_FILE_PREFIX = 'vertice-backup-';
 
 export interface BackupDump {
@@ -171,14 +173,15 @@ export async function runEncryptedBackup(params: {
     let deletedOldBackups = 0;
     if (destination === 'google_drive') {
       const prefs = await readPreferences(params.tenantId);
-      const folderId = await ensureDriveFolder(params.tenantId, prefs.drive_folder_id, BACKUP_FOLDER_NAME);
+      const brandName = await getBrandName();
+      const folderId = await ensureDriveFolder(params.tenantId, prefs.drive_folder_id, backupFolderName(brandName), brandName);
       if (folderId !== prefs.drive_folder_id) await saveDriveFolderId(params.tenantId, folderId);
       const uploaded = await uploadDriveFile(
         params.tenantId,
         folderId,
         fileName,
         pkg,
-        `Backup Vértice AES-256-GCM · SHA-256 ${fileHash}`
+        `Backup ${brandName} AES-256-GCM · SHA-256 ${fileHash}`
       );
       driveFileId = uploaded.id;
 

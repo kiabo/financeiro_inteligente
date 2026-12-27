@@ -1,3 +1,4 @@
+import { getBrandName } from '../brand/brandStore.ts';
 import express, { type Response } from 'express';
 import { pathFromSection } from '../../src/modules/core/routes.ts';
 import { getAuthUser, requireUser } from '../authMiddleware.ts';
@@ -147,13 +148,14 @@ export function createAutomationRouter(): express.Router {
       const user = getAuthUser(req);
       const prefs = await loadPreferences(user.id);
       const stamp = new Date().toISOString();
-      const text = `Teste de alerta Vértice enviado em ${stamp}. Se você recebeu esta mensagem, o canal está funcionando.`;
+      const brandName = await getBrandName();
+      const text = `Teste de alerta ${brandName} enviado em ${stamp}. Se você recebeu esta mensagem, o canal está funcionando.`;
       const results = await dispatchNotification({
         prefs,
         kind: 'test',
         dedupeKey: `test:${stamp}`,
         itemsCount: 0,
-        message: { subject: 'Vértice · Teste de alerta', text, html: `<p>${text}</p>` },
+        message: { subject: `${brandName} · Teste de alerta`, text, html: `<p>${text}</p>` },
       });
       if (results.length === 0) {
         throw new Error('Nenhum canal habilitado e configurado. Ative e-mail/WhatsApp nas preferências e confira as variáveis do servidor.');

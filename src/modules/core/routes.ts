@@ -21,6 +21,7 @@ export const SECTION_PATHS: Record<AppSection, string> = {
   automation: '/alertas-agenda-backup',
   mcp_settings: '/servidor-mcp',
   security: '/seguranca',
+  brand: '/marca',
 };
 
 /** Nome da tela: usado no menu e no título da aba. */
@@ -40,6 +41,7 @@ export const SECTION_TITLES: Record<AppSection, string> = {
   automation: 'Alertas, Agenda & Backup',
   mcp_settings: 'Servidor MCP & Chaves',
   security: 'Segurança & SQL',
+  brand: 'Marca',
 };
 
 /** Telas que existem na visão Pessoal (spec 012). O resto é das empresas. */

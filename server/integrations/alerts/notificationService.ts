@@ -1,4 +1,5 @@
 import type { AnonymizedFinancialContext } from '../../../src/modules/ai-cfo/aiContextBuilder.ts';
+import { DEFAULT_BRAND_NAME } from '../../brand/defaults.ts';
 import { getSupabaseAdmin } from '../../supabaseAdmin.ts';
 import { formatBRL, formatDateBR, pickLabel, type AgendaItem } from './agendaBuilder.ts';
 
@@ -62,15 +63,16 @@ ${lines.map((l) => `<p style="margin:6px 0;font-size:14px;line-height:20px">${es
 </div></body></html>`;
 }
 
-const FOOTER_TOKENS = 'Vértice · mensagem com identificadores anonimizados (tokens do Cofre). Abra o app para ver os nomes reais.';
-const FOOTER_REAL = 'Vértice · alertas com rótulos reais ativados nas preferências.';
+const footerTokens = (brandName: string) =>
+  `${brandName} · mensagem com identificadores anonimizados (tokens do Cofre). Abra o app para ver os nomes reais.`;
+const footerReal = (brandName: string) => `${brandName} · alertas com rótulos reais ativados nas preferências.`;
 
 function itemLine(item: AgendaItem, includeReal: boolean): string {
   const amount = item.amount !== null ? ` — ${formatBRL(item.amount)}` : '';
   return `${formatDateBR(item.date)} · ${pickLabel(item, includeReal)}${amount}`;
 }
 
-export function composeDueTodayMessage(items: AgendaItem[], includeReal: boolean, todayISO: string): OutgoingMessage | null {
+export function composeDueTodayMessage(items: AgendaItem[], includeReal: boolean, todayISO: string, brandName = DEFAULT_BRAND_NAME): OutgoingMessage | null {
   const due = items.filter((i) => i.date === todayISO && i.status === 'pending' && i.kind !== 'project');
   if (due.length === 0) return null;
   const payable = due.filter((i) => i.kind !== 'receivable').reduce((s, i) => s + (i.amount ?? 0), 0);
@@ -80,12 +82,12 @@ export function composeDueTodayMessage(items: AgendaItem[], includeReal: boolean
     ...due.slice(0, 20).map((i) => `• ${itemLine(i, includeReal)}`),
   ];
   if (due.length > 20) lines.push(`… e mais ${due.length - 20} item(ns).`);
-  const subject = `Vértice · ${due.length} vencimento(s) hoje (${formatDateBR(todayISO)})`;
-  const footer = includeReal ? FOOTER_REAL : FOOTER_TOKENS;
+  const subject = `${brandName} · ${due.length} vencimento(s) hoje (${formatDateBR(todayISO)})`;
+  const footer = includeReal ? footerReal(brandName) : footerTokens(brandName);
   return { subject, text: [subject, '', ...lines, '', footer].join('\n'), html: wrapHtml(subject, lines, footer) };
 }
 
-export function composeOverdueMessage(items: AgendaItem[], includeReal: boolean, todayISO: string): OutgoingMessage | null {
+export function composeOverdueMessage(items: AgendaItem[], includeReal: boolean, todayISO: string, brandName = DEFAULT_BRAND_NAME): OutgoingMessage | null {
   const overdue = items.filter((i) => i.status === 'overdue' && i.kind !== 'receivable');
   if (overdue.length === 0) return null;
   const total = overdue.reduce((s, i) => s + (i.amount ?? 0), 0);
@@ -94,13 +96,13 @@ export function composeOverdueMessage(items: AgendaItem[], includeReal: boolean,
     `${overdue.length} obrigação(ões) em atraso somando ${formatBRL(total)}`,
     ...top.map((i) => `• ${itemLine(i, includeReal)}`),
   ];
-  const subject = `Vértice · ATENÇÃO: ${overdue.length} conta(s) em atraso`;
-  const footer = includeReal ? FOOTER_REAL : FOOTER_TOKENS;
+  const subject = `${brandName} · ATENÇÃO: ${overdue.length} conta(s) em atraso`;
+  const footer = includeReal ? footerReal(brandName) : footerTokens(brandName);
   void todayISO;
   return { subject, text: [subject, '', ...lines, '', footer].join('\n'), html: wrapHtml(subject, lines, footer) };
 }
 
-export function composeWeeklySummary(ctx: AnonymizedFinancialContext): OutgoingMessage {
+export function composeWeeklySummary(ctx: AnonymizedFinancialContext, brandName = DEFAULT_BRAND_NAME): OutgoingMessage {
   const h = ctx.healthSummary;
   const risk = ctx.cashRisk45d;
   const lines = [
@@ -114,17 +116,18 @@ export function composeWeeklySummary(ctx: AnonymizedFinancialContext): OutgoingM
       ? `Em atraso: ${h.overdueInstallmentsCount} parcela(s) de dívida e ${h.overdueTaxesCount} imposto(s).`
       : 'Nenhuma parcela de dívida ou imposto em atraso.',
   ];
-  const subject = `Vértice · Resumo semanal de saúde financeira (${h.healthScore}/100)`;
-  return { subject, text: [subject, '', ...lines, '', FOOTER_TOKENS].join('\n'), html: wrapHtml(subject, lines, FOOTER_TOKENS) };
+  const subject = `${brandName} · Resumo semanal de saúde financeira (${h.healthScore}/100)`;
+  return { subject, text: [subject, '', ...lines, '', footerTokens(brandName)].join('\n'), html: wrapHtml(subject, lines, footerTokens(brandName)) };
 }
 
 export function composeCfoCriticalMessage(
-  insights: Array<{ title: string; summary: string; impact: number }>
+  insights: Array<{ title: string; summary: string; impact: number }>,
+  brandName = DEFAULT_BRAND_NAME
 ): OutgoingMessage | null {
   if (insights.length === 0) return null;
   const lines = insights.slice(0, 5).flatMap((i) => [`• ${i.title}`, `  ${i.summary} (impacto estimado ${formatBRL(i.impact)})`]);
-  const subject = `Vértice · ${insights.length} alerta(s) crítico(s) do CFO Virtual`;
-  return { subject, text: [subject, '', ...lines, '', FOOTER_TOKENS].join('\n'), html: wrapHtml(subject, lines, FOOTER_TOKENS) };
+  const subject = `${brandName} · ${insights.length} alerta(s) crítico(s) do CFO Virtual`;
+  return { subject, text: [subject, '', ...lines, '', footerTokens(brandName)].join('\n'), html: wrapHtml(subject, lines, footerTokens(brandName)) };
 }
 
 // ----------------------------------------------------------------------------

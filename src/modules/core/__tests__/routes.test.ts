@@ -22,8 +22,8 @@ export function runRoutesTests(): RoutesTestResult[] {
   };
   const sections = Object.keys(SECTION_PATHS) as AppSection[];
 
-  record('existem 15 seções, cada uma com caminho e título', () => {
-    assert(sections.length === 15, `esperado 15 seções, obtido ${sections.length}`);
+  record('existem 16 seções, cada uma com caminho e título', () => {
+    assert(sections.length === 16, `esperado 16 seções, obtido ${sections.length}`);
     for (const s of sections) assert(Boolean(SECTION_TITLES[s]), `sem título: ${s}`);
   });
 

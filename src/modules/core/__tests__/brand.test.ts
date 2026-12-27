@@ -1,5 +1,5 @@
 /** Spec 005: marca no navegador (padrões, resposta do servidor, cache, título e aviso de fundo opaco). */
-import { assert, assertEqual, runCases, type TestCase, type TestCaseResult } from '../../../../scripts/testHarness';
+import { assert, assertEqual, assertRejects, runCases, type TestCase, type TestCaseResult } from '../../../../scripts/testHarness';
 import {
   DEFAULT_BRAND,
   documentTitle,
@@ -7,6 +7,7 @@ import {
   hasOpaqueBackground,
   parseBrand,
   readCachedBrand,
+  saveBrand,
   writeCachedBrand,
 } from '../brandApi';
 
@@ -52,6 +53,24 @@ const cases: TestCase[] = [
     assertEqual(documentTitle('Vértice', null), 'Vértice — Inteligência Financeira & Viabilidade', 'igual ao index.html');
     assertEqual(documentTitle('Nome Teste', 'Visão Geral'), 'Visão Geral · Nome Teste', 'tela');
   }],
+  ['marca: se a imagem é recusada depois do nome salvo, a mensagem diz isso (CA3)', async () => {
+    const applied: string[] = [];
+    const api = {
+      names: async (appName: string) => ({ ...CUSTOM, appName }),
+      image: async () => {
+        throw new Error('Envie uma imagem PNG, JPEG, WebP ou ICO.');
+      },
+    };
+    await assertRejects(
+      () => saveBrand({ appName: 'Novo', shortName: 'N', logo: new Blob(['x']), favicon: null }, (b) => applied.push(b.appName), api),
+      /O nome foi salvo, mas a imagem não\. Envie uma imagem/,
+      'mensagem'
+    );
+    assertEqual(applied.join(), 'Novo', 'o nome salvo aparece na tela');
+    await saveBrand({ appName: 'Outro', shortName: 'N', logo: null, favicon: null }, (b) => applied.push(b.appName), api);
+    assertEqual(applied.join(), 'Novo,Outro', 'sem arquivo, só os nomes');
+  }],
+
   ['logo: aviso de fundo opaco olha os quatro cantos (CA6)', () => {
     assert(hasOpaqueBackground(pixels(4, 4, () => 255), 4, 4), 'retângulo opaco');
     assert(!hasOpaqueBackground(pixels(4, 4, (x, y) => (x === 0 && y === 0 ? 0 : 255)), 4, 4), 'canto transparente');

@@ -50,7 +50,7 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 
 ## Documentos e publicação
 
-- [ ] T11 — `docs/architecture.md` (seção "Marca da instância", lista dos nomes técnicos que não mudam, `brand.ts` → `brand.tsx`) e `specs/README.md` (005 `em-andamento`).
+- [x] T11 — `docs/architecture.md` (seção "Marca da instância", lista dos nomes técnicos que não mudam, `brand.ts` → `brand.tsx`) e `specs/README.md` (005 `em-andamento`).
   **Pronto quando:** as duas atualizações existem. (—)
 
 - [ ] T12 — Publicar: `npx tsc --noEmit && npm test && npm run build` verdes, PR para `dev`, merge, promoção `dev` → `main` e deploy acompanhado, com a migration (T02) já aplicada.

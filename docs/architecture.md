@@ -92,6 +92,13 @@ O titular tem um perfil **Pessoal** (linha de `companies` com `kind = 'personal'
 - O nome segue para a IA na leitura de comprovantes: CPF, CNPJ e nomes do Cofre são recusados.
 - As proteções valem na aplicação, não no banco (quem grava direto é o próprio titular).
 
+## Marca da instância (spec 005)
+Um nome, um nome curto, um logo e um ícone de aba para a instância inteira, na tabela `app_branding` (uma linha, **sem `tenant_id`**: exceção à constituição nº 2, aprovada no plano) e no bucket privado `branding`. Só o servidor acessa (`server/brand/`); sem linha na tabela vale o padrão `Vértice`.
+- `GET /api/brand` (e `/logo`, `/favicon`) é público, para a tela de login; alterar exige `owner`/`admin`. No navegador: `src/modules/core/brand.tsx` (`useBrand()`).
+- `index.html` e `/manifest.webmanifest` saem do Express já com o nome; o manifesto fica fora do cache do service worker. O ícone do app já instalado não muda.
+- Para IA externa (instruções do CFO e `privacyNotice` do MCP) o nome só vai quando não bate com nome de empresa nem termo do Cofre (`server/brand/aiSafeName.ts`).
+- Nomes técnicos que **não** mudam: formato `vertice-backup`, `.vtxbak`, prefixo `vertice-backup-`, `vertice-privacy-mcp`, `vertice_product` (Stripe), chaves `vertice_*` do navegador, `vertice-credentials-v1`.
+
 ## Rotinas diárias
 `server/integrations/dailyJobs.ts`, a partir das 7h (America/Sao_Paulo), só com `ENABLE_INTERNAL_SCHEDULER=true`
 (produção): alertas por e-mail (Resend) e WhatsApp (Evolution API), sincronização de agenda e backup cifrado no Drive.

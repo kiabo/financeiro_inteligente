@@ -9,7 +9,7 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 | 002 | [URL por tela](002-url-por-tela/spec.md) | concluído | concluído | concluído |
 | 003 | [Saldo inicial e edição de conta](003-saldo-inicial-conta/spec.md) | concluído | concluído | concluído |
 | 004 | [Importação de histórico por API](004-importacao-historico-api/spec.md) | concluído | concluído | concluído |
-| 005 | [Nome e marca do sistema](005-marca-e-temas/spec.md) | em-andamento | em-andamento | em-andamento |
+| 005 | [Nome e marca do sistema](005-marca-e-temas/spec.md) | concluído | concluído | concluído |
 | 006 | [Supabase Free: backup e monitor](006-supabase-backup-monitor/spec.md) | em-andamento | em-andamento | em-andamento |
 | 007 | [Trocar o segredo do webhook](007-trocar-segredo-webhook/spec.md) | concluído | concluído | concluído |
 | 008 | [Importação completa das operações financeiras](008-importacao-completa-operacoes/spec.md) | concluído | concluído | concluído |
@@ -22,7 +22,7 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 bancos por arquivo, 011 Mercado Pago).
 
 ## Estado atual (2026-11-27) e próximos passos
-- **2026-12-27 (tarde):** correção fora de spec do botão "Testar" (não grava mais lançamento) em produção e conferida no cfo. 006 verificada: CA2, CA3, CA6 e CA7 ok; CA4 falhou e foi corrigido (T16, T17, aprovadas); faltam CA1, CA5 e CA8. 005: em produção, CA1–CA6 verificados no cfo (migration `0014`); falta o CA7 (alerta real). 010 e 011: specs em rascunho.
+- **2026-12-27 (tarde):** correção fora de spec do botão "Testar" (não grava mais lançamento) em produção e conferida no cfo. 006 verificada: CA2, CA3, CA6 e CA7 ok; CA4 falhou e foi corrigido (T16, T17, aprovadas); faltam CA1, CA5 e CA8. 005: concluída, em produção e verificada no cfo (migration `0014`). 010 e 011: specs em rascunho.
 - **2026-12-27:** 009 (extrato do Asaas) e 013 (categorias das empresas) concluídas e em produção (migrations `0012` e `0013`); a migration da 005 passa a `0014`.
 - **001, 002 e 003: concluídas e em produção** (`dev` e `main` iguais; migration `0007` já aplicada no Supabase).
 - **004: concluída e em produção** (`dev` e `main`; PRs #4–#7). Verificação no cfo: CA1, CA3, CA8, CA10 e CA2 (conferido pelo usuário) ok; CA4, CA5, CA7, CA12 e CA13 só por testes automáticos; CA6 parcial (sem recebimento real no Mercado Pago). Defeito do Mercado Pago (compras da própria conta virando receita) encontrado e corrigido. O usuário vai apagar os dados de teste e recomeçar limpo.

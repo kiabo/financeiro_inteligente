@@ -1,6 +1,6 @@
 # Spec 005 — Nome e marca do sistema
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Criada em:** 2026-11-26
 - **Aprovada em:** 2026-11-27
 - **Responsável pela aprovação:** usuário
@@ -33,7 +33,7 @@ O nome "Vértice" e o logo estão fixos no código (17 ocorrências do nome). O 
 - [x] CA4: só `owner` e `admin` alteram a marca (um usuário `analyst` não vê a tela e a API recusa); qualquer pessoa lê, mesmo sem login, apenas nome, nome curto, logo e favicon, nada sensível.
 - [x] CA5: a tela de login mostra a marca correta antes de autenticar.
 - [x] CA6: o logo continua legível em fundo claro e escuro (a tela avisa se o arquivo enviado não tiver fundo transparente, quando isso piorar a leitura).
-- [ ] CA7: o novo nome aparece nos e-mails e nos alertas de WhatsApp (assunto e rodapé) e nas instruções do CFO virtual. Nas instruções do CFO e no aviso do MCP, que vão para IA externa, o nome não entra quando bate com nome de empresa ou termo do Cofre (constituição nº 1): o texto fica neutro.
+- [x] CA7: o novo nome aparece nos e-mails e nos alertas de WhatsApp (assunto e rodapé) e nas instruções do CFO virtual. Nas instruções do CFO e no aviso do MCP, que vão para IA externa, o nome não entra quando bate com nome de empresa ou termo do Cofre (constituição nº 1): o texto fica neutro.
 
 ## Fora de escopo
 - **Temas, paletas, cor principal e modo padrão** (retirados por decisão do usuário em 2026-11-27).
@@ -64,4 +64,4 @@ Verificado no cfo em 2026-12-27, com o nome de teste "Painel Exemplo" e imagens 
 | CA4 | ok | Dono vê a tela; `PUT` e `DELETE` sem login dão 401; `GET /api/brand` devolve só os cinco campos. `analyst` só por teste automático (não há usuário `analyst`). |
 | CA5 | ok | Login aberto sem sessão (Chrome sem interface, perfil vazio) já com o nome e o logo novos. |
 | CA6 | ok | Aviso aparece no PNG com fundo e não no transparente; pré-visualização em claro e escuro. |
-| CA7 | pendente | Coberto por teste automático. Falta o "Testar alerta" no cfo, que envia e-mail/WhatsApp reais (precisa de ok). O texto enviado à IA só tem teste automático; com os dados reais, o nome da empresa seria barrado. |
+| CA7 | ok | "Enviar teste" no cfo com o nome de teste: e-mail recebido com assunto "Painel Exemplo · Teste de alerta" e o nome no corpo; WhatsApp marcado como enviado (mesmo texto; a mensagem no aparelho não foi conferida por mim). Rodapés dos alertas agendados e instruções do CFO só por teste automático. O nome do remetente vem da configuração do servidor e não muda com a marca. |

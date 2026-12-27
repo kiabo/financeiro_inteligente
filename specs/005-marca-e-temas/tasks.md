@@ -1,6 +1,6 @@
 # Tasks 005 — Nome e marca do sistema
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Plan:** `specs/005-marca-e-temas/plan.md` (aprovado em 2026-11-27, incluindo a exceção à constituição nº 2)
 - **Branch:** `feat/005-marca-e-temas` (saindo da `dev`)
 - **Aprovado em:** 2026-12-27 (revisado no mesmo dia)
@@ -56,7 +56,7 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 - [x] T12 — Publicar: `npx tsc --noEmit && npm test && npm run build` verdes, PR para `dev`, merge, promoção `dev` → `main` e deploy acompanhado, com a migration (T02) já aplicada.
   **Pronto quando:** o deploy da `main` termina com sucesso, `GET /api/brand` responde o padrão e o cfo continua idêntico ao de antes. (CA1)
 
-- [ ] T13 — Verificação final no **cfo** contra todos os critérios (`/sdd-verify 005`): CA1 com as telas principais em claro e escuro antes de trocar; trocar nome e enviar logo/favicon e ver menu, login (janela anônima), aba, `/manifest.webmanifest`; "Testar alerta" com assunto novo; logo em claro e escuro; recusa de arquivo inválido.
+- [x] T13 — Verificação final no **cfo** contra todos os critérios (`/sdd-verify 005`): CA1 com as telas principais em claro e escuro antes de trocar; trocar nome e enviar logo/favicon e ver menu, login (janela anônima), aba, `/manifest.webmanifest`; "Testar alerta" com assunto novo; logo em claro e escuro; recusa de arquivo inválido.
   CA4 para `analyst` só por teste automático (não há usuário `analyst`), dito no registro. **Você escolhe o nome e o logo definitivos** (o nome de teste é revertido ao fim se você preferir, com "Restaurar padrão").
   **Pronto quando:** o "Registro de verificação" tem cada CA com resultado, evidência e data; spec, plan e tasks `concluído`. (CA1–CA7)
 
@@ -71,4 +71,4 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 - **T02 (2026-12-27):** aplicada pelo navegador com o ok do usuário; hash do editor igual ao do arquivo; conferido: `app_branding` com 0 linhas, bucket `branding` privado, chave pública recusada (42501).
 - **T12 (2026-12-27):** PRs #17 (dev) e #18 (main); deploy com sucesso.
 - **T13 (2026-12-27):** CA1–CA6 verificados (registro na spec). Achado e corrigido: imagem recusada depois do nome salvo mostrava só o erro (PRs #19 e #20). Falta o CA7 ("Testar alerta" real) e a escolha do nome e do logo definitivos pelo usuário.
-
+- **T13 (2026-12-27, fim):** CA7 conferido com "Enviar teste" real, autorizado pelo usuário; marca restaurada ao padrão. O nome e o logo definitivos o usuário troca quando quiser, na tela Marca.

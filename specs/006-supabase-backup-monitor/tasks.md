@@ -1,6 +1,6 @@
 # Tasks 006 — Supabase Free com backup e monitor de uso
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Plan:** `specs/006-supabase-backup-monitor/plan.md` (aprovado em 2026-11-27)
 - **Branch:** `feat/006-supabase-backup-monitor` (saindo da `dev`)
 - **Aprovado em:** 2026-11-27
@@ -67,7 +67,7 @@ Regras duras: a connection string e a senha do banco nunca são lidas, impressas
 - [x] T14 — Publicar: `npx tsc --noEmit && npm test && npm run build` verdes, PR para `dev`, merge, promoção `dev` → `main` e deploy acompanhado (o primeiro build baixa o cliente do PostgreSQL; pode demorar mais).
   **Pronto quando:** o deploy da `main` termina com sucesso e o cfo responde 200 com a aba nova visível. (todos)
 
-- [ ] T15 — Verificação final no **cfo** contra todos os critérios (`/sdd-verify 006`): números da aba × painel do Supabase (CA4); "Fazer backup do banco agora" cria arquivo no VPS e no Drive (CA1, CA8); arquivo cifrado ilegível (CA3); `deploy/restore-test.sh` com contagens iguais (CA2); senha ausente de logs e da imagem (CA7);
+- [x] T15 — Verificação final no **cfo** contra todos os critérios (`/sdd-verify 006`): números da aba × painel do Supabase (CA4); "Fazer backup do banco agora" cria arquivo no VPS e no Drive (CA1, CA8); arquivo cifrado ilegível (CA3); `deploy/restore-test.sh` com contagens iguais (CA2); senha ausente de logs e da imagem (CA7);
   no dia seguinte, o arquivo das 03:00 existe (CA1); aviso e alerta de uso com `PLAN_DB_LIMIT_MB` baixo por alguns minutos, se você topar (CA5). CA6 (falha forçada) fica só por teste automático, dito no registro.
   **Pronto quando:** o "Registro de verificação" tem cada CA com resultado, evidência e data; spec, plan e tasks `concluído`. (CA1–CA8)
 
@@ -80,6 +80,7 @@ Regras duras: a connection string e a senha do banco nunca são lidas, impressas
   **Pronto quando:** com o último envio ao Drive falho, a aba não afirma que a cópia está sendo enviada. (—)
 
 ## Notas de execução
+- **T15 (encerrada, 2026-12-27):** CA5 dispensado no cfo pelo usuário; CA5 e a retenção além de 14 arquivos (CA1, CA8) aceitos por teste automático. Resultado por critério no registro da spec.
 - **T15 (parcial, 2026-12-24):** CA2 ok (`deploy/restore-test.sh`, 11 tabelas iguais; antes foi preciso corrigir o `EAGAIN` do decifrador e criar `citext` no banco temporário); CA3 e CA7 ok; CA6 visto numa falha real do Drive (e-mail enviado, WhatsApp falhou com `Connection Closed`). CA1: primeiro arquivo criado; falta o do dia seguinte e a retenção. CA4: falta comparar com o painel do Supabase. CA5: não testado no cfo. **CA8 falhou:** `Google OAuth: Bad Request`; o usuário precisa reconectar o Google. A aba mostra "Google Drive conectado" mesmo com a integração em erro (a corrigir).
 - **T13 (2026-12-24):** migration 0009 aplicada pelo agente no SQL Editor, a pedido do usuário, e conferida; pasta `backups` criada e `receive.sh` instalado atualizado (cópia `.bak-20261224`); `OWNER_TENANT_ID` gravado pelo agente; `SUPABASE_DB_URL` gravada pelo próprio usuário (senha do banco redefinida), via pooler em modo sessão.
 - **T11:** a aba "Banco e backups" só aparece para `owner`/`admin` **com Supabase configurado no navegador**; no modo de demonstração ela some (não mostra erro nem "não configurado"). O texto da tela não cita nomes de variáveis de ambiente (constituição nº 8); os nomes ficam em `docs/` e `.env.example`.

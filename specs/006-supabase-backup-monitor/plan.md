@@ -1,6 +1,6 @@
 # Plan 006 — Supabase Free com backup e monitor de uso
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Spec:** `specs/006-supabase-backup-monitor/spec.md` (aprovado em 2026-11-27)
 - **Criado em:** 2026-11-27
 - **Aprovado em:** 2026-11-27

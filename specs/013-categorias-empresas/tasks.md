@@ -23,7 +23,7 @@ com a aprovação das tarefas.
 - [x] T03 — `src/modules/core/categoryRules.ts`: grupos editáveis, o que cada categoria permite e a
   validação do nome. **Pronto quando:** há teste para categoria padrão, grupos 7.0 e 8.0, nome repetido
   (inclusive com outra caixa ou sem acento), CPF, CNPJ e nome do Cofre. (CA8, CA9)
-- [ ] T04 — `createCategory` e `updateCategory` para empresas, usando essas regras, e a 4.4 no modo de
+- [x] T04 — `createCategory` e `updateCategory` para empresas, usando essas regras, e a 4.4 no modo de
   demonstração. **Pronto quando:** os testes criam, renomeiam, desativam e reativam numa empresa, as
   recusas funcionam, uma despesa na 4.4 aparece na DRE dentro de Despesas Fixas e o teste do Pessoal
   continua passando. (CA4, CA5, CA6, CA7, CA8, CA9)

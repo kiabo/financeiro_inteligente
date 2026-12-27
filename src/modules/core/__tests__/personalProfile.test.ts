@@ -49,11 +49,5 @@ export function runPersonalProfileTests() {
       assertEqual(after.is_active, false, 'desativada');
       await assertRejects(() => createCategory(tenant, email, { parentId: parent.id, name: 'x' }), /nome/i, 'nome curto');
     }],
-    ['categorias de empresa não são editáveis por aqui', async () => {
-      reset();
-      const company = await createCompany(tenant, email, { legal_name: 'Beta Ltda', cnpj: '11444777000161', group_id: null });
-      const parent = (await snapshot()).categories.find((c) => c.company_id === company.id && c.code === '5.0')!;
-      await assertRejects(() => createCategory(tenant, email, { parentId: parent.id, name: 'Nova' }), /Pessoal/, 'deveria recusar');
-    }],
   ]);
 }

@@ -1,6 +1,7 @@
 import { removeWithSiblings, syncCrossSiblings, type CrossTransaction } from './crossMovements';
 import { addMonthsISO, getTodayISO, isValidCPF, normalizeCNPJ, normalizeCPF } from '../../lib/utils';
 import { PERSONAL_TOKEN, isPersonal } from './workspaceSpace';
+import { categoryNameError, categoryPermissions, editableGroupCodes, type CategoryOwnerKind } from './categoryRules';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase';
 import { normalizeRole } from './roles';
 import { fetchAllRows } from './pagination';
@@ -282,6 +283,7 @@ const DEFAULT_CATEGORY_TREE: CategorySeedSpec[] = [
       { code: '4.1', name: 'Folha de Pagamento, Encargos e Pró-labore' },
       { code: '4.2', name: 'Ocupação, Aluguel e Utilidades' },
       { code: '4.3', name: 'Software Administrativo e Contabilidade' },
+      { code: '4.4', name: 'Refeições e Alimentação' },
     ],
   },
   {
@@ -1456,15 +1458,15 @@ export async function createPersonalProfile(
   return data as Company;
 }
 
-const EDITABLE_PARENT_CODES = ['1.0', '2.0', '4.0', '5.0'];
-
 function categoryName(raw: string): string {
   const name = raw.trim();
   if (name.length < 2 || name.length > 120) throw new Error('O nome da categoria precisa ter de 2 a 120 letras.');
   return name;
 }
 
-/** Categorias próprias do Pessoal (spec 012). O código é o próximo do grupo escolhido. */
+const ownerKind = (company: Company): CategoryOwnerKind => (isPersonal(company) ? 'personal' : 'business');
+
+/** Categorias próprias das empresas (spec 013) e do Pessoal (spec 012). O código é o próximo do grupo. */
 export async function createCategory(
   tenantId: string,
   userEmail: string,
@@ -1474,13 +1476,19 @@ export async function createCategory(
   const snapshot = await fetchWorkspaceSnapshot(tenantId, userEmail);
   const parent = snapshot.categories.find((c) => c.id === input.parentId);
   const owner = snapshot.companies.find((c) => c.id === parent?.company_id);
-  if (!parent || owner?.kind !== 'personal') throw new Error('Só as categorias do Pessoal podem ser criadas aqui.');
-  if (!EDITABLE_PARENT_CODES.includes(parent.code)) throw new Error('Escolha um grupo de rendas ou de despesas.');
+  if (!parent || !owner) throw new Error('Grupo de categorias não encontrado.');
+  const kind = ownerKind(owner);
+  if (parent.parent_id || !editableGroupCodes(kind).includes(parent.code)) {
+    throw new Error('Não é possível criar categorias neste grupo.');
+  }
+  const own = snapshot.categories.filter((c) => c.company_id === owner.id);
+  if (kind === 'business') {
+    const refused = categoryNameError(name, own, snapshot.vault);
+    if (refused) throw new Error(refused);
+  }
 
   const prefix = parent.code.split('.')[0];
-  const used = snapshot.categories
-    .filter((c) => c.company_id === owner.id && c.code.startsWith(`${prefix}.`))
-    .map((c) => Number(c.code.split('.')[1]));
+  const used = own.filter((c) => c.code.startsWith(`${prefix}.`)).map((c) => Number(c.code.split('.')[1]));
   const row = {
     tenant_id: tenantId,
     company_id: owner.id,
@@ -1518,6 +1526,25 @@ export async function updateCategory(
     ...(patch.name !== undefined ? { name: categoryName(patch.name) } : {}),
     ...(patch.is_active !== undefined ? { is_active: patch.is_active } : {}),
   };
+
+  const snapshot = await fetchWorkspaceSnapshot(tenantId, userEmail);
+  const current = snapshot.categories.find((c) => c.id === categoryId);
+  const owner = snapshot.companies.find((c) => c.id === current?.company_id);
+  if (!current || !owner) throw new Error('Categoria não encontrada.');
+  if (ownerKind(owner) === 'business') {
+    const parent = snapshot.categories.find((c) => c.id === current.parent_id);
+    const allowed = categoryPermissions(current, parent, 'business');
+    const renaming = columns.name !== undefined && columns.name !== current.name;
+    if (renaming && !allowed.rename) throw new Error('Esta categoria é usada pelo sistema e não pode ser alterada.');
+    if (columns.is_active !== undefined && columns.is_active !== current.is_active && !allowed.toggle) {
+      throw new Error('As categorias padrão e as dos grupos 7.0 e 8.0 não podem ser desativadas.');
+    }
+    if (renaming) {
+      const others = snapshot.categories.filter((c) => c.company_id === owner.id && c.id !== current.id);
+      const refused = categoryNameError(columns.name!, others, snapshot.vault);
+      if (refused) throw new Error(refused);
+    }
+  }
 
   if (!isSupabaseConfigured) {
     const store = loadSandboxStore(tenantId, userEmail);

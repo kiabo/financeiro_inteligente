@@ -71,12 +71,12 @@ Regras duras: a connection string e a senha do banco nunca são lidas, impressas
   no dia seguinte, o arquivo das 03:00 existe (CA1); aviso e alerta de uso com `PLAN_DB_LIMIT_MB` baixo por alguns minutos, se você topar (CA5). CA6 (falha forçada) fica só por teste automático, dito no registro.
   **Pronto quando:** o "Registro de verificação" tem cada CA com resultado, evidência e data; spec, plan e tasks `concluído`. (CA1–CA8)
 
-## Correções da verificação (propostas em 2026-12-27, **aguardando aprovação**)
+## Correções da verificação (propostas e aprovadas em 2026-12-27)
 
-- [ ] T16 — `planUsage.ts`: medir o banco como o Supabase mede (`select sum(pg_database_size(datname)) from pg_database`), com teste **antes**; ajustar a frase do `plan.md`, publicar e conferir os números contra a página de uso.
+- [x] T16 — `planUsage.ts`: medir o banco como o Supabase mede (`select sum(pg_database_size(datname)) from pg_database`), com teste **antes**; ajustar a frase do `plan.md`, publicar e conferir os números contra a página de uso.
   **Pronto quando:** a aba mostra o mesmo tamanho da página de uso do Supabase (diferença de arredondamento). (CA4, CA5)
 
-- [ ] T17 (fora dos critérios) — A aba diz "Google Drive conectado" quando há credencial gravada, mesmo com a integração em erro: mostrar o erro do último envio.
+- [x] T17 (fora dos critérios) — A aba diz "Google Drive conectado" quando há credencial gravada, mesmo com a integração em erro: mostrar o erro do último envio.
   **Pronto quando:** com o último envio ao Drive falho, a aba não afirma que a cópia está sendo enviada. (—)
 
 ## Notas de execução

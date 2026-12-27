@@ -24,3 +24,15 @@ export const usageBarClass = (level: UsageLevel): string =>
 export const usageBarWidth = (pct: number): string => `${Math.min(100, Math.max(pct > 0 ? 1.5 : 0, pct))}%`;
 
 export const backupHourLabel = (hour: number): string => `${String(hour).padStart(2, '0')}:00`;
+
+/** Linha do Google Drive em "Situação da configuração": conectado não basta se o último envio falhou. */
+export function driveCheck(
+  connected: boolean,
+  lastBackup: { driveUploaded: boolean; driveError?: string } | null
+): { ok: boolean; text: string } {
+  if (!connected) return { ok: false, text: 'Google Drive não conectado (ou titular da instância não definido): o backup fica só no servidor.' };
+  if (lastBackup && !lastBackup.driveUploaded && lastBackup.driveError) {
+    return { ok: false, text: `A última cópia não foi enviada ao Google Drive e ficou só no servidor: ${lastBackup.driveError}` };
+  }
+  return { ok: true, text: 'Google Drive conectado: a cópia do backup é enviada para lá.' };
+}

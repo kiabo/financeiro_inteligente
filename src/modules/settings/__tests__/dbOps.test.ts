@@ -1,5 +1,5 @@
 import { assert, assertEqual, runCases, type TestCase, type TestCaseResult } from '../../../../scripts/testHarness.ts';
-import { backupHourLabel, formatBytes, formatPct, usageBarClass, usageBarWidth } from '../dbOpsFormat.ts';
+import { backupHourLabel, driveCheck, formatBytes, formatPct, usageBarClass, usageBarWidth } from '../dbOpsFormat.ts';
 
 const cases: TestCase[] = [
   ['bytes legíveis: B, KB, MB, GB com vírgula decimal (CA4)', () => {
@@ -19,6 +19,14 @@ const cases: TestCase[] = [
     assertEqual(usageBarWidth(0), '0%', 'zero');
     assertEqual(usageBarWidth(0.1), '1.5%', 'uso pequeno ainda aparece');
     assertEqual(usageBarWidth(50), '50%', 'meio');
+  }],
+  ['Drive: com o último envio falho, a tela não afirma que a cópia está sendo enviada', () => {
+    const failed = driveCheck(true, { driveUploaded: false, driveError: 'Google OAuth: Bad Request' });
+    assertEqual(failed.ok, false, 'falha marcada');
+    assert(failed.text.includes('Google OAuth: Bad Request') && !failed.text.includes('é enviada'), failed.text);
+    assertEqual(driveCheck(true, { driveUploaded: true }).ok, true, 'envio ok');
+    assertEqual(driveCheck(true, null).ok, true, 'conectado e sem backup ainda');
+    assertEqual(driveCheck(false, { driveUploaded: true }).ok, false, 'desconectado');
   }],
   ['hora do backup: 3 vira 03:00', () => {
     assertEqual(backupHourLabel(3), '03:00', 'padrão');

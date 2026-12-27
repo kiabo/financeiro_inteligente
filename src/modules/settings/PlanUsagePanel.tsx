@@ -6,7 +6,7 @@ import { StatusChip } from '../../components/ui/status-chip';
 import { formatDateTimeBR } from '../../lib/utils';
 import { Notice } from '../integrations/components/moduleUi';
 import { fetchDbStatus, runDbBackupNow, type DbStatus, type UsageReading } from './dbOpsApi';
-import { backupHourLabel, formatBytes, formatPct, usageBarClass, usageBarWidth } from './dbOpsFormat';
+import { backupHourLabel, driveCheck, formatBytes, formatPct, usageBarClass, usageBarWidth } from './dbOpsFormat';
 
 const UsageBar: React.FC<{ label: string; reading: UsageReading }> = ({ label, reading }) => (
   <div className="space-y-1.5">
@@ -89,6 +89,7 @@ export const PlanUsagePanel: React.FC = () => {
 
   const last = status?.lastBackup ?? null;
   const warn = status?.usage && status.usage.level !== 'ok';
+  const drive = status ? driveCheck(status.configured.drive, last) : null;
 
   return (
     <div className="space-y-6">
@@ -189,7 +190,7 @@ export const PlanUsagePanel: React.FC = () => {
             <ul className="space-y-2">
               <Check ok={status.configured.dbUrl} okText="Servidor ligado ao banco para backup e medição." badText="Falta ligar o servidor ao banco (configuração feita no servidor)." />
               <Check ok={status.configured.backupKey} okText="Chave de cifragem dos backups definida." badText="Falta a chave de cifragem dos backups no servidor. Nenhum backup é gerado sem ela." />
-              <Check ok={status.configured.drive} okText="Google Drive conectado: a cópia do backup é enviada para lá." badText="Google Drive não conectado (ou titular da instância não definido): o backup fica só no servidor." />
+              {drive && <Check ok={drive.ok} okText={drive.text} badText={drive.text} />}
               <Check ok={status.configured.alerts} okText="Avisos por e-mail/WhatsApp ligados para falha de backup e uso acima de 70%." badText="Avisos desligados: o titular da instância não está definido no servidor." />
             </ul>
           ) : (

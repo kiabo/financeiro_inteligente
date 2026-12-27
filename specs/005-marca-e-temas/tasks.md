@@ -53,7 +53,7 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 - [x] T11 — `docs/architecture.md` (seção "Marca da instância", lista dos nomes técnicos que não mudam, `brand.ts` → `brand.tsx`) e `specs/README.md` (005 `em-andamento`).
   **Pronto quando:** as duas atualizações existem. (—)
 
-- [ ] T12 — Publicar: `npx tsc --noEmit && npm test && npm run build` verdes, PR para `dev`, merge, promoção `dev` → `main` e deploy acompanhado, com a migration (T02) já aplicada.
+- [x] T12 — Publicar: `npx tsc --noEmit && npm test && npm run build` verdes, PR para `dev`, merge, promoção `dev` → `main` e deploy acompanhado, com a migration (T02) já aplicada.
   **Pronto quando:** o deploy da `main` termina com sucesso, `GET /api/brand` responde o padrão e o cfo continua idêntico ao de antes. (CA1)
 
 - [ ] T13 — Verificação final no **cfo** contra todos os critérios (`/sdd-verify 005`): CA1 com as telas principais em claro e escuro antes de trocar; trocar nome e enviar logo/favicon e ver menu, login (janela anônima), aba, `/manifest.webmanifest`; "Testar alerta" com assunto novo; logo em claro e escuro; recusa de arquivo inválido.
@@ -69,3 +69,6 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 
 - **T09/T10 — conferência local (2026-12-27):** servidor de prévia em `localhost`, modo de testes (sem Supabase), com a marca em memória. Com nome "Painel Exemplo" e imagens de teste: menu, login, título da aba, ícone da aba, diálogo de instalar e pré-visualização trocaram; o aviso de fundo opaco apareceu; o diálogo de restaurar abriu no tema escuro; após restaurar, login e título voltaram ao padrão. O caso `analyst` depende de `canManageInstance` (teste automático).
 - **T02 (2026-12-27):** aplicada pelo navegador com o ok do usuário; hash do editor igual ao do arquivo; conferido: `app_branding` com 0 linhas, bucket `branding` privado, chave pública recusada (42501).
+- **T12 (2026-12-27):** PRs #17 (dev) e #18 (main); deploy com sucesso.
+- **T13 (2026-12-27):** CA1–CA6 verificados (registro na spec). Achado e corrigido: imagem recusada depois do nome salvo mostrava só o erro (PRs #19 e #20). Falta o CA7 ("Testar alerta" real) e a escolha do nome e do logo definitivos pelo usuário.
+

@@ -17,7 +17,7 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
   bucket privado `branding` (512 KB; PNG, JPEG, WebP, ICO) sem política em `storage.objects`, e rollback comentado.
   **Pronto quando:** o arquivo é idempotente, não usa o valor novo do enum na mesma transação e passa em leitura linha a linha contra a `0006` e a `0008`. (CA4)
 
-- [ ] T02 — **(usuário)** Aplicar a migration no SQL Editor do Supabase (pode ser já; é só aditiva e o código antigo ignora a tabela).
+- [x] T02 — **(usuário)** Aplicar a migration no SQL Editor do Supabase (pode ser já; é só aditiva e o código antigo ignora a tabela).
   **Pronto quando:** você confirma; eu consigo ler `select count(*) from app_branding` pelo app (retorna 0). (CA4)
 
 ## Servidor
@@ -68,3 +68,4 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 - **T06:** `globIgnores` não basta (o `vite-plugin-pwa` acrescenta o manifesto por fora); ele é retirado em `integration.beforeBuildServiceWorker`.
 
 - **T09/T10 — conferência local (2026-12-27):** servidor de prévia em `localhost`, modo de testes (sem Supabase), com a marca em memória. Com nome "Painel Exemplo" e imagens de teste: menu, login, título da aba, ícone da aba, diálogo de instalar e pré-visualização trocaram; o aviso de fundo opaco apareceu; o diálogo de restaurar abriu no tema escuro; após restaurar, login e título voltaram ao padrão. O caso `analyst` depende de `canManageInstance` (teste automático).
+- **T02 (2026-12-27):** aplicada pelo navegador com o ok do usuário; hash do editor igual ao do arquivo; conferido: `app_branding` com 0 linhas, bucket `branding` privado, chave pública recusada (42501).

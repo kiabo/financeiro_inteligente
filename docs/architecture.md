@@ -78,6 +78,16 @@ O titular tem um perfil **Pessoal** (linha de `companies` com `kind = 'personal'
 - **CFO Virtual:** no Pessoal o contexto leva `profile: 'personal'`, o servidor acrescenta a instrução de pessoa física e a análise é gravada com `PES_01`. CPF e nomes são trocados por tokens.
 - **Movimentos entre os lados:** declarados uma vez (`core/crossMovements.ts`), viram lançamentos com o mesmo `cross_movement_id`; o banco exclui e corrige em conjunto. `off_statement` marca as pontas do lado cujo banco não se moveu, que nunca são sugeridas no extrato.
 
+## Plano de contas (spec 013)
+
+- O plano nasce por gatilho no banco (`seed_default_categories_for_company`, hoje na `0013`; o do Pessoal
+  na `0011`). O modo de demonstração repete as listas em `repository.ts`.
+- Aba "Plano de contas" (empresas) e card "Categorias" (Pessoal) usam `settings/CategoryGroups.tsx`.
+- `core/categoryRules.ts` diz o que pode mudar. Nas empresas: grupos 1.0–6.0; categoria padrão só muda de
+  nome; 7.0 e 8.0 são lidos pelo código nas regras automáticas; não há exclusão nem troca de código ou tipo.
+- O nome segue para a IA na leitura de comprovantes: CPF, CNPJ e nomes do Cofre são recusados.
+- As proteções valem na aplicação, não no banco (quem grava direto é o próprio titular).
+
 ## Rotinas diárias
 `server/integrations/dailyJobs.ts`, a partir das 7h (America/Sao_Paulo), só com `ENABLE_INTERNAL_SCHEDULER=true`
 (produção): alertas por e-mail (Resend) e WhatsApp (Evolution API), sincronização de agenda e backup cifrado no Drive.

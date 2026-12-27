@@ -15,12 +15,12 @@ com a aprovação das tarefas.
   4.4, a partir da `0010`; inclusão nas empresas existentes; rollback comentado) e
   `supabase/tests/0013_test.sql`. **Pronto quando:** roda duas vezes num Postgres descartável e o teste
   passa: empresa nova nasce com uma 4.4, empresa antiga ganha a sua, Pessoal não recebe. (CA1, CA2)
-- [ ] T02 — **(usuário: autorizar)** Aplicar a `0013` no Supabase. **Pronto quando:** consultas de leitura
+- [x] T02 — **(usuário: autorizar)** Aplicar a `0013` no Supabase. **Pronto quando:** consultas de leitura
   mostram a função atualizada, exatamente uma 4.4 em cada empresa e nenhuma mudança no Pessoal.
   (CA1, CA2)
 
 ## Parte 2 — Regras (testes antes)
-- [ ] T03 — `src/modules/core/categoryRules.ts`: grupos editáveis, o que cada categoria permite e a
+- [x] T03 — `src/modules/core/categoryRules.ts`: grupos editáveis, o que cada categoria permite e a
   validação do nome. **Pronto quando:** há teste para categoria padrão, grupos 7.0 e 8.0, nome repetido
   (inclusive com outra caixa ou sem acento), CPF, CNPJ e nome do Cofre. (CA8, CA9)
 - [ ] T04 — `createCategory` e `updateCategory` para empresas, usando essas regras, e a 4.4 no modo de

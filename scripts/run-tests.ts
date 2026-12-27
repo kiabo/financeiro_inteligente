@@ -43,6 +43,8 @@ import { runStatementClientTests } from '../server/__tests__/statementClient.tes
 
 import { runStatementRunnerTests } from '../server/__tests__/statementRunner.test.ts';
 
+import { runCategoryRulesTests } from '../src/modules/core/__tests__/categoryRules.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -51,6 +53,7 @@ interface Result {
 
 const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Cofre de Anonimização (M1/M2)', runAnonymizerUnitTests],
+  ['Regras do plano de contas (spec 013)', runCategoryRulesTests],
   ['Calculadora de Projetos (M3)', runProjectCalculatorUnitTests],
   ['Motor de Saúde Financeira (M4)', runHealthEngineUnitTests],
   ['Contexto Anonimizado da IA (M5)', runAiContextBuilderTests],

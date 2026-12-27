@@ -25,7 +25,7 @@ type AuthStep = 'credentials' | 'mfa_enroll' | 'mfa_verify';
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
   const [step, setStep] = useState<AuthStep>('credentials');
-  const [email, setEmail] = useState('comoequetala@gmail.com');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [loading, setLoading] = useState(false);

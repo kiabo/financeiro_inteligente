@@ -20,7 +20,7 @@ Decisões e alternativas descartadas:
 
 ## Arquivos afetados
 Servidor
-- `supabase/migrations/0010_marca_do_sistema.sql` — **novo** (ver Banco). Número `0010` porque a `0009` é da spec 006; se a ordem de implementação mudar, os números se trocam.
+- `supabase/migrations/0014_marca_do_sistema.sql` — **novo** (ver Banco). Renumerada em 2026-12-27: as `0009` a `0013` já foram usadas.
 - `server/brand/brandStore.ts` — **novo**: `getBrand()` (cache em memória de 60 s, invalida ao salvar), `saveBrand()`, `getBrandName()`, valores padrão (`Vértice`, `Vértice`, sem imagens).
 - `server/brand/imageValidation.ts` — **novo**: `detectImageType(bytes)` (PNG, JPEG, WebP, ICO pelos bytes iniciais), limites (logo ≤ 512 KB, favicon ≤ 256 KB).
 - `server/brand/brandRoutes.ts` — **novo**: rotas abaixo; montado em `server.ts` **antes** do `express.static` e sem exigir sessão só em `GET`.
@@ -51,7 +51,7 @@ Cliente
 Testes: `server/__tests__/brand.test.ts` — **novo**; `src/modules/core/__tests__/brand.test.ts` — **novo**; registrar em `scripts/run-tests.ts`.
 
 ## Banco de dados
-**Migration `0010_marca_do_sistema.sql`** — aplicada **manualmente pelo usuário**, antes do deploy do código (o código novo lê a tabela; sem ela, `GET /api/brand` devolve o padrão e a tela de edição mostra "indisponível", ou seja, falha de forma segura). Idempotente:
+**Migration `0014_marca_do_sistema.sql`** — aplicada **manualmente pelo usuário**, antes do deploy do código (o código novo lê a tabela; sem ela, `GET /api/brand` devolve o padrão e a tela de edição mostra "indisponível", ou seja, falha de forma segura). Idempotente:
 - `ALTER TYPE public.audit_action ADD VALUE IF NOT EXISTS 'branding.updated';`
 - `CREATE TABLE IF NOT EXISTS public.app_branding` (uma linha: `id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id)`, `app_name` 2–40 caracteres, `short_name` 1–12, `logo_path`, `favicon_path`, `assets_version`, `updated_by` → `auth.users` ON DELETE SET NULL, `updated_at`), `ENABLE` + `FORCE ROW LEVEL SECURITY`, **sem política**, `REVOKE ALL … FROM anon, authenticated`.
 - Bucket `branding` **privado**, `file_size_limit` 524288, tipos `image/png`, `image/jpeg`, `image/webp`, `image/x-icon`, `image/vnd.microsoft.icon`; **nenhuma** política em `storage.objects` (só a service role acessa).

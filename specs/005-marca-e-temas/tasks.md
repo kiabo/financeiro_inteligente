@@ -1,19 +1,19 @@
 # Tasks 005 — Nome e marca do sistema
 
-- **Status:** aprovado
+- **Status:** rascunho
 - **Plan:** `specs/005-marca-e-temas/plan.md` (aprovado em 2026-11-27, incluindo a exceção à constituição nº 2)
 - **Branch:** `feat/005-marca-e-temas` (saindo da `dev`)
-- **Aprovado em:** 2026-11-27
+- **Aprovado em:** — (revisado em 2026-12-27, aguardando aprovação)
 
 Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(005): descrição (T01)`.
 Antes de cada commit: `npx tsc --noEmit && npm test` (e `npm run build` nas tarefas de tela).
 Tarefas marcadas **(usuário)** dependem de uma ação sua; eu não as simulo.
-Pré-requisito: a spec 006 vem antes e cria `server/integrations/authz.ts`; se a 005 vier primeiro, a T05 o cria. Se a 006 não tiver usado a `0009`, a migration desta spec passa a ser `0009`.
+`server/integrations/authz.ts` (`requireAdminRole`) já existe, criado pela spec 006. A migration desta spec é a `0014` (as `0009` a `0013` já foram usadas).
 Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak`, prefixo `vertice-backup-`, `vertice-privacy-mcp`, `vertice_product`, chaves `vertice_*` do navegador, `vertice-credentials-v1`.
 
 ## Banco
 
-- [ ] T01 — Escrever `supabase/migrations/0010_marca_do_sistema.sql`: valor de auditoria `branding.updated`, tabela `app_branding` de uma linha (`id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id)`, nomes com limites de tamanho, caminhos, `assets_version`, `updated_by`, `updated_at`) com RLS + FORCE RLS **sem política** e `REVOKE ALL` de `anon`/`authenticated`,
+- [ ] T01 — Escrever `supabase/migrations/0014_marca_do_sistema.sql`: valor de auditoria `branding.updated`, tabela `app_branding` de uma linha (`id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id)`, nomes com limites de tamanho, caminhos, `assets_version`, `updated_by`, `updated_at`) com RLS + FORCE RLS **sem política** e `REVOKE ALL` de `anon`/`authenticated`,
   bucket privado `branding` (512 KB; PNG, JPEG, WebP, ICO) sem política em `storage.objects`, e rollback comentado.
   **Pronto quando:** o arquivo é idempotente, não usa o valor novo do enum na mesma transação e passa em leitura linha a linha contra a `0006` e a `0008`. (CA4)
 
@@ -28,13 +28,13 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 - [ ] T04 — `server/brand/brandStore.ts`: padrões (`Vértice`/`Vértice`, sem imagens), `getBrand()` com cache de 60 s, `saveBrand()` com validação do nome (2–40 caracteres, sem `<`, `>` nem caracteres de controle; nome curto 1–12), `resetBrand()`, `getBrandName()`; testes **antes**.
   **Pronto quando:** sem linha na tabela o resultado é exatamente o padrão atual; nomes com HTML são recusados; salvar invalida o cache. (CA1, CA2)
 
-- [ ] T05 — `server/integrations/authz.ts` (`requireAdminRole`, se ainda não existir) e `server/brand/brandRoutes.ts`: `GET /api/brand` público (só os 5 campos), `GET /api/brand/logo` e `/favicon` públicos (`Content-Type` fixo, `nosniff`, cache longo por versão), `PUT /api/brand`, `POST /api/brand/logo`, `POST /api/brand/favicon`, `DELETE /api/brand` só para `owner`/`admin`, com auditoria `branding.updated`; montadas em `server.ts` antes do `express.static`.
+- [ ] T05 — `server/brand/brandRoutes.ts` (acesso por `requireAdminRole`): `GET /api/brand` público (só os 5 campos), `GET /api/brand/logo` e `/favicon` públicos (`Content-Type` fixo, `nosniff`, cache longo por versão), `PUT /api/brand`, `POST /api/brand/logo`, `POST /api/brand/favicon`, `DELETE /api/brand` só para `owner`/`admin`, com auditoria `branding.updated`; montadas em `server.ts` antes do `express.static`.
   **Pronto quando:** testes cobrem 401 sem login, 403 para `analyst`, 415 para tipo recusado, GET público com exatamente as chaves esperadas, e que o upload substitui o arquivo antigo e sobe a versão. (CA3, CA4)
 
 - [ ] T06 — Manifesto e título servidos: `GET /manifest.webmanifest` dinâmico (lê o do `dist` e troca `name`/`short_name`), troca de `<title>`, `og:title` e `apple-mobile-web-app-title` no `index.html` servido em produção (valores escapados) e `globIgnores: ['manifest.webmanifest']` no Workbox em `vite.config.ts`.
   **Pronto quando:** testes confirmam o nome (escapado) no manifesto e no HTML servido, `npm run build` passa e `dist/sw.js` não pré-armazena o manifesto. (CA2, CA5)
 
-- [ ] T07 — Nome nos textos do servidor: `compose*` com `brandName` (padrão `'Vértice'`), `dailyJobs`/`automationRoutes` passam `await getBrandName()`, `calendarSync`, `aiProvider` (instruções viram funções), `mcpHandler` (`privacyNotice`), `webhookRoutes` ("Evento de teste"), nome exibido da pasta do Drive. Nomes técnicos intocados.
+- [ ] T07 — Nome nos textos do servidor: `compose*` com `brandName` (padrão `'Vértice'`), `dailyJobs`/`automationRoutes` passam `await getBrandName()`, `calendarSync`, `dbBackupAlerts` (já aceita `brandName`; falta passar o nome), `aiProvider` (instruções viram funções), `mcpHandler` (`privacyNotice`), `webhookRoutes` ("Evento de teste"), nome exibido da pasta do Drive. Nomes técnicos intocados.
   **Pronto quando:** com `brandName: 'Nome Teste'` assunto, rodapé, WhatsApp de teste, instruções do CFO e mensagem do calendário usam o nome; sem ele os textos são idênticos aos de hoje (testes antigos verdes); um teste confere que prefixo, formato e extensão do backup e `vertice-privacy-mcp` não mudaram. (CA1, CA7)
 
 ## Cliente

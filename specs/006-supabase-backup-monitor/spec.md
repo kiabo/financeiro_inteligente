@@ -27,13 +27,13 @@ e pausa projetos inativos por 7 dias.
 
 ## Critérios de aceite
 - [ ] CA1: após 24 h existe um arquivo cifrado novo por dia, e arquivos com mais de 14 dias são removidos.
-- [ ] CA2: o teste de restauração reproduz o banco num Postgres temporário e as contagens das tabelas principais batem.
-- [ ] CA3: o arquivo de backup não é legível sem a chave (conteúdo cifrado).
+- [x] CA2: o teste de restauração reproduz o banco num Postgres temporário e as contagens das tabelas principais batem.
+- [x] CA3: o arquivo de backup não é legível sem a chave (conteúdo cifrado).
 - [ ] CA4: o painel mostra tamanho do banco e do Storage corretos (conferir com o painel do Supabase).
 - [ ] CA5: com uso simulado acima de 70%, o aviso aparece na tela e o alerta é enviado.
-- [ ] CA6: falha forçada do backup gera alerta.
+- [x] CA6: falha forçada do backup gera alerta.
 - [ ] CA8: depois do backup diário, o arquivo cifrado do `pg_dump` aparece no Drive, na pasta própria, e arquivos além dos 14 mais recentes são removidos de lá.
-- [ ] CA7: a senha do banco (connection string) não aparece em logs, repositório nem imagem Docker; fica só no env do VPS.
+- [x] CA7: a senha do banco (connection string) não aparece em logs, repositório nem imagem Docker; fica só no env do VPS.
 
 ## Fora de escopo
 - Instalar ou migrar para Supabase self-hosted (apenas documentar).
@@ -51,4 +51,15 @@ e pausa projetos inativos por 7 dias.
 - **Backup do VPS também no Drive:** sim, mantendo o backup lógico do app e o `pg_dump`, cada um com a sua retenção (2026-11-27: "sim, confirmo").
 
 ## Registro de verificação
-—
+Verificação de 2026-12-27 no cfo (código de `main` em `6f6cc10`; `tsc`, 345 testes e build verdes). Spec **não** concluída.
+
+| CA | Resultado | Evidência |
+|---|---|---|
+| CA1 | parcial | Um arquivo por dia no VPS: 24/12 (manual), 25, 26 e 27/12 às 03:0x, mais um manual em 27/12 13:42. A retenção de 14 ainda não pode ser vista em produção (5 arquivos; o 15º sai por volta de 06/01); está coberta por teste automático. |
+| CA2 | ok | `deploy/restore-test.sh` com o backup de 27/12 13:42: 11 tabelas com contagens iguais (132 lançamentos, 318 eventos). |
+| CA3 | ok | Cabeçalho `VTXBAK01`; nenhuma ocorrência de texto claro no arquivo; só abre com a chave (restauração do CA2). |
+| CA4 | **falhou** | A aba mostra o banco com 16,1 MB (3,2%); a página de uso do Supabase mostra 0,032 de 0,5 GB (6%). Causa: a aba mede só o banco `postgres` (16.873.139 bytes) e o Supabase soma todos os bancos (32.305.013 bytes). Storage confere (0). Correção proposta: T16. |
+| CA5 | não testado no cfo | Só por teste automático. Simular exige baixar `PLAN_DB_LIMIT_MB` no env do `main`, reiniciar o contêiner e enviar um alerta real. |
+| CA6 | ok | Falha real do envio ao Drive em 24/12 gerou alerta por e-mail (`notification_logs`: `backup_failed`, `sent`); o WhatsApp falhou naquele dia e foi reconectado em 25/12. Falha do `pg_dump` coberta por teste automático. |
+| CA7 | ok | Nenhuma URL com senha nos logs do contêiner; imagem sem as variáveis do banco e da chave; no repositório só há valores fictícios e marcadores. |
+| CA8 | parcial | Os arquivos de 25, 26 e 27/12 (inclusive o manual) aparecem na pasta do Drive. A remoção além de 14 ainda não pode ser vista; está coberta por teste automático. |

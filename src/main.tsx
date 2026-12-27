@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import './index.css';
+import { BrandProvider } from './modules/core/brand';
 
 if ('serviceWorker' in navigator) {
   registerSW({ immediate: true });
@@ -10,6 +11,8 @@ if ('serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <BrandProvider>
+      <App />
+    </BrandProvider>
   </StrictMode>
 );

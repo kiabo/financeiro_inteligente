@@ -16,6 +16,9 @@ import {
   syncTenantMcpBridge,
 } from './server/mcpHandler.ts';
 import { requireUser } from './server/authMiddleware.ts';
+import { brandIndexHtml, brandManifest } from './server/brand/brandPages.ts';
+import { createBrandRouter } from './server/brand/brandRoutes.ts';
+import { getBrandStore } from './server/brand/brandStore.ts';
 import { createAutomationRouter } from './server/integrations/automationRoutes.ts';
 import { startInternalScheduler } from './server/integrations/dailyJobs.ts';
 import { createDbBackupRouter } from './server/integrations/dbBackup/dbBackupRoutes.ts';
@@ -178,6 +181,7 @@ async function startServer(): Promise<void> {
   app.use('/api', createHistoryRouter());
   app.use('/api', createAutomationRouter());
   app.use('/api', createDbBackupRouter());
+  app.use('/api', createBrandRouter());
 
   // Endpoint Oficial do Servidor MCP (JSON-RPC Streamable HTTP + SSE)
   app.post('/api/mcp', (req, res) => {
@@ -203,15 +207,21 @@ async function startServer(): Promise<void> {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      const indexHtml = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
-      } else {
+    // Manifesto e páginas saem com o nome atual da marca (spec 005); sem personalização, como no build
+    const sendBranded = async (res: express.Response, file: string, type: string, apply: typeof brandIndexHtml) => {
+      const target = path.join(distDir, file);
+      if (!fs.existsSync(target)) {
         res.status(404).send('Build dist/ não encontrado. Execute npm run build.');
+        return;
       }
-    });
+      const brand = await getBrandStore().getBrand();
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type(type).send(apply(fs.readFileSync(target, 'utf8'), brand));
+    };
+    app.get('/manifest.webmanifest', (_req, res) => void sendBranded(res, 'manifest.webmanifest', 'application/manifest+json', brandManifest));
+    app.get(['/', '/index.html'], (_req, res) => void sendBranded(res, 'index.html', 'html', brandIndexHtml));
+    app.use(express.static(distDir, { index: false }));
+    app.get('*', (_req, res) => void sendBranded(res, 'index.html', 'html', brandIndexHtml));
   }
 
   const port = Number(process.env.PORT) || 3000;

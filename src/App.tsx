@@ -19,7 +19,9 @@ import {
   type WorkspaceSnapshot,
 } from './modules/core/repository';
 import { getSupabaseClient, isSupabaseConfigured } from './modules/core/supabase';
-import { APP_NAME } from './modules/core/brand';
+import { useBrand } from './modules/core/brand';
+import { documentTitle } from './modules/core/brandApi';
+import { canManageInstance } from './modules/core/roles';
 import { DEFAULT_SECTION, isSectionAllowed, pathFromSection, sectionFromPath, sectionTitle } from './modules/core/routes';
 import type { ActiveContext, AppSection, AuthSessionState } from './modules/core/types';
 import { CashFlowView } from './modules/core/views/CashFlowView';
@@ -38,6 +40,7 @@ import {
 } from './modules/integrations';
 import { CatalogView } from './modules/products';
 import { ProjectsView } from './modules/projects';
+import { BrandSettingsView } from './modules/settings/BrandSettingsView';
 import { HierarchySettingsView } from './modules/settings/HierarchySettingsView';
 import { SecurityAuditView } from './modules/settings/SecurityAuditView';
 import { PersonalSettingsView } from './modules/settings/PersonalSettingsView';
@@ -94,12 +97,12 @@ export default function App(): React.JSX.Element {
       else window.history.pushState(null, '', path);
     }
   }, []);
-  // Título da aba: "<Tela> · <Sistema>" com sessão verificada; sem sessão, o título padrão do index.html
-  const [defaultTitle] = useState(() => (typeof document === 'undefined' ? '' : document.title));
+  // Título da aba: "<Tela> · <Sistema>" com sessão verificada; sem sessão, "<Sistema> — …"
+  const { brand } = useBrand();
   const authenticated = Boolean(session?.mfaVerified);
   useEffect(() => {
-    document.title = authenticated ? `${sectionTitle(space, activeSection)} · ${APP_NAME}` : defaultTitle;
-  }, [authenticated, space, activeSection, defaultTitle]);
+    document.title = documentTitle(brand.appName, authenticated ? sectionTitle(space, activeSection) : null);
+  }, [authenticated, space, activeSection, brand.appName]);
   useEffect(() => {
     // `/` ou caminho desconhecido → Visão Geral, sem criar entrada extra no histórico
     if (!sectionFromPath(window.location.pathname)) {
@@ -244,7 +247,9 @@ export default function App(): React.JSX.Element {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!session?.mfaVerified) return;
-    if (!isSectionAllowed(space, activeSection)) navigate('overview', { replace: true });
+    if (!isSectionAllowed(space, activeSection) || (activeSection === 'brand' && !canManageInstance(session.role))) {
+      navigate('overview', { replace: true });
+    }
     else if (space === 'personal' && loaded && activeSection !== 'hierarchy' && !snapshot.companies.some((c) => c.kind === 'personal')) {
       navigate('hierarchy', { replace: true });
     }
@@ -638,6 +643,8 @@ export default function App(): React.JSX.Element {
           )}
 
           {activeSection === 'automation' && <AutomationCenterView session={session} initialMessage={googleReturn} />}
+
+          {activeSection === 'brand' && canManageInstance(session.role) && <BrandSettingsView />}
 
           {activeSection === 'security' && (
             <SecurityAuditView

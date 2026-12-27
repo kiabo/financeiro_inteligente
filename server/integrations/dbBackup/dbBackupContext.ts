@@ -1,3 +1,4 @@
+import { getBrandName } from '../../brand/brandStore.ts';
 import { HttpError } from '../../authMiddleware.ts';
 import { isBackupKeyConfigured, resolveBackupPassphrase } from '../../crypto/backupCrypto.ts';
 import { isServerSupabaseConfigured } from '../../supabaseAdmin.ts';
@@ -66,7 +67,7 @@ export async function buildServiceDeps(w: DbBackupWiring): Promise<DbBackupDeps>
     passphrase: () => resolveBackupPassphrase(),
     drive,
     onFailure: async (message, at) => {
-      await sendBackupFailedAlert(w.sink, message, at);
+      await sendBackupFailedAlert(w.sink, message, at, await getBrandName());
     },
   };
 }
@@ -154,7 +155,7 @@ export async function runDbBackupIfDue(w: DbBackupWiring): Promise<LastRun | nul
   }
   try {
     const conn = parsePgUrl(w.env.SUPABASE_DB_URL);
-    await sendUsageAlert(w.sink, await readPlanUsage(w.runner, conn, w.env), now);
+    await sendUsageAlert(w.sink, await readPlanUsage(w.runner, conn, w.env), now, await getBrandName());
   } catch {
     /* a medição aparece na tela; falha aqui não pode afetar o resultado do backup */
   }

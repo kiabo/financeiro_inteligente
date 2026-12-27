@@ -1,6 +1,6 @@
 # Spec 005 — Nome e marca do sistema
 
-- **Status:** aprovado
+- **Status:** em-andamento
 - **Criada em:** 2026-11-26
 - **Aprovada em:** 2026-11-27
 - **Responsável pela aprovação:** usuário
@@ -33,7 +33,7 @@ O nome "Vértice" e o logo estão fixos no código (17 ocorrências do nome). O 
 - [ ] CA4: só `owner` e `admin` alteram a marca (um usuário `analyst` não vê a tela e a API recusa); qualquer pessoa lê, mesmo sem login, apenas nome, nome curto, logo e favicon, nada sensível.
 - [ ] CA5: a tela de login mostra a marca correta antes de autenticar.
 - [ ] CA6: o logo continua legível em fundo claro e escuro (a tela avisa se o arquivo enviado não tiver fundo transparente, quando isso piorar a leitura).
-- [ ] CA7: o novo nome aparece nos e-mails e nos alertas de WhatsApp (assunto e rodapé) e nas instruções do CFO virtual.
+- [ ] CA7: o novo nome aparece nos e-mails e nos alertas de WhatsApp (assunto e rodapé) e nas instruções do CFO virtual. Nas instruções do CFO e no aviso do MCP, que vão para IA externa, o nome não entra quando bate com nome de empresa ou termo do Cofre (constituição nº 1): o texto fica neutro.
 
 ## Fora de escopo
 - **Temas, paletas, cor principal e modo padrão** (retirados por decisão do usuário em 2026-11-27).

@@ -29,7 +29,7 @@ e pausa projetos inativos por 7 dias.
 - [ ] CA1: após 24 h existe um arquivo cifrado novo por dia, e arquivos com mais de 14 dias são removidos.
 - [x] CA2: o teste de restauração reproduz o banco num Postgres temporário e as contagens das tabelas principais batem.
 - [x] CA3: o arquivo de backup não é legível sem a chave (conteúdo cifrado).
-- [ ] CA4: o painel mostra tamanho do banco e do Storage corretos (conferir com o painel do Supabase).
+- [x] CA4: o painel mostra tamanho do banco e do Storage corretos (conferir com o painel do Supabase).
 - [ ] CA5: com uso simulado acima de 70%, o aviso aparece na tela e o alerta é enviado.
 - [x] CA6: falha forçada do backup gera alerta.
 - [ ] CA8: depois do backup diário, o arquivo cifrado do `pg_dump` aparece no Drive, na pasta própria, e arquivos além dos 14 mais recentes são removidos de lá.
@@ -58,7 +58,7 @@ Verificação de 2026-12-27 no cfo (código de `main` em `6f6cc10`; `tsc`, 345 t
 | CA1 | parcial | Um arquivo por dia no VPS: 24/12 (manual), 25, 26 e 27/12 às 03:0x, mais um manual em 27/12 13:42. A retenção de 14 ainda não pode ser vista em produção (5 arquivos; o 15º sai por volta de 06/01); está coberta por teste automático. |
 | CA2 | ok | `deploy/restore-test.sh` com o backup de 27/12 13:42: 11 tabelas com contagens iguais (132 lançamentos, 318 eventos). |
 | CA3 | ok | Cabeçalho `VTXBAK01`; nenhuma ocorrência de texto claro no arquivo; só abre com a chave (restauração do CA2). |
-| CA4 | **falhou** | A aba mostra o banco com 16,1 MB (3,2%); a página de uso do Supabase mostra 0,032 de 0,5 GB (6%). Causa: a aba mede só o banco `postgres` (16.873.139 bytes) e o Supabase soma todos os bancos (32.305.013 bytes). Storage confere (0). Correção proposta: T16. |
+| CA4 | ok (após T16) | Primeira leitura reprovada: 16,1 MB na aba contra 0,032 GB no Supabase, porque a aba media só o banco `postgres`. Corrigido (T16, `63d9349`): a aba mostra 30,8 MB (6,2%), igual à consulta no Supabase (32.305.013 bytes). Storage confere (0). T17 (aviso de envio ao Drive) só por teste automático: o Drive está funcionando. |
 | CA5 | não testado no cfo | Só por teste automático. Simular exige baixar `PLAN_DB_LIMIT_MB` no env do `main`, reiniciar o contêiner e enviar um alerta real. |
 | CA6 | ok | Falha real do envio ao Drive em 24/12 gerou alerta por e-mail (`notification_logs`: `backup_failed`, `sent`); o WhatsApp falhou naquele dia e foi reconectado em 25/12. Falha do `pg_dump` coberta por teste automático. |
 | CA7 | ok | Nenhuma URL com senha nos logs do contêiner; imagem sem as variáveis do banco e da chave; no repositório só há valores fictícios e marcadores. |

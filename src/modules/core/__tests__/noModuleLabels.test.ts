@@ -110,5 +110,14 @@ export function runNoModuleLabelsTests(): GuardTestResult[] {
     }
   });
 
+  // A tela de login é pública: um endereço fixo no código revela qual conta é a do titular
+  record('nenhum e-mail pessoal fica fixo no código da interface', () => {
+    const personal = /[\w.+-]+@(gmail|hotmail|outlook|yahoo|icloud)\.com|@comoequeta/i;
+    const violations = listSourceFiles(SRC_ROOT)
+      .filter((file) => personal.test(readFileSync(file, 'utf8')))
+      .map((file) => relative(process.cwd(), file));
+    if (violations.length > 0) throw new Error(`e-mail fixo em: ${violations.join(', ')}`);
+  });
+
   return results;
 }

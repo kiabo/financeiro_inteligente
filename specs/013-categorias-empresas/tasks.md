@@ -1,6 +1,6 @@
 # Tasks 013 — Categoria de refeições e tela de categorias das empresas
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Plan:** `specs/013-categorias-empresas/plan.md` (aprovado em 2026-12-27)
 - **Branch:** `feat/013-categorias-empresas` (sai da `dev` atualizada)
 - **Aprovado em:** 2026-12-27
@@ -37,9 +37,9 @@ com a aprovação das tarefas.
   a 6.0 editáveis e 7.0 e 8.0 só para leitura. **Pronto quando:** no ambiente local em demonstração dá para
   criar, renomear, desativar e reativar; categoria padrão não tem "Desativar"; a recusa mostra o motivo.
   (CA5, CA6, CA7, CA8, CA9)
-- [ ] T08 — `docs/architecture.md` e publicação em `dev` e `main`. **Pronto quando:** os dois deploys passam e
+- [x] T08 — `docs/architecture.md` e publicação em `dev` e `main`. **Pronto quando:** os dois deploys passam e
   a aba abre no cfo sem erro no console. (CA3, CA5)
-- [ ] T09 — Verificação final no cfo contra todos os critérios (`/sdd-verify 013`), com uma categoria de
+- [x] T09 — Verificação final no cfo contra todos os critérios (`/sdd-verify 013`), com uma categoria de
   teste que termina desativada. **Pronto quando:** CA1–CA9 têm resultado, evidência e data na spec.
   (CA1–CA9)
 
@@ -47,3 +47,9 @@ com a aprovação das tarefas.
 (decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)
 
 - Antes da T01: levar para a `dev` os registros ainda sem commit das specs 009 e 013.
+- T01: os testes SQL das specs anteriores rodam cada um num banco limpo; com a 0013 aplicada, 0010 (20),
+  0011 (28) e 0012 (23) continuam passando, e o da 0013 tem 5 verificações.
+- T02: aplicada pelo SQL Editor com autorização do titular, conteúdo do editor igual ao arquivo (SHA-256).
+- T07: conferida no modo de demonstração local antes de publicar.
+- Deploy da `main` de 2026-12-25 (só documentação) havia falhado com erro 255 (SSH) sem eu notar; os
+  desta spec passaram.

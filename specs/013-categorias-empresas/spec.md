@@ -1,6 +1,6 @@
 # Spec 013 — Categoria de refeições e tela de categorias das empresas
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Criada em:** 2026-12-27
 - **Aprovada em:** 2026-12-27
 - **Responsável pela aprovação:** usuário
@@ -57,22 +57,22 @@ O nome da categoria pode ser enviado à IA externa na leitura de comprovantes. P
 nome com CPF, CNPJ ou nome protegido pelo Cofre, e explica o motivo.
 
 ## Critérios de aceite
-- [ ] CA1: cada empresa cadastrada tem exatamente uma "4.4 Refeições e Alimentação", de despesa fixa, e
+- [x] CA1: cada empresa cadastrada tem exatamente uma "4.4 Refeições e Alimentação", de despesa fixa, e
   o Pessoal não recebe essa categoria.
-- [ ] CA2: uma empresa criada depois já nasce com a 4.4.
-- [ ] CA3: a 4.4 é oferecida ao criar e editar lançamento em Fluxo & Lançamentos e ao classificar na
+- [x] CA2: uma empresa criada depois já nasce com a 4.4.
+- [x] CA3: a 4.4 é oferecida ao criar e editar lançamento em Fluxo & Lançamentos e ao classificar na
   Conciliação.
-- [ ] CA4: uma despesa paga na 4.4 aparece na DRE Gerencial na linha 4.4, dentro de Despesas Fixas, e o
+- [x] CA4: uma despesa paga na 4.4 aparece na DRE Gerencial na linha 4.4, dentro de Despesas Fixas, e o
   total do grupo e o resultado mudam no mesmo valor.
-- [ ] CA5: o titular cria uma categoria pela tela; ela recebe o próximo código do grupo e aparece nas
+- [x] CA5: o titular cria uma categoria pela tela; ela recebe o próximo código do grupo e aparece nas
   listas e na DRE como a 4.4.
-- [ ] CA6: renomear uma categoria muda o nome nas listas e na DRE, inclusive nos lançamentos antigos, e a
+- [x] CA6: renomear uma categoria muda o nome nas listas e na DRE, inclusive nos lançamentos antigos, e a
   classificação automática continua usando-a.
-- [ ] CA7: uma categoria criada pelo titular pode ser desativada e reativada; desativada, não é oferecida
+- [x] CA7: uma categoria criada pelo titular pode ser desativada e reativada; desativada, não é oferecida
   em lançamentos novos e os antigos continuam com ela.
-- [ ] CA8: a tela não permite desativar categoria padrão, alterar os grupos 7.0 e 8.0, mudar código ou
+- [x] CA8: a tela não permite desativar categoria padrão, alterar os grupos 7.0 e 8.0, mudar código ou
   tipo, nem excluir.
-- [ ] CA9: não é possível ter duas categorias com o mesmo nome na mesma empresa, nem nome com CPF, CNPJ
+- [x] CA9: não é possível ter duas categorias com o mesmo nome na mesma empresa, nem nome com CPF, CNPJ
   ou nome protegido pelo Cofre; a tela explica o motivo.
 
 ## Fora de escopo
@@ -93,4 +93,18 @@ Nenhuma. Decididas pelo titular em 2026-12-27:
 3. Vale-refeição de funcionários continua em 4.1; a 4.4 é para refeições fora da folha.
 
 ## Registro de verificação
-(preenchido por `/sdd-verify`: critério, resultado, evidência, data)
+Verificado em 2026-12-27, no cfo com `main` publicada; `tsc`, 343 testes e build passando.
+
+| Critério | Resultado | Evidência |
+|---|---|---|
+| CA1 | ok | consulta no banco: EMP_01 com uma 4.4; PES_01 sem nenhuma |
+| CA2 | ok | `0013_test.sql` em Postgres descartável (empresa nova nasce com a 4.4) e função conferida em produção; nenhuma empresa nova foi criada no cfo |
+| CA3 | ok | cfo: 4.4 em novo lançamento, em edição e na Conciliação |
+| CA4 | ok | cfo, DRE de dezembro: 4.4 com R$ 152,69 reais em Despesas Fixas (390,17 = 237,48 + 152,69) |
+| CA5 | ok | cfo: categoria de teste criada como 4.5 e oferecida nas três listas; na DRE, por teste automático (a de teste não tem lançamento) |
+| CA6 | ok | cfo: nome novo nas três listas, mesmo código; DRE com lançamento antigo, por teste automático |
+| CA7 | ok | cfo: desativada sai da lista e reativada volta; lançamentos antigos e regra aprendida, por teste automático |
+| CA8 | ok | cfo: padrão sem "Desativar", grupos 7.0 e 8.0 sem botões nem criação, sem excluir nem trocar código ou tipo |
+| CA9 | ok | cfo: recusados nome repetido (sem acento), CPF e nome do Cofre, com o motivo; CNPJ por teste automático |
+
+A categoria "4.5 Teste renomeado" ficou desativada no cfo (a tela não exclui).

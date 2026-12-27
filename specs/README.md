@@ -15,7 +15,7 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 | 008 | [Importação completa das operações financeiras](008-importacao-completa-operacoes/spec.md) | concluído | concluído | concluído |
 | 009 | [Asaas: movimentações da conta](009-asaas-movimentacoes/spec.md) | em-andamento | em-andamento | em-andamento |
 | 012 | [Contas pessoais separadas das empresas](012-contas-pessoais/spec.md) | concluído | concluído | concluído |
-| 013 | [Categoria de refeições e tela de categorias das empresas](013-categorias-empresas/spec.md) | em-andamento | em-andamento | em-andamento |
+| 013 | [Categoria de refeições e tela de categorias das empresas](013-categorias-empresas/spec.md) | concluído | concluído | concluído |
 
 Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 bancos por arquivo, 011 Mercado Pago).
 

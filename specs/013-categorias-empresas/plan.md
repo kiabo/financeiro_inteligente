@@ -1,6 +1,6 @@
 # Plan 013 — Categoria de refeições e tela de categorias das empresas
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Spec:** `specs/013-categorias-empresas/spec.md` (aprovada em 2026-12-27)
 - **Criado em:** 2026-12-27
 - **Aprovado em:** 2026-12-27

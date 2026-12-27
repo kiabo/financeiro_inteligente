@@ -22,16 +22,16 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 
 ## Servidor
 
-- [ ] T03 — `server/brand/imageValidation.ts` (`detectImageType` pelos bytes iniciais; limites logo 512 KB e favicon 256 KB); testes **antes** em `server/__tests__/brand.test.ts` (registrar em `scripts/run-tests.ts`).
+- [x] T03 — `server/brand/imageValidation.ts` (`detectImageType` pelos bytes iniciais; limites logo 512 KB e favicon 256 KB); testes **antes** em `server/__tests__/brand.test.ts` (registrar em `scripts/run-tests.ts`).
   **Pronto quando:** PNG, JPEG, WebP e ICO são aceitos; SVG, HTML renomeado, arquivo vazio e arquivo acima do limite são recusados. (CA3)
 
-- [ ] T04 — `server/brand/brandStore.ts`: padrões (`Vértice`/`Vértice`, sem imagens), `getBrand()` com cache de 60 s, `saveBrand()` com validação do nome (2–40 caracteres, sem `<`, `>` nem caracteres de controle; nome curto 1–12), `resetBrand()`, `getBrandName()`; testes **antes**.
+- [x] T04 — `server/brand/brandStore.ts`: padrões (`Vértice`/`Vértice`, sem imagens), `getBrand()` com cache de 60 s, `saveBrand()` com validação do nome (2–40 caracteres, sem `<`, `>` nem caracteres de controle; nome curto 1–12), `resetBrand()`, `getBrandName()`; testes **antes**.
   **Pronto quando:** sem linha na tabela o resultado é exatamente o padrão atual; nomes com HTML são recusados; salvar invalida o cache. (CA1, CA2)
 
-- [ ] T05 — `server/brand/brandRoutes.ts` (acesso por `requireAdminRole`): `GET /api/brand` público (só os 5 campos), `GET /api/brand/logo` e `/favicon` públicos (`Content-Type` fixo, `nosniff`, cache longo por versão), `PUT /api/brand`, `POST /api/brand/logo`, `POST /api/brand/favicon`, `DELETE /api/brand` só para `owner`/`admin`, com auditoria `branding.updated`; montadas em `server.ts` antes do `express.static`.
+- [x] T05 — `server/brand/brandRoutes.ts` (acesso por `requireAdminRole`): `GET /api/brand` público (só os 5 campos), `GET /api/brand/logo` e `/favicon` públicos (`Content-Type` fixo, `nosniff`, cache longo por versão), `PUT /api/brand`, `POST /api/brand/logo`, `POST /api/brand/favicon`, `DELETE /api/brand` só para `owner`/`admin`, com auditoria `branding.updated`; montadas em `server.ts` antes do `express.static`.
   **Pronto quando:** testes cobrem 401 sem login, 403 para `analyst`, 415 para tipo recusado, GET público com exatamente as chaves esperadas, e que o upload substitui o arquivo antigo e sobe a versão. (CA3, CA4)
 
-- [ ] T06 — Manifesto e título servidos: `GET /manifest.webmanifest` dinâmico (lê o do `dist` e troca `name`/`short_name`), troca de `<title>`, `og:title` e `apple-mobile-web-app-title` no `index.html` servido em produção (valores escapados) e `globIgnores: ['manifest.webmanifest']` no Workbox em `vite.config.ts`.
+- [x] T06 — Manifesto e título servidos: `GET /manifest.webmanifest` dinâmico (lê o do `dist` e troca `name`/`short_name`), troca de `<title>`, `og:title` e `apple-mobile-web-app-title` no `index.html` servido em produção (valores escapados) e `globIgnores: ['manifest.webmanifest']` no Workbox em `vite.config.ts`.
   **Pronto quando:** testes confirmam o nome (escapado) no manifesto e no HTML servido, `npm run build` passa e `dist/sw.js` não pré-armazena o manifesto. (CA2, CA5)
 
 - [ ] T07 — Nome nos textos do servidor: `compose*` com `brandName` (padrão `'Vértice'`), `dailyJobs`/`automationRoutes` passam `await getBrandName()`, `calendarSync`, `dbBackupAlerts` (já aceita `brandName`; falta passar o nome), `aiProvider` (instruções viram funções), `mcpHandler` (`privacyNotice`), `webhookRoutes` ("Evento de teste"), nome exibido da pasta do Drive. Nomes técnicos intocados.
@@ -62,3 +62,8 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 
 ## Notas de execução
 (decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)
+
+- **2026-12-27 — nome do sistema nos textos que vão para IA externa (T07).** O CA7 manda o nome novo para as instruções do CFO virtual, que são enviadas à IA (o `privacyNotice` do MCP também). Um nome igual ao da empresa vazaria dado identificável (constituição nº 1). Por isso esses dois textos usam `getAiBrandName()`: o nome só vai quando não bate com nome de empresa nem com termo do Cofre; se bater, ou se não der para conferir, o texto fica neutro. E-mails, WhatsApp, agenda e telas usam sempre o nome escolhido. Regra em `server/brand/aiSafeName.ts`, com teste. **Avisar o usuário; se ele quiser o nome também na IA, a exceção precisa ser escrita na spec e aprovada.**
+- **T04:** o salvar ficou dividido em `saveNames()` e `saveImage()`; `getBrandStore()` é o armazenamento compartilhado.
+- **T06:** `globIgnores` não basta (o `vite-plugin-pwa` acrescenta o manifesto por fora); ele é retirado em `integration.beforeBuildServiceWorker`.
+

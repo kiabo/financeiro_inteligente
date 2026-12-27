@@ -1,6 +1,6 @@
 # Plan 005 — Nome e marca do sistema
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Spec:** `specs/005-marca-e-temas/spec.md` (aprovado em 2026-11-27)
 - **Criado em:** 2026-11-27
 - **Aprovado em:** 2026-11-27

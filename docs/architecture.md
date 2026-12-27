@@ -41,6 +41,10 @@ pendente → liquidado atualiza as mesmas linhas (nunca regride, nunca troca val
 `canceled` (fora do saldo); violação da chave única vira "já existe". Linhas antigas, só com o marcador `webhook:{provedor}:{id}:{estado}` em `notes`,
 são reconhecidas e adotam a chave.
 
+## Botão "Testar" de uma conexão
+`POST /api/integrations/connections/:id/test` monta um evento assinado e o confere (`checkConnectionWithEvent`): assinatura, leitura do evento e
+empresa/conta de destino. **Não grava nada** (nem lançamento, nem `webhook_events`). Indisponível para o Mercado Pago, cuja assinatura não cobre o corpo.
+
 ## Importação de histórico por API (spec 004)
 Asaas e Mercado Pago. A chave de API fica no mesmo campo cifrado da conexão (`credentials_encrypted`, `api_access_token`) e nunca volta ao navegador
 (`api_key_configured` é só um booleano).

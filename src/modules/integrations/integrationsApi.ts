@@ -137,7 +137,8 @@ export async function fetchLatestHistoryImport(connectionId: string, kind: Histo
   return res.run;
 }
 
-export async function sendTestEvent(connectionId: string): Promise<Record<string, unknown>> {
+/** Confere a conexão no servidor sem gravar lançamento nem evento. */
+export async function testConnection(connectionId: string): Promise<{ entries: number; paused: boolean }> {
   return apiJson(`/api/integrations/connections/${connectionId}/test`, { method: 'POST', body: '{}' });
 }
 

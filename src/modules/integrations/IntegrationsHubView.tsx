@@ -17,7 +17,7 @@ import {
   fetchConnections,
   fetchWebhookEvents,
   reprocessEvent,
-  sendTestEvent,
+  testConnection,
   updateConnection,
 } from './integrationsApi';
 import {
@@ -289,16 +289,15 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
 
   const handleTest = (c: IntegrationConnection) =>
     withBusy(c.id, async () => {
-      const r = await sendTestEvent(c.id);
+      const r = await testConnection(c.id);
       setFeedback({
-        tone: r.processed ? 'success' : 'info',
-        text: r.duplicate
-          ? 'Evento de teste já registrado (idempotência funcionando).'
-          : r.processed
-            ? `Evento de teste assinado, validado e processado: ${String(r.transactions ?? 0)} lançamento(s) criado(s) na conta de destino. Exclua-os no Fluxo de Caixa se não quiser mantê-los.`
-            : 'Evento de teste recebido, mas não gerou lançamentos (veja o log).',
+        tone: r.paused ? 'info' : 'success',
+        text: [
+          `Conexão “${c.label}” conferida: um recebimento geraria ${r.entries} lançamento(s) na conta de destino.`,
+          r.paused ? 'Ela está pausada: recebimentos reais não geram lançamentos.' : '',
+          'Nada foi gravado. O teste é interno: não confirma o cadastro do webhook nem o segredo no painel do provedor.',
+        ].filter(Boolean).join(' '),
       });
-      await Promise.all([load(), onRefresh()]);
     });
 
   const handleReprocess = (ev: WebhookEventRow) =>
@@ -405,7 +404,7 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
                 </div>
                 {c.last_error && <Notice tone="error" className="text-[12px]">{c.last_error}</Notice>}
                 <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" disabled={busyId === c.id || c.provider === 'mercadopago'} onClick={() => void handleTest(c)} title={c.provider === 'mercadopago' ? 'Use “Simular notificação” no painel do Mercado Pago' : 'Envia um evento assinado com o segredo real'}>
+                  <Button size="sm" variant="outline" disabled={busyId === c.id || c.provider === 'mercadopago'} onClick={() => void handleTest(c)} title={c.provider === 'mercadopago' ? 'Use “Simular notificação” no painel do Mercado Pago' : 'Confere a conexão sem criar lançamentos'}>
                     <FlaskConical className="h-3.5 w-3.5" />
                     Testar
                   </Button>

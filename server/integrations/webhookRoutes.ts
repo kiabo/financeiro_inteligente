@@ -3,10 +3,11 @@ import { getAuthUser, requireUser } from '../authMiddleware.ts';
 import { prepareSigningSecretChange, auditFieldsFor, MIN_SIGNING_SECRET_LENGTH } from './connectionSecrets.ts';
 import { encryptSecret, hmacSecretForTest, isCredentialsKeyConfigured, randomHex } from './routeHelpers.ts';
 import { getSupabaseAdmin, isServerSupabaseConfigured } from '../supabaseAdmin.ts';
-import { getPaymentAdapter, listPaymentAdapters } from './webhooks/adapters/index.ts';
+import { listPaymentAdapters } from './webhooks/adapters/index.ts';
 import { CUSTOM_DEFAULT_MAPPING, OPEN_FINANCE_DEFAULT_MAPPING } from './webhooks/adapters/customJsonMapping.ts';
 import { WEBHOOK_PROVIDERS, type ConnectionConfig, type CustomFieldMapping, type WebhookProviderId } from './webhooks/types.ts';
 import {
+  checkConnectionWithEvent,
   decryptConnectionSecrets,
   processIncomingWebhook,
   reprocessWebhookEvent,
@@ -465,19 +466,11 @@ export function createWebhookRouter(): express.Router {
           'Teste interno indisponível para Mercado Pago: a assinatura do MP não cobre o corpo e os dados vêm da API. Use "Simular notificação" no painel do Mercado Pago.'
         );
       }
-      if (!getPaymentAdapter(provider)) throw new Error('Provedor sem adaptador.');
       const secrets = decryptConnectionSecrets(connection);
       const now = new Date();
       const testReq = buildTestRequest(provider, secrets.signingSecret, connection.config ?? {}, now);
-      const result = await processIncomingWebhook({
-        provider,
-        secretId: connection.webhook_secret_id,
-        rawBody: testReq.rawBody,
-        headers: testReq.headers,
-        query: {},
-        now,
-      });
-      res.status(result.httpStatus === 200 ? 200 : 400).json({ test: true, ...result.body });
+      const check = await checkConnectionWithEvent(connection, secrets, testReq, now);
+      res.json({ test: true, ...check });
     } catch (err) {
       sendError(res, err);
     }

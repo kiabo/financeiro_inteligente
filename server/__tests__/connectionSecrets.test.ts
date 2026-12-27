@@ -5,6 +5,8 @@ import { auditFieldsFor, prepareSigningSecretChange } from '../integrations/conn
 import { buildTestRequest, presentConnection } from '../integrations/webhookRoutes.ts';
 import { asaasAdapter } from '../integrations/webhooks/adapters/asaas.ts';
 import { customJsonMappingAdapter, CUSTOM_DEFAULT_MAPPING } from '../integrations/webhooks/adapters/customJsonMapping.ts';
+import { checkConnectionWithEvent, type IntegrationConnectionRow } from '../integrations/webhooks/webhookCore.ts';
+import { isServerSupabaseConfigured } from '../supabaseAdmin.ts';
 import { createMercadoPagoAdapter } from '../integrations/webhooks/adapters/mercadopago.ts';
 import { stripeAdapter } from '../integrations/webhooks/adapters/stripe.ts';
 import type { PaymentProviderAdapter, WebhookRequestContext } from '../integrations/webhooks/types.ts';
@@ -32,7 +34,49 @@ async function accepts(adapter: PaymentProviderAdapter, ctx: WebhookRequestConte
   }
 }
 
+/** Conexão fictícia para o botão "Testar". */
+const connectionFor = (provider: string, extra: Partial<IntegrationConnectionRow> = {}): IntegrationConnectionRow => ({
+  id: 'conn-1',
+  tenant_id: TENANT,
+  provider,
+  label: 'ZZ Teste',
+  company_id: 'comp-1',
+  account_id: 'acc-1',
+  webhook_secret_id: 'a'.repeat(32),
+  signing_secret_encrypted: null,
+  credentials_encrypted: null,
+  config: {},
+  status: 'active',
+  ...extra,
+});
+
+/** Sem Supabase no processo de teste, qualquer leitura ou gravação no banco faria a chamada falhar. */
+const runCheck = (connection: IntegrationConnectionRow) => {
+  assert(!isServerSupabaseConfigured(), 'o teste precisa rodar sem banco');
+  const provider = connection.provider as 'asaas' | 'stripe' | 'custom_json_mapping';
+  return checkConnectionWithEvent(
+    connection,
+    { signingSecret: OLD },
+    buildTestRequest(provider, OLD, connection.config, NOW),
+    NOW,
+    { catalog: { categories: [], products: [] } }
+  );
+};
+
 const cases: TestCase[] = [
+  ['botão Testar: confere a conexão sem tocar no banco, em cada provedor', async () => {
+    for (const provider of ['asaas', 'stripe', 'custom_json_mapping', 'openfinance_generic']) {
+      const check = await runCheck(connectionFor(provider));
+      assert(check.entries >= 1, `${provider}: deve informar os lançamentos que um recebimento geraria`);
+      assertEqual(check.paused, false, `${provider}: ativa`);
+    }
+  }],
+  ['botão Testar: conexão sem conta de destino e mapeamento quebrado são apontados', async () => {
+    await assertRejects(() => runCheck(connectionFor('asaas', { account_id: null })), /conta de destino/, 'sem conta');
+    const mapping = { ...CUSTOM_DEFAULT_MAPPING, amount_path: 'payment.status' };
+    await assertRejects(() => runCheck(connectionFor('custom_json_mapping', { config: { mapping } })), /não foi reconhecido/, 'mapeamento');
+    assertEqual((await runCheck(connectionFor('asaas', { status: 'paused' }))).paused, true, 'pausada é informada');
+  }],
   ['segredo: é cifrado, decifra com o tenant certo e não aparece em claro (CA1)', () => {
     const { encrypted } = prepareSigningSecretChange(NEW, TENANT, KEY);
     assert(encrypted.startsWith('v1:') && !encrypted.includes(NEW), 'o valor não pode aparecer em claro');

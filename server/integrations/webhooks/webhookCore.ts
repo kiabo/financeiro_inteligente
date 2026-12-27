@@ -422,6 +422,47 @@ export async function processIncomingWebhook(params: {
   return { httpStatus: 200, body: { received: true, processed: outcome.ok, transactions: outcome.transactionIds.length } };
 }
 
+export interface ConnectionCheck {
+  /** Lançamentos que um recebimento como o do teste geraria */
+  entries: number;
+  paused: boolean;
+}
+
+/**
+ * Botão "Testar": percorre o mesmo caminho de um recebimento (assinatura, leitura do evento,
+ * empresa/conta de destino) **sem gravar nada**: nem lançamento, nem evento, nem estado da conexão.
+ */
+export async function checkConnectionWithEvent(
+  connection: IntegrationConnectionRow,
+  secrets: ConnectionSecrets,
+  request: { rawBody: Buffer; headers: Record<string, string> },
+  now: Date = new Date(),
+  deps: Pick<ApplyEventDeps, 'catalog'> = {}
+): Promise<ConnectionCheck> {
+  const adapter = getPaymentAdapter(connection.provider);
+  if (!adapter) throw new Error('Provedor sem adaptador.');
+  const ctx: WebhookRequestContext = { rawBody: request.rawBody, headers: lowerHeaders(request.headers), query: {}, now };
+  const config = connection.config ?? {};
+  adapter.verifySignature(ctx, secrets, config);
+  const payload = JSON.parse(request.rawBody.toString('utf8')) as Record<string, unknown>;
+  const { normalized } = await adapter.resolve(payload, ctx, secrets, config);
+  if (normalized.kind === 'ignored') {
+    throw new Error(
+      `O evento de teste não foi reconhecido como recebimento (${normalized.ignoredReason ?? 'motivo não informado'}). Revise o mapeamento da conexão.`
+    );
+  }
+  const { categories, products } = deps.catalog ?? (await loadTenantCatalog(connection.tenant_id));
+  const planned = planTransactionsForEvent({
+    connection,
+    providerName: adapter.displayName,
+    normalized,
+    categories,
+    products,
+    todayISO: toISODateBR(undefined, now),
+  });
+  return { entries: planned.length, paused: connection.status === 'paused' };
+}
+
 async function runEventProcessing(
   connection: IntegrationConnectionRow,
   eventId: string,

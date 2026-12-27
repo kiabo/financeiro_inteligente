@@ -11,7 +11,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. A aplicação da `00
 com a aprovação das tarefas.
 
 ## Parte 1 — Banco
-- [ ] T01 — `supabase/migrations/0013_categoria_refeicoes.sql` (função de criação do plano de contas com a
+- [x] T01 — `supabase/migrations/0013_categoria_refeicoes.sql` (função de criação do plano de contas com a
   4.4, a partir da `0010`; inclusão nas empresas existentes; rollback comentado) e
   `supabase/tests/0013_test.sql`. **Pronto quando:** roda duas vezes num Postgres descartável e o teste
   passa: empresa nova nasce com uma 4.4, empresa antiga ganha a sua, Pessoal não recebe. (CA1, CA2)

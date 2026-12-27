@@ -1,6 +1,6 @@
 # Tasks 009 — Asaas: movimentações da conta
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Plan:** `specs/009-asaas-movimentacoes/plan.md` (aprovado em 2026-12-25)
 - **Branch:** `feat/009-asaas-movimentacoes` (sai da `dev` atualizada)
 - **Aprovado em:** 2026-12-25
@@ -31,7 +31,7 @@ Tarefas marcadas **(usuário)** dependem de uma ação sua. A conta Asaas é rea
 ## Parte 4 — Publicar e verificar
 - [x] T14 — Publicar (`dev` → `main`). **Pronto quando:** deploy com sucesso e a tela de Integrações e a Conciliação abrem no cfo.
 - [x] T15 — **(usuário)** Conferir se há OFX/CSV já importado na conta Asaas, o saldo inicial e a data de início; importar **um mês** e comparar contagem e somas com o painel do Asaas. **Pronto quando:** os números conferem. (CA1, CA9, CA10)
-- [ ] T16 — Verificação final no cfo contra todos os critérios (`/sdd-verify 009`). **Pronto quando:** CA1–CA13 têm resultado, evidência e data na spec. (CA1–CA13)
+- [x] T16 — Verificação final no cfo contra todos os critérios (`/sdd-verify 009`). **Pronto quando:** CA1–CA13 têm resultado, evidência e data na spec. (CA1–CA13)
 
 ## Notas de execução
 (decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)

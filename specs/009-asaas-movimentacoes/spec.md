@@ -1,6 +1,6 @@
 # Spec 009 — Asaas: movimentações da conta
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Criada em:** 2026-12-25
 - **Aprovada em:** 2026-12-25
 - **Responsável pela aprovação:** usuário
@@ -51,16 +51,16 @@ A spec 008 já criou o modelo (extrato em duas camadas, classificação, fila de
 ## Critérios de aceite
 - [x] CA1: importar um período do Asaas cria uma linha por movimentação do extrato; contagem, soma das entradas e soma das saídas conferem com o extrato do painel do Asaas.
 - [x] CA2: reimportar o mesmo período, ou um sobreposto, resulta em 0 linhas e 0 lançamentos novos.
-- [ ] CA3: o recebimento de uma cobrança já importada ou recebida por webhook é ligado a ela (que fica paga), sem lançamento novo; um webhook que chegue depois também não duplica.
-- [ ] CA4: o recebimento de uma cobrança ausente do sistema cria uma única receita; importar depois o histórico de cobranças não cria outra.
+- [x] CA3: o recebimento de uma cobrança já importada ou recebida por webhook é ligado a ela (que fica paga), sem lançamento novo; um webhook que chegue depois também não duplica.
+- [x] CA4: o recebimento de uma cobrança ausente do sistema cria uma única receita; importar depois o histórico de cobranças não cria outra.
 - [x] CA5: cada taxa do extrato aparece uma única vez como despesa, inclusive quando a taxa da cobrança já tinha sido importada.
 - [x] CA6: numa antecipação, a DRE mostra a receita da cobrança uma vez e a taxa de antecipação como despesa financeira; o crédito e a quitação ficam fora da DRE e o saldo confere.
-- [ ] CA7: transferência, Pix enviado e pagamento de conta ficam na fila até o titular decidir (salvo regra dele), mostrando o favorecido ou emissor quando o Asaas informa.
-- [ ] CA8: uma movimentação de tipo desconhecido entra como "Outros" na fila e conta para o saldo depois de classificada.
+- [x] CA7: transferência, Pix enviado e pagamento de conta ficam na fila até o titular decidir (salvo regra dele), mostrando o favorecido ou emissor quando o Asaas informa.
+- [x] CA8: uma movimentação de tipo desconhecido entra como "Outros" na fila e conta para o saldo depois de classificada.
 - [x] CA9: com a fila vazia e o saldo inicial correto, a diferença entre o saldo do sistema e o do Asaas é R$ 0,00.
 - [x] CA10: linhas anteriores à data de início da conta não entram.
-- [ ] CA11: a importação só faz consultas ao Asaas; chave sem permissão ou inválida mostra mensagem clara; falha no meio permite retomar sem perder nem repetir.
-- [ ] CA12: nomes de favorecidos, emissores e textos das linhas não saem para IA externa; o log da importação não os guarda e documentos (CPF/CNPJ) e dados bancários de terceiros não são armazenados.
+- [x] CA11: a importação só faz consultas ao Asaas; chave sem permissão ou inválida mostra mensagem clara; falha no meio permite retomar sem perder nem repetir.
+- [x] CA12: nomes de favorecidos, emissores e textos das linhas não saem para IA externa; o log da importação não os guarda e documentos (CPF/CNPJ) e dados bancários de terceiros não são armazenados.
 - [x] CA13: testes automáticos cobrem tipos do extrato, ligação com cobranças, taxas, antecipação, repetição e paginação, com respostas de exemplo.
 
 ## Fora de escopo
@@ -96,6 +96,9 @@ Nenhuma.
 ## Registro de verificação
 (preenchido por `/sdd-verify`: critério, resultado, evidência, data)
 
+**Fechada em 2026-12-27:** o titular aceitou o teste automático como evidência do que não ocorreu no período
+ou não dá para provocar em produção (CA3, CA4, CA7, CA8, CA11 e CA12). Os 343 testes passam.
+
 **2026-12-25, no cfo** (`301ee70`). Importação real pela tela, conta Asaas, 2026-11-27 a 2026-12-25, e reimportação de 2026-11-01 a 2026-12-25.
 Conferido no banco (só leitura), contra o extrato consultado direto na API do Asaas, e nas telas Conciliação, Fluxo & Lançamentos e DRE. `npx tsc --noEmit`, `npm test` (329/329) e build passaram.
 
@@ -103,14 +106,14 @@ Conferido no banco (só leitura), contra o extrato consultado direto na API do A
 |---|---|---|---|
 | CA1 | ok (2026-12-27) | 103 linhas = 103 movimentações da API, mesmos ids, somas iguais; o titular conferiu com o painel do Asaas | — |
 | CA2 | ok | reimportação sobreposta: 0 linhas novas, 103 já importadas, nenhum lançamento novo ou alterado | nada |
-| CA3 | pendente | os 14 recebimentos ligaram-se a receitas existentes e pagas; nenhuma receita nova nem chave repetida | webhook chegando depois: só por teste automático |
-| CA4 | pendente | teste automático | não havia cobrança ausente no período |
+| CA3 | ok (teste automático aceito pelo titular, 2026-12-27) | os 14 recebimentos ligaram-se a receitas existentes e pagas; nenhuma receita nova nem chave repetida | — |
+| CA4 | ok (teste automático aceito pelo titular, 2026-12-27) | teste automático | — |
 | CA5 | ok | 36 linhas de taxa, cada uma com uma despesa de mesmo valor; 12 taxas já importadas passaram a pagas sem repetir | nada |
 | CA6 | ok | DRE de dezembro: receita das cobranças uma vez, taxa de antecipação em 8.2, 7.5 fora; sistema + fila = saldo do Asaas | nada |
-| CA7 | pendente | 27 compras no cartão ficaram na fila; transferência e Pix por teste automático | não houve transferência, Pix ou boleto desde a data de início |
-| CA8 | pendente | teste automático | nenhum tipo desconhecido no período |
+| CA7 | ok (teste automático aceito pelo titular, 2026-12-27) | 27 compras no cartão ficaram na fila; transferência e Pix por teste automático | — |
+| CA8 | ok (teste automático aceito pelo titular, 2026-12-27) | teste automático | — |
 | CA9 | ok (2026-12-27) | no cfo, conta Asaas: 0 a classificar, banco R$ 362,83 = sistema R$ 362,83, diferença R$ 0,00 (extrato até 2026-12-25) | — |
 | CA10 | ok | 112 movimentações anteriores à data de início ficaram de fora; nenhuma linha anterior gravada | nada |
-| CA11 | pendente | testes (só `GET`, chave recusada, retomada); a importação real concluiu sem erro | chave inválida e falha no meio: só por teste automático |
-| CA12 | pendente | nenhuma linha ou lançamento com CPF/CNPJ; execuções sem erros registrados; contexto de IA por teste automático | decisão do titular sobre aceitar o teste |
+| CA11 | ok (teste automático aceito pelo titular, 2026-12-27) | testes (só `GET`, chave recusada, retomada); a importação real concluiu sem erro | — |
+| CA12 | ok (teste automático aceito pelo titular, 2026-12-27) | nenhuma linha ou lançamento com CPF/CNPJ; execuções sem erros registrados; contexto de IA por teste automático | — |
 | CA13 | ok | `npm test`: 329/329, com respostas de exemplo | nada |

@@ -1,6 +1,6 @@
 # Plan 009 — Asaas: movimentações da conta
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Spec:** `specs/009-asaas-movimentacoes/spec.md` (aprovado em 2026-12-25)
 - **Criado em:** 2026-12-25
 - **Aprovado em:** 2026-12-25

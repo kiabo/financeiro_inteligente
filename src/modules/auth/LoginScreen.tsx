@@ -1,10 +1,12 @@
 import { ArrowRight, KeyRound, Lock, Mail, ShieldCheck } from 'lucide-react';
 import QRCode from 'qrcode';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input, Label } from '../../components/ui/input';
 import { StatusChip } from '../../components/ui/status-chip';
+import { useBrand } from '../core/brand';
+import { DEFAULT_BRAND, DEFAULT_LOGO } from '../core/brandApi';
 import { fetchOwnRole, recordSecurityEvent } from '../core/repository';
 import { getSupabaseClient, isSupabaseConfigured } from '../core/supabase';
 import type { AuthSessionState } from '../core/types';
@@ -34,6 +36,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
   const [supabaseFactorId, setSupabaseFactorId] = useState<string>('');
   const [pendingSession, setPendingSession] = useState<AuthSessionState | null>(null);
   const [sandboxCurrentCode, setSandboxCurrentCode] = useState<string>('');
+  const { brand } = useBrand();
+  const brandRef = useRef(brand);
+  brandRef.current = brand;
+  // Nome no aplicativo autenticador: só vale para inscrições novas; sem personalização, nada muda
+  const totpNames = () => {
+    const name = brandRef.current.appName;
+    return { friendlyName: `${name} Authenticator`, ...(name !== DEFAULT_BRAND.appName ? { issuer: name } : {}) };
+  };
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
@@ -106,7 +116,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
 
       const { data: enrollData, error: enrollErr } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
-        friendlyName: 'Vértice Authenticator',
+        ...totpNames(),
       });
       if (enrollErr || !enrollData || !active) {
         if (active && enrollErr) setError(enrollErr.message);
@@ -236,7 +246,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
 
         const { data: enrollData, error: enrollErr } = await supabase.auth.mfa.enroll({
           factorType: 'totp',
-          friendlyName: 'Vértice Authenticator',
+          ...totpNames(),
         });
         if (enrollErr || !enrollData) {
           throw new Error(enrollErr?.message ?? 'Não foi possível iniciar o registro 2FA.');
@@ -276,7 +286,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
         setStep('mfa_verify');
       } else {
         const freshSecret = generateBase32Secret();
-        const uri = buildOtpAuthUri(trimmedEmail, freshSecret);
+        const uri = buildOtpAuthUri(trimmedEmail, freshSecret, totpNames().issuer);
         const qr = await QRCode.toDataURL(uri, { margin: 1, width: 184 });
         setMfaSecret(freshSecret);
         setQrDataUrl(qr);
@@ -373,13 +383,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
         <div className="lg:col-span-6 space-y-6">
           <div className="flex items-center gap-3">
             <img
-              src="/icon.svg"
-              alt="Vértice Finanças"
-              className="h-10 w-10 rounded-[6px] border border-[#E2E8F0] dark:border-[#2A3B4C]"
+              src={brand.logoUrl ?? DEFAULT_LOGO}
+              alt={brand.appName}
+              className="h-10 w-10 rounded-[6px] border border-[#E2E8F0] object-contain dark:border-[#2A3B4C]"
             />
             <div>
               <span className="font-display text-[18px] font-semibold tracking-[-0.015em] text-[#0F172A] dark:text-[#EAF1FF]">
-                Vértice
+                {brand.appName}
               </span>
               <p className="text-[12px] text-[#42484C] dark:text-[#9DB0C2]">
                 Inteligência Financeira &amp; Governança Corporativa

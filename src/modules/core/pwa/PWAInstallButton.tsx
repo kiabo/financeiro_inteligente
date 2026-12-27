@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../../components/ui/dialog';
+import { useBrand } from '../brand';
 import { usePWAInstall } from './usePWAInstall';
 
 interface PWAInstallButtonProps {
@@ -17,6 +18,7 @@ interface PWAInstallButtonProps {
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = false }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+  const { brand } = useBrand();
 
   if (isInstalled) {
     return null;
@@ -53,7 +55,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
       <Dialog open={showGuide} onOpenChange={setShowGuide}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Instalar Vértice no Dispositivo</DialogTitle>
+            <DialogTitle>Instalar {brand.appName} no Dispositivo</DialogTitle>
             <DialogDescription>
               Execute como aplicativo independente (PWA) com acesso rápido na tela inicial.
             </DialogDescription>

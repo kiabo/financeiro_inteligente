@@ -49,6 +49,8 @@ import { runCompanyCategoriesTests } from '../src/modules/core/__tests__/company
 
 import { runBrandTests } from '../server/__tests__/brand.test.ts';
 
+import { runClientBrandTests } from '../src/modules/core/__tests__/brand.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -92,6 +94,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Extrato do Asaas · consultas (spec 009)', runStatementClientTests],
   ['Extrato do Asaas · importação (spec 009)', runStatementRunnerTests],
   ['Marca da instância · servidor (spec 005)', runBrandTests],
+  ['Marca da instância · navegador (spec 005)', runClientBrandTests],
 ];
 
 let failures = 0;

@@ -39,13 +39,13 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 
 ## Cliente
 
-- [ ] T08 — `src/modules/core/brandApi.ts` e `src/modules/core/brand.tsx` (`BrandProvider`, `useBrand()`, padrões, cache local só de nome e versão, atualização de `document.title` e do ícone da aba) em lugar de `brand.ts`; testes **antes** em `src/modules/core/__tests__/brand.test.ts`.
+- [x] T08 — `src/modules/core/brandApi.ts` e `src/modules/core/brand.tsx` (`BrandProvider`, `useBrand()`, padrões, cache local só de nome e versão, atualização de `document.title` e do ícone da aba) em lugar de `brand.ts`; testes **antes** em `src/modules/core/__tests__/brand.test.ts`.
   **Pronto quando:** sem resposta do servidor o cliente usa exatamente os padrões atuais; uma resposta válida troca nome e ícone; resposta inválida é ignorada. (CA1, CA5)
 
-- [ ] T09 — Aplicar a marca: `main.tsx` (provedor), `App.tsx` (título), `AppShell.tsx` (logo e nome nas duas ocorrências), `LoginScreen.tsx` (logo, nome, `friendlyName` e `issuer` do TOTP só em inscrições **novas**), `PWAInstallButton.tsx`.
+- [x] T09 — Aplicar a marca: `main.tsx` (provedor), `App.tsx` (título), `AppShell.tsx` (logo e nome nas duas ocorrências), `LoginScreen.tsx` (logo, nome, `friendlyName` e `issuer` do TOTP só em inscrições **novas**), `PWAInstallButton.tsx`.
   **Pronto quando:** `npm run build` passa e, no navegador local, trocar a resposta de `/api/brand` muda menu, login, título da aba e botão de instalar; sem personalização as telas são idênticas às de hoje, em claro e escuro. (CA1, CA2, CA3, CA5)
 
-- [ ] T10 — `BrandSettingsView.tsx` + seção `brand`: `AppSection` em `types.ts`, título e URL em `routes.ts` (regra da spec 002), item "Marca" no menu **só para `owner`/`admin`**, rota em `App.tsx`. A tela traz nome, nome curto, envio de logo e favicon, **pré-visualização** em claro e escuro antes de salvar, aviso de fundo opaco por função pura sobre os pixels (CA6), "Restaurar padrão" com confirmação e a nota de que o ícone do app instalado não muda.
+- [x] T10 — `BrandSettingsView.tsx` + seção `brand`: `AppSection` em `types.ts`, título e URL em `routes.ts` (regra da spec 002), item "Marca" no menu **só para `owner`/`admin`**, rota em `App.tsx`. A tela traz nome, nome curto, envio de logo e favicon, **pré-visualização** em claro e escuro antes de salvar, aviso de fundo opaco por função pura sobre os pixels (CA6), "Restaurar padrão" com confirmação e a nota de que o ícone do app instalado não muda.
   **Pronto quando:** `npm run build` passa; a tela não aparece para `analyst`; o aviso de fundo opaco funciona em PNG com e sem transparência (teste da função pura); salvar sem arquivos não apaga imagens existentes. (CA3, CA4, CA6)
 
 ## Documentos e publicação
@@ -67,3 +67,4 @@ Nomes técnicos que **não** mudam: formato `vertice-backup`, extensão `.vtxbak
 - **T04:** o salvar ficou dividido em `saveNames()` e `saveImage()`; `getBrandStore()` é o armazenamento compartilhado.
 - **T06:** `globIgnores` não basta (o `vite-plugin-pwa` acrescenta o manifesto por fora); ele é retirado em `integration.beforeBuildServiceWorker`.
 
+- **T09/T10 — conferência local (2026-12-27):** servidor de prévia em `localhost`, modo de testes (sem Supabase), com a marca em memória. Com nome "Painel Exemplo" e imagens de teste: menu, login, título da aba, ícone da aba, diálogo de instalar e pré-visualização trocaram; o aviso de fundo opaco apareceu; o diálogo de restaurar abriu no tema escuro; após restaurar, login e título voltaram ao padrão. O caso `analyst` depende de `canManageInstance` (teste automático).

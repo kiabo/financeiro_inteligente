@@ -1,4 +1,4 @@
-import { Building2, Layers, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
+import { Building2, Layers, ListTree, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
 import React, { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
@@ -45,10 +45,12 @@ import type {
   AccountType,
   AuthSessionState,
   BusinessGroup,
+  Category,
   Company,
   FinancialAccount,
   Transaction,
 } from '../core/types';
+import { CompanyCategoriesPanel } from './CompanyCategoriesPanel';
 
 interface HierarchySettingsViewProps {
   session: AuthSessionState;
@@ -58,6 +60,8 @@ interface HierarchySettingsViewProps {
   /** Usado para avisar ao alterar o saldo inicial de uma conta que já tem lançamentos. */
   transactions: Transaction[];
   onRefresh: () => Promise<void>;
+  /** Plano de contas das empresas (spec 013). */
+  categories?: Category[];
   /** Visão Pessoal (spec 012): só as contas do perfil. */
   personal?: boolean;
 }
@@ -79,6 +83,7 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
   accounts,
   transactions,
   onRefresh,
+  categories = [],
   personal = false,
 }) => {
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
@@ -402,6 +407,10 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
           <TabsTrigger value="groups" className="gap-1.5 tabular-nums">
             <Layers className="h-3.5 w-3.5" />
             <span>Grupos Opcionais ({groups.length})</span>
+          </TabsTrigger>
+          <TabsTrigger value="categories" className="gap-1.5">
+            <ListTree className="h-3.5 w-3.5" />
+            <span>Plano de contas</span>
           </TabsTrigger>
         </TabsList>
 
@@ -896,6 +905,9 @@ export const HierarchySettingsView: React.FC<HierarchySettingsViewProps> = ({
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="categories" className="space-y-6">
+          <CompanyCategoriesPanel session={session} companies={companies} categories={categories} onRefresh={onRefresh} />
         </TabsContent>
       </Tabs>
 

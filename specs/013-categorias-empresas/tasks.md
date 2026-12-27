@@ -31,9 +31,9 @@ com a aprovação das tarefas.
   teste com a categoria desativada (a linha fica na fila) e reativada (a regra volta a valer). (CA7)
 
 ## Parte 3 — Tela e publicação
-- [ ] T06 — `CategoryGroups.tsx`, extraído de `PersonalSettingsView.tsx`. **Pronto quando:** o Pessoal usa o
+- [x] T06 — `CategoryGroups.tsx`, extraído de `PersonalSettingsView.tsx`. **Pronto quando:** o Pessoal usa o
   componente, com os mesmos textos, ações e aparência. (CA7)
-- [ ] T07 — Aba "Plano de contas" em "Cadastros & Hierarquia Flexível", com escolha da empresa, grupos 1.0
+- [x] T07 — Aba "Plano de contas" em "Cadastros & Hierarquia Flexível", com escolha da empresa, grupos 1.0
   a 6.0 editáveis e 7.0 e 8.0 só para leitura. **Pronto quando:** no ambiente local em demonstração dá para
   criar, renomear, desativar e reativar; categoria padrão não tem "Desativar"; a recusa mostra o motivo.
   (CA5, CA6, CA7, CA8, CA9)

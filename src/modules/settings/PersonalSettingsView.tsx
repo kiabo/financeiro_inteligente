@@ -1,11 +1,12 @@
-import { Plus } from 'lucide-react';
 import React, { useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Input, Label } from '../../components/ui/input';
 import { formatCPF, isValidCPF, normalizeCPF } from '../../lib/utils';
+import { editableGroupCodes } from '../core/categoryRules';
 import { createCategory, createPersonalProfile, updateCategory } from '../core/repository';
 import type { AuthSessionState, Category, Company, FinancialAccount, Transaction } from '../core/types';
+import { CategoryGroups } from './CategoryGroups';
 import { HierarchySettingsView } from './HierarchySettingsView';
 
 interface PersonalSettingsViewProps {
@@ -18,7 +19,6 @@ interface PersonalSettingsViewProps {
   onRefresh: () => Promise<void>;
 }
 
-const EDITABLE_GROUPS = ['1.0', '2.0', '4.0', '5.0'];
 const errorText = (err: unknown) => (err instanceof Error ? err.message : 'Não foi possível salvar.');
 
 /** Spec 012: perfil Pessoal, suas contas e categorias. */
@@ -33,8 +33,6 @@ export const PersonalSettingsView: React.FC<PersonalSettingsViewProps> = ({
   const profile = companies[0];
   const [name, setName] = useState('');
   const [cpf, setCpf] = useState('');
-  const [newNames, setNewNames] = useState<Record<string, string>>({});
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -119,7 +117,7 @@ export const PersonalSettingsView: React.FC<PersonalSettingsViewProps> = ({
   }
 
   const own = categories.filter((c) => c.company_id === profile.id);
-  const groups = own.filter((c) => c.parent_id === null && EDITABLE_GROUPS.includes(c.code));
+  const groups = own.filter((c) => c.parent_id === null && editableGroupCodes('personal').includes(c.code));
 
   return (
     <div className="space-y-6">
@@ -140,69 +138,16 @@ export const PersonalSettingsView: React.FC<PersonalSettingsViewProps> = ({
           <CardDescription>Renomeie, desative ou crie categorias de rendas e despesas.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          {groups.map((group) => (
-            <div key={group.id} className="space-y-2">
-              <h3 className="text-[12px] font-semibold uppercase tracking-[0.04em] text-[#72787D]">{group.name}</h3>
-              <ul className="divide-y divide-[#F1F5F9] dark:divide-[#1E2F3F]">
-                {own
-                  .filter((c) => c.parent_id === group.id)
-                  .map((category) => (
-                    <li key={category.id} className="flex items-center justify-between gap-3 py-1.5 text-[13px]">
-                      {renaming?.id === category.id ? (
-                        <form
-                          className="flex flex-1 gap-2"
-                          onSubmit={async (e) => {
-                            e.preventDefault();
-                            const ok = await run(() => updateCategory(session.userId, session.email, category.id, { name: renaming.name }));
-                            if (ok) setRenaming(null);
-                          }}
-                        >
-                          <Input aria-label={`Novo nome de ${category.name}`} autoFocus value={renaming.name} onChange={(e) => setRenaming({ id: category.id, name: e.target.value })} />
-                          <Button type="submit" size="sm" variant="primary" disabled={busy}>Salvar</Button>
-                          <Button type="button" size="sm" variant="ghost" onClick={() => setRenaming(null)}>Cancelar</Button>
-                        </form>
-                      ) : (
-                        <>
-                          <span className={category.is_active ? '' : 'text-[#72787D] line-through'}>{category.name}</span>
-                          <span className="flex shrink-0 gap-1">
-                            <Button size="sm" variant="ghost" onClick={() => setRenaming({ id: category.id, name: category.name })}>
-                              Renomear
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={busy}
-                              onClick={() => void run(() => updateCategory(session.userId, session.email, category.id, { is_active: !category.is_active }))}
-                            >
-                              {category.is_active ? 'Desativar' : 'Reativar'}
-                            </Button>
-                          </span>
-                        </>
-                      )}
-                    </li>
-                  ))}
-              </ul>
-              <form
-                className="flex gap-2"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const ok = await run(() => createCategory(session.userId, session.email, { parentId: group.id, name: newNames[group.id] ?? '' }));
-                  if (ok) setNewNames((prev) => ({ ...prev, [group.id]: '' }));
-                }}
-              >
-                <Input
-                  aria-label={`Nova categoria em ${group.name}`}
-                  placeholder="Nova categoria"
-                  value={newNames[group.id] ?? ''}
-                  onChange={(e) => setNewNames((prev) => ({ ...prev, [group.id]: e.target.value }))}
-                />
-                <Button type="submit" size="sm" variant="outline" disabled={busy || !(newNames[group.id] ?? '').trim()}>
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Adicionar</span>
-                </Button>
-              </form>
-            </div>
-          ))}
+          <CategoryGroups
+            groups={groups}
+            categories={own}
+            busy={busy}
+            permissions={() => ({ rename: true, toggle: true })}
+            canCreate={() => true}
+            onCreate={(group, newName) => run(() => createCategory(session.userId, session.email, { parentId: group.id, name: newName }))}
+            onRename={(category, newName) => run(() => updateCategory(session.userId, session.email, category.id, { name: newName }))}
+            onToggle={(category) => run(() => updateCategory(session.userId, session.email, category.id, { is_active: !category.is_active }))}
+          />
         </CardContent>
       </Card>
     </div>

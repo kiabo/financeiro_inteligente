@@ -579,6 +579,7 @@ export default function App(): React.JSX.Element {
               companies={view.companies}
               accounts={view.accounts}
               transactions={view.transactions}
+              categories={view.categories}
               onRefresh={refreshWorkspace}
             />
           )}

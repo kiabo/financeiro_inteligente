@@ -1,9 +1,9 @@
 # Plan 010 — Banco por API: Sicoob
 
-- **Status:** rascunho
+- **Status:** aprovado
 - **Spec:** `specs/010-bancos-por-api/spec.md` (aprovado em 2026-12-27)
 - **Criado em:** 2026-12-27
-- **Aprovado em:** —
+- **Aprovado em:** 2026-12-27 ("aprovo o plano", com o certificado no servidor e a exceção do CA7)
 
 ## Abordagem
 A conexão Sicoob é mais um provedor em `integration_connections`, sem webhook. O certificado e o client id ficam cifrados no mesmo campo das chaves de API.

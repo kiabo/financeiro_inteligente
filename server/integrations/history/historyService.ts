@@ -10,6 +10,7 @@ import {
   type RunKind,
 } from './historyRunner.ts';
 import { startStatementRun, stepStatementRun, type StatementDeps } from './statementRunner.ts';
+import { startSicoobRun, stepSicoobRun, type SicoobDeps } from '../sicoob/sicoobRunner.ts';
 import type { IntegrationConnectionRow } from '../webhooks/webhookCore.ts';
 
 /**
@@ -23,6 +24,8 @@ export interface HistoryServiceDeps extends HistoryDeps {
   findLatest(tenantId: string, connectionId: string, kind: RunKind): Promise<import('./historyRunner.ts').RunRecord | null>;
   /** Dependências da importação do extrato (spec 009) */
   statement: StatementDeps;
+  /** Dependências da importação do extrato do Sicoob (spec 010) */
+  sicoob: SicoobDeps;
 }
 
 async function requireConnection(deps: HistoryServiceDeps, tenantId: string, connectionId: string): Promise<IntegrationConnectionRow> {
@@ -39,6 +42,15 @@ export async function startHistoryImport(
   const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const kind = text(params.body.kind) || 'payments';
   if (kind !== 'payments' && kind !== 'statement') throw new HistoryRunError('Tipo de importação inválido.', 400);
+  if (connection.provider === 'sicoob' && kind === 'statement') {
+    return startSicoobRun(deps.sicoob, {
+      tenantId: params.tenantId,
+      connection,
+      accountId: text(params.body.account_id),
+      start: text(params.body.period_start),
+      end: text(params.body.period_end),
+    });
+  }
   const input = {
     tenantId: params.tenantId,
     connection,
@@ -54,6 +66,7 @@ export async function stepHistoryImport(deps: HistoryServiceDeps, params: { tena
   const run = await deps.runs.get(params.tenantId, params.runId);
   if (!run) throw new HistoryRunError('Importação não encontrada.', 404);
   const connection = await requireConnection(deps, params.tenantId, run.connection_id);
+  if (run.provider === 'sicoob') return stepSicoobRun(deps.sicoob, { tenantId: params.tenantId, runId: params.runId, connection });
   const input = { tenantId: params.tenantId, runId: params.runId, connection, apiKey: deps.getApiKey(connection) };
   return run.kind === 'statement' ? stepStatementRun(deps.statement, input) : stepRun(deps, input);
 }

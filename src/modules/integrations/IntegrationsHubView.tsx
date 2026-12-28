@@ -9,17 +9,22 @@ import { formatCurrencyBRL, formatDateTimeBR } from '../../lib/utils';
 import type { AuthSessionState, Category, Company, FinancialAccount, ProductService, Transaction } from '../core/types';
 import { isSupabaseConfigured } from '../core/supabase';
 import { HistoryImportModal } from './components/HistoryImportModal';
+import { SicoobFields, EMPTY_SICOOB_FORM, readCertificateFile, type SicoobFormValue } from './components/SicoobFields';
 import { ModuleHeader, NativeSelect, Notice, SandboxGate, Toggle } from './components/moduleUi';
 import {
   applyStatementRules,
   createConnection,
+  createSicoobConnection,
   deleteConnection,
   fetchConnections,
   fetchWebhookEvents,
+  replaceSicoobCertificate,
   reprocessEvent,
   testConnection,
+  testSicoobConnection,
   updateConnection,
 } from './integrationsApi';
+import { certificateStatus } from './sicoob';
 import {
   PROVIDER_LABELS,
   PROVIDER_SECRET_HELP,
@@ -41,7 +46,11 @@ interface IntegrationsHubViewProps {
   onRefresh: () => Promise<void>;
 }
 
-const PROVIDERS: IntegrationProvider[] = ['stripe', 'mercadopago', 'asaas', 'openfinance_generic', 'custom_json_mapping'];
+const PROVIDERS: IntegrationProvider[] = ['stripe', 'mercadopago', 'asaas', 'sicoob', 'openfinance_generic', 'custom_json_mapping'];
+
+/** Data de hoje no fuso de São Paulo */
+const todayISO = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 const MAPPING_FIELDS: Array<{ key: keyof CustomFieldMappingConfig; label: string; placeholder: string }> = [
   { key: 'event_id_path', label: 'ID do evento', placeholder: 'id' },
@@ -95,6 +104,13 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
   const [mapping, setMapping] = useState<Partial<CustomFieldMappingConfig>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [sicoob, setSicoob] = useState<SicoobFormValue>(EMPTY_SICOOB_FORM);
+  const [serverIp, setServerIp] = useState<string | null>(null);
+  // Troca de certificado ou de dados do banco de uma conexão Sicoob existente
+  const [certDialog, setCertDialog] = useState<IntegrationConnection | null>(null);
+  const [certForm, setCertForm] = useState<SicoobFormValue>(EMPTY_SICOOB_FORM);
+  const [certError, setCertError] = useState<string | null>(null);
+  const [certSaving, setCertSaving] = useState(false);
 
   // Chave de API de uma conexão existente (a chave nunca volta do servidor)
   const [historyConn, setHistoryConn] = useState<IntegrationConnection | null>(null);
@@ -138,6 +154,7 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
     try {
       const [conn, ev] = await Promise.all([fetchConnections(), fetchWebhookEvents(undefined, sourceFilter || undefined)]);
       setConnections(conn.connections);
+      setServerIp(conn.serverIp ?? null);
       setEvents(ev);
     } catch (err) {
       setFeedback({ tone: 'error', text: err instanceof Error ? err.message : 'Falha ao carregar integrações.' });
@@ -163,6 +180,7 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
     setRecordFee(true);
     setAmountInCents(false);
     setMapping({});
+    setSicoob(EMPTY_SICOOB_FORM);
     setFormError(null);
   };
 
@@ -177,6 +195,23 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
     setFormError(null);
     setSaving(true);
     try {
+      if (provider === 'sicoob') {
+        if (!sicoob.file) throw new Error('Escolha o arquivo do certificado.');
+        const created = await createSicoobConnection({
+          label: label.trim() || PROVIDER_LABELS.sicoob,
+          company_id: companyId,
+          account_id: accountId,
+          client_id: sicoob.clientId,
+          account_number: sicoob.accountNumber,
+          certificate_base64: await readCertificateFile(sicoob.file),
+          certificate_password: sicoob.password,
+        });
+        setSicoob(EMPTY_SICOOB_FORM);
+        setDialogOpen(false);
+        setFeedback({ tone: 'success', text: `Conexão "${created.label}" criada. Clique em "Testar" para conferir o acesso ao banco.` });
+        await load();
+        return;
+      }
       const usesMapping = provider === 'custom_json_mapping' || provider === 'openfinance_generic';
       const conn = await createConnection({
         provider,
@@ -287,8 +322,43 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
       await load();
     });
 
+  const openCertDialog = (c: IntegrationConnection) => {
+    setCertDialog(c);
+    setCertForm(EMPTY_SICOOB_FORM);
+    setCertError(null);
+  };
+
+  const handleSaveCertificate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!certDialog) return;
+    setCertError(null);
+    setCertSaving(true);
+    try {
+      await replaceSicoobCertificate(certDialog.id, {
+        client_id: certForm.clientId.trim() || undefined,
+        account_number: certForm.accountNumber.trim() || undefined,
+        ...(certForm.file
+          ? { certificate_base64: await readCertificateFile(certForm.file), certificate_password: certForm.password }
+          : {}),
+      });
+      setFeedback({ tone: 'success', text: `Dados da conexão "${certDialog.label}" atualizados. Clique em "Testar" para conferir.` });
+      setCertDialog(null);
+      setCertForm(EMPTY_SICOOB_FORM);
+      await load();
+    } catch (err) {
+      setCertError(err instanceof Error ? err.message : 'Falha ao salvar.');
+    } finally {
+      setCertSaving(false);
+    }
+  };
+
   const handleTest = (c: IntegrationConnection) =>
     withBusy(c.id, async () => {
+      if (c.provider === 'sicoob') {
+        await testSicoobConnection(c.id);
+        setFeedback({ tone: 'success', text: `Conexão “${c.label}” conferida: o banco respondeu. Nada foi gravado.` });
+        return;
+      }
       const r = await testConnection(c.id);
       setFeedback({
         tone: r.paused ? 'info' : 'success',
@@ -319,7 +389,7 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
         description={
           <>
             Cada gateway tem sua própria URL e segredo de assinatura. Eventos válidos viram lançamentos com a receita bruta e a taxa
-            separadas, sem duplicar reenvios.
+            separadas, sem duplicar reenvios. No Sicoob, o extrato é buscado por você, com certificado e acesso só de consulta.
           </>
         }
         actions={
@@ -354,12 +424,67 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
                 <Plug className="h-6 w-6 text-[#72787D]" />
                 <p className="text-[14px] font-medium">Nenhum gateway conectado</p>
                 <p className="max-w-md text-[13px] text-[#42484C] dark:text-[#9DB0C2]">
-                  Conecte Stripe, Mercado Pago, Asaas, um agregador Open Finance ou qualquer sistema que envie JSON assinado.
+                  Conecte Stripe, Mercado Pago, Asaas, Sicoob, um agregador Open Finance ou qualquer sistema que envie JSON assinado.
                 </p>
               </CardContent>
             </Card>
           )}
-          {connections.map((c) => (
+          {connections.map((c) => c.provider === 'sicoob' ? (
+            <Card key={c.id}>
+              <CardHeader className="pb-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <CardTitle className="truncate">{c.label}</CardTitle>
+                    <CardDescription>
+                      {PROVIDER_LABELS[c.provider]} · {companyName(c.company_id)} → {accountName(c.account_id)}
+                    </CardDescription>
+                  </div>
+                  <StatusChip variant="neutral">Só consulta</StatusChip>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3 pt-0">
+                <p className="text-[12px] text-[#42484C] dark:text-[#9DB0C2]">
+                  {c.config.account_last4 ? `Conta no banco com final ${c.config.account_last4}. ` : ''}
+                  {serverIp ? `O aplicativo no Sicoob precisa ter o endereço ${serverIp} cadastrado.` : ''}
+                </p>
+                {(() => {
+                  const status = certificateStatus(c.config.cert_valid_until, todayISO());
+                  if (!status) return null;
+                  return status.tone === 'ok' ? (
+                    <p className="text-[12px] text-[#72787D]">{status.text}</p>
+                  ) : (
+                    <Notice tone={status.tone} className="text-[12px]">{status.text}</Notice>
+                  );
+                })()}
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" disabled={busyId === c.id} onClick={() => void handleTest(c)} title="Consulta o banco sem gravar nada">
+                    <FlaskConical className="h-3.5 w-3.5" />
+                    Testar
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busyId === c.id}
+                    title="Traz o extrato da conta para a Conciliação Bancária"
+                    onClick={() => {
+                      setHistoryKind('statement');
+                      setHistoryConn(c);
+                    }}
+                  >
+                    <ArrowLeftRight className="h-3.5 w-3.5" />
+                    Importar movimentações
+                  </Button>
+                  <Button size="sm" variant="outline" disabled={busyId === c.id} onClick={() => openCertDialog(c)}>
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Trocar certificado
+                  </Button>
+                  <Button size="sm" variant="destructive" aria-label="Remover conexão" disabled={busyId === c.id} onClick={() => void handleDelete(c)}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
             <Card key={c.id}>
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-3">
@@ -559,7 +684,7 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Nova conexão de gateway / banco</DialogTitle>
-            <DialogDescription>O segredo é cifrado no servidor (AES-256-GCM) e nunca volta para o navegador.</DialogDescription>
+            <DialogDescription>Segredos e certificados são cifrados no servidor e nunca voltam para o navegador.</DialogDescription>
           </DialogHeader>
           <form onSubmit={(e) => void handleCreate(e)} className="mt-4 space-y-4">
             {formError && <Notice tone="error">{formError}</Notice>}
@@ -592,7 +717,7 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="int-account">Conta onde o dinheiro cai *</Label>
+                <Label htmlFor="int-account">{provider === 'sicoob' ? 'Conta do Sicoob no sistema *' : 'Conta onde o dinheiro cai *'}</Label>
                 <NativeSelect
                   id="int-account"
                   required
@@ -604,6 +729,10 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
               </div>
             </div>
 
+            {provider === 'sicoob' ? (
+              <SicoobFields idPrefix="int-sicoob" value={sicoob} onChange={setSicoob} serverIp={serverIp} required />
+            ) : (
+              <>
             <div className="space-y-1.5">
               <Label htmlFor="int-secret">Segredo de assinatura *</Label>
               <Input id="int-secret" type="password" autoComplete="off" required value={signingSecret} onChange={(e) => setSigningSecret(e.target.value)} />
@@ -681,11 +810,22 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
               </div>
             )}
 
+              </>
+            )}
+
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="ghost" onClick={() => setDialogOpen(false)}>
+              <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={saving || !companyId || !accountId || signingSecret.length < 8}>
+              <Button
+                type="submit"
+                disabled={
+                  saving || !companyId || !accountId ||
+                  (provider === 'sicoob'
+                    ? !sicoob.clientId.trim() || !sicoob.accountNumber.trim() || !sicoob.file || !sicoob.password
+                    : signingSecret.length < 8)
+                }
+              >
                 {saving ? 'Salvando…' : 'Criar conexão'}
               </Button>
             </div>
@@ -734,6 +874,35 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
               </Button>
               <Button type="submit" disabled={secretSaving || secretValue.trim().length < 8}>
                 {secretSaving ? 'Trocando…' : 'Trocar segredo'}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog de troca de certificado do Sicoob */}
+      <Dialog open={certDialog !== null} onOpenChange={(open) => !open && setCertDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Trocar certificado — {certDialog?.label}</DialogTitle>
+            <DialogDescription>Preencha só o que vai mudar. O que ficar em branco continua como está.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={(e) => void handleSaveCertificate(e)} className="mt-4 space-y-4">
+            {certError && <Notice tone="error">{certError}</Notice>}
+            <SicoobFields idPrefix="cert-sicoob" value={certForm} onChange={setCertForm} serverIp={serverIp} />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setCertDialog(null)}>
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  certSaving ||
+                  (!certForm.file && !certForm.clientId.trim() && !certForm.accountNumber.trim()) ||
+                  (certForm.file !== null && !certForm.password)
+                }
+              >
+                {certSaving ? 'Salvando…' : 'Salvar'}
               </Button>
             </div>
           </form>

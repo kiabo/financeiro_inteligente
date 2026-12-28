@@ -1,6 +1,6 @@
 # Plan 010 — Banco por API: Sicoob
 
-- **Status:** aprovado
+- **Status:** em-andamento
 - **Spec:** `specs/010-bancos-por-api/spec.md` (aprovado em 2026-12-27)
 - **Criado em:** 2026-12-27
 - **Aprovado em:** 2026-12-27 ("aprovo o plano", com o certificado no servidor e a exceção do CA7)

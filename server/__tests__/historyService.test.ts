@@ -83,6 +83,14 @@ async function makeService(connection: IntegrationConnectionRow | null, seenKeys
   const deps: HistoryServiceDeps = {
     runs,
     statement,
+    sicoob: {
+      runs,
+      statements: { getAccount: statements.getAccount.bind(statements), createImport: statements.createImport.bind(statements), updateImport: statements.updateImport.bind(statements), findLines: statements.findLines.bind(statements), insertLines: statements.insertLines.bind(statements) },
+      createSicoobSource: () => ({ balance: async () => ({ balance: 0 }), statement: async () => ({ available: true, entries: [] }) }),
+      audit: async () => undefined,
+      now: () => NOW,
+      hash: (text) => `sha:${text}`,
+    },
     txStore,
     events: new MemoryEventLog(),
     loadCatalog: async () => ({ categories: [], products: [] }),

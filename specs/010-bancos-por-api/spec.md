@@ -1,8 +1,8 @@
 # Spec 010 — Bancos por API: Sicoob
 
-- **Status:** rascunho
+- **Status:** aprovado
 - **Criada em:** 2026-12-27 (como "bancos por arquivo"; reescrita no mesmo dia)
-- **Aprovada em:** —
+- **Aprovada em:** 2026-12-27 ("aprovo a spec 010, só com o Sicoob")
 - **Responsável pela aprovação:** usuário
 
 ## Problema

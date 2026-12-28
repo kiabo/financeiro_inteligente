@@ -25,7 +25,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - [x] T04 — `sicoob/certificate.ts` (abrir `.pfx` e conferir) e `openssl` no `Dockerfile`; testes **antes** (formato novo e antigo, senha errada, chave que não combina, vencido, sem "Autenticação de Cliente").
   **Pronto quando:** os testes passam e nenhuma mensagem de erro traz senha, chave ou saída do `openssl`. (CA1, CA6)
 
-- [ ] T05 — `sicoob/sicoobClient.ts` (token, saldo, extrato); testes **antes** com um servidor falso que exige certificado.
+- [x] T05 — `sicoob/sicoobClient.ts` (token, saldo, extrato); testes **antes** com um servidor falso que exige certificado.
   **Pronto quando:** só há `POST` no token e `GET` nas consultas; `401` e `429` viram mensagens claras; nada secreto aparece em erro. (CA1, CA6)
 
 - [ ] T06 — `sicoob/sicoobMapper.ts`; testes **antes** com movimentações fictícias no formato real.

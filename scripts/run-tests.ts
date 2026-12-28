@@ -55,6 +55,8 @@ import { runMaskDocumentsTests } from '../server/__tests__/maskDocuments.test.ts
 
 import { runSicoobCertificateTests } from '../server/__tests__/sicoobCertificate.test.ts';
 
+import { runSicoobClientTests } from '../server/__tests__/sicoobClient.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -101,6 +103,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Marca da instância · navegador (spec 005)', runClientBrandTests],
   ['Documentos escondidos no extrato (spec 010)', runMaskDocumentsTests],
   ['Sicoob · certificado (spec 010)', runSicoobCertificateTests],
+  ['Sicoob · consultas (spec 010)', runSicoobClientTests],
 ];
 
 let failures = 0;

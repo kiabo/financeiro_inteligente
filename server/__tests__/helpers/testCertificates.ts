@@ -10,6 +10,9 @@ export interface TestCertificate {
   pfx(password: string, options?: { legacy?: boolean }): Buffer;
 }
 
+const folders: string[] = [];
+process.on('exit', () => folders.forEach((folder) => rmSync(folder, { recursive: true, force: true })));
+
 export function testCertificate(options: { subject?: string; clientAuth?: boolean; serverName?: string; days?: number } = {}): TestCertificate {
   const dir = mkdtempSync(join(tmpdir(), 'cert-teste-'));
   const usage = options.serverName ? 'serverAuth' : options.clientAuth === false ? 'emailProtection' : 'clientAuth';
@@ -19,7 +22,7 @@ export function testCertificate(options: { subject?: string; clientAuth?: boolea
   const certPem = readFileSync(join(dir, 'cert.pem'), 'utf8');
   const keyPem = readFileSync(join(dir, 'key.pem'), 'utf8');
   const made = new Map<string, Buffer>();
-  process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+  folders.push(dir);
   return {
     certPem,
     keyPem,

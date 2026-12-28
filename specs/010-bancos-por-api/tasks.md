@@ -19,7 +19,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 
 ## Servidor
 
-- [ ] T03 — `history/maskDocuments.ts`: tirar de `providerClients.ts` e reconhecer também `99.999.999 9999-99` e a raiz de CNPJ; teste **antes**.
+- [x] T03 — `history/maskDocuments.ts`: tirar de `providerClients.ts` e reconhecer também `99.999.999 9999-99` e a raiz de CNPJ; teste **antes**.
   **Pronto quando:** os testes novos passam e os do Asaas continuam verdes. (CA8)
 
 - [ ] T04 — `sicoob/certificate.ts` (abrir `.pfx` e conferir) e `openssl` no `Dockerfile`; testes **antes** (formato novo e antigo, senha errada, chave que não combina, vencido, sem "Autenticação de Cliente").

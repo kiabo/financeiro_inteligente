@@ -51,6 +51,8 @@ import { runBrandTests } from '../server/__tests__/brand.test.ts';
 
 import { runClientBrandTests } from '../src/modules/core/__tests__/brand.test.ts';
 
+import { runMaskDocumentsTests } from '../server/__tests__/maskDocuments.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -95,6 +97,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Extrato do Asaas · importação (spec 009)', runStatementRunnerTests],
   ['Marca da instância · servidor (spec 005)', runBrandTests],
   ['Marca da instância · navegador (spec 005)', runClientBrandTests],
+  ['Documentos escondidos no extrato (spec 010)', runMaskDocumentsTests],
 ];
 
 let failures = 0;

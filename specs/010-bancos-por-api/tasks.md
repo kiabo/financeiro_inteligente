@@ -1,0 +1,75 @@
+# Tasks 010 — Banco por API: Sicoob
+
+- **Status:** rascunho
+- **Plan:** `specs/010-bancos-por-api/plan.md` (aprovado em 2026-12-27)
+- **Branch:** `feat/010-extrato-sicoob` (saindo da `dev`)
+- **Aprovado em:** —
+
+Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(010): descrição (T01)`.
+Antes de cada commit: `npx tsc --noEmit && npm test` (e `npm run build` nas tarefas de tela).
+Regras duras: certificado, chave, senha e client id nunca são lidos, impressos nem commitados; os testes usam certificados gerados na hora e dados fictícios.
+
+## Conferências antes de construir
+
+- [ ] T01 — Do servidor, sem credencial nenhuma, chamar os endereços de login e de consulta do Sicoob.
+  **Pronto quando:** os dois respondem com recusa do próprio banco (e não bloqueio ou falta de conexão); senão, **paro** e reviso o plano. (CA1)
+
+- [ ] T02 — **(usuário)** Rodar o teste que consulta o mês atual duas vezes e compara os `transactionId`. Eu preparo o programa; o IP do seu computador precisa estar cadastrado no aplicativo de novo.
+  **Pronto quando:** o programa diz quantos identificadores se repetiram (esperado: todos). Se algum mudar, **paro** e reviso a anti-repetição. (CA4)
+
+## Servidor
+
+- [ ] T03 — `history/maskDocuments.ts`: tirar de `providerClients.ts` e reconhecer também `99.999.999 9999-99` e a raiz de CNPJ; teste **antes**.
+  **Pronto quando:** os testes novos passam e os do Asaas continuam verdes. (CA8)
+
+- [ ] T04 — `sicoob/certificate.ts` (abrir `.pfx` e conferir) e `openssl` no `Dockerfile`; testes **antes** (formato novo e antigo, senha errada, chave que não combina, vencido, sem "Autenticação de Cliente").
+  **Pronto quando:** os testes passam e nenhuma mensagem de erro traz senha, chave ou saída do `openssl`. (CA1, CA6)
+
+- [ ] T05 — `sicoob/sicoobClient.ts` (token, saldo, extrato); testes **antes** com um servidor falso que exige certificado.
+  **Pronto quando:** só há `POST` no token e `GET` nas consultas; `401` e `429` viram mensagens claras; nada secreto aparece em erro. (CA1, CA6)
+
+- [ ] T06 — `sicoob/sicoobMapper.ts`; testes **antes** com movimentações fictícias no formato real.
+  **Pronto quando:** sinal, tipo, data, descrição e favorecido conferem; o documento nunca é guardado; lançamento futuro fica de fora. (CA3, CA8, CA9)
+
+- [ ] T07 — `sicoob/sicoobRunner.ts`, desvio por provedor em `history/` e `historyPeriod.ts`; testes **antes**.
+  **Pronto quando:** um mês por passo; retoma após falha; reimportar e período sobreposto dão 0 linhas novas; respeita a data de início; mês indisponível não derruba a execução; saldo gravado quando o período chega a hoje. (CA2, CA4, CA5)
+
+## Banco de dados
+
+- [ ] T08 — `supabase/migrations/0015_extrato_sicoob.sql` (provedor `sicoob` e função `undo_statement_import`), testada num Postgres 17 descartável.
+  **Pronto quando:** roda duas vezes sem erro; o desfazer apaga só o que deve, mantém o que está ligado a outra importação e outro titular não consegue chamá-lo sobre dados alheios. (CA7)
+
+## Rotas e telas
+
+- [ ] T09 — `sicoob/sicoobRoutes.ts` (criar, trocar certificado, testar), `server.ts` e proteção do `PATCH`; testes **antes**.
+  **Pronto quando:** nenhuma resposta traz certificado, chave, senha, client id ou número completo da conta; **Testar** não grava linha nem lançamento. (CA1, CA6)
+
+- [ ] T10 — Tela Integrações: nova conexão Sicoob, cartão com validade do certificado, **Testar** e **Trocar certificado**.
+  **Pronto quando:** `npm run build` passa e o fluxo funciona em teste local com o servidor falso. (CA1, CA6)
+
+- [ ] T11 — Janela **Importar movimentações** para o Sicoob, com o aviso de linhas já vindas de arquivo no mesmo período.
+  **Pronto quando:** importa, mostra o resumo por mês e aplica as regras; o aviso aparece antes de gravar. (CA2, CA4)
+
+- [ ] T12 — `importUndo.ts` e o cartão **Importações** com **Desfazer** na Conciliação; testes **antes** para o cálculo.
+  **Pronto quando:** a tela lista o que sai e o que fica antes de confirmar, e só apaga depois da confirmação. (CA7)
+
+- [ ] T13 — `docs/architecture.md`, `.env.example` (`SERVER_PUBLIC_IP`) e status em `specs/README.md`.
+  **Pronto quando:** os documentos descrevem o que foi construído. (—)
+
+## Publicação e verificação
+
+- [ ] T14 — **(com o seu ok)** Aplicar a `0015` no Supabase e gravar `SERVER_PUBLIC_IP` no env do `main`.
+  **Pronto quando:** a consulta de conferência mostra o provedor novo e a função; a variável está no servidor. (CA7)
+
+- [ ] T15 — Publicar: `tsc`, testes e build verdes, `dev` → `main`, deploy acompanhado.
+  **Pronto quando:** o cfo responde e mostra a opção Sicoob. (todos)
+
+- [ ] T16 — **(usuário)** No cfo, cadastrar a conexão (client id, número da conta, certificado e senha) e clicar em **Testar**.
+  **Pronto quando:** o Testar responde sucesso. (CA1)
+
+- [ ] T17 — Verificação final no **cfo** contra todos os critérios: importar dezembro e comparar com o aplicativo do Sicoob (CA2, com você); favorecidos (CA3); reimportar (CA4);
+  diferença de saldo com a fila vazia (CA5); segredos ausentes de respostas e logs (CA6); desfazer e reimportar (CA7); CPF/CNPJ ausentes das linhas (CA8); testes (CA9).
+  **Pronto quando:** o "Registro de verificação" tem cada CA com resultado, evidência e data; spec, plan e tasks `concluído`. (CA1–CA9)
+
+## Notas de execução
+(decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)

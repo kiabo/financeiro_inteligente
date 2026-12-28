@@ -12,9 +12,9 @@
 | `src/modules/integrations/` | Central de webhooks, conciliação (OFX/CSV/PDF), OCR de recibos, alertas, agenda e backup |
 | `src/modules/settings/`, `vault/` | Empresas, contas e grupos; cofre de privacidade; segurança e SQL |
 | `server.ts`, `server/` | Express: `/api/cfo/*`, `/api/mcp`, webhooks, automação; `authMiddleware` valida o JWT |
-| `server/integrations/` | `webhookRoutes`, `webhooks/` (adaptadores Asaas, Mercado Pago, Stripe, JSON custom), `history/` + `historyRoutes` (importação de histórico por API), `dbBackup/` (backup do banco e uso do plano), `authz.ts`, `alerts/`, `google/`, `backupService`, `dailyJobs` |
+| `server/integrations/` | `webhookRoutes`, `webhooks/` (adaptadores Asaas, Mercado Pago, Stripe, JSON custom), `history/` + `historyRoutes` (importação de histórico por API), `sicoob/` (extrato do Sicoob), `dbBackup/` (backup do banco e uso do plano), `authz.ts`, `alerts/`, `google/`, `backupService`, `dailyJobs` |
 | `server/crypto/secretBox.ts` | AES-256-GCM para credenciais e backups |
-| `supabase/migrations/` | `0001`…`0011`, aplicadas manualmente |
+| `supabase/migrations/` | `0001`…`0015`, aplicadas manualmente |
 | `deploy/receive.sh`, `Dockerfile`, `.github/workflows/deploy.yml` | Pipeline de deploy |
 | `scripts/` | Testes (`run-tests.ts`) e restauração de backup |
 
@@ -74,6 +74,14 @@ Conciliação Bancária, toda no navegador com RLS (`src/modules/integrations/`)
 - **Regras do titular:** aplicadas no navegador quando a execução termina; o estorno de cobrança conhecida fica pronto para confirmar na Conciliação.
 - **Antecipação na Visão Geral:** a 7.5 fica fora do Resultado e a quitação abate das Entradas (`anticipationCategoryIds`).
 - **Privacidade:** o favorecido vem da descrição e fica em `counterparty_name`; CPF/CNPJ são mascarados na leitura; log e erros guardam só o id da movimentação.
+
+## Extrato do Sicoob por API (spec 010)
+Conexão `sicoob`, sem webhook, ligada a uma conta de uma empresa. `server/integrations/sicoob/`.
+- **Acesso:** certificado A1 do titular (mTLS) e client id; só o escopo de consulta (`cco_consulta`), só `GET` de saldo e extrato, endereços fixos no código. O banco restringe o aplicativo por IP: o do servidor vai em `SERVER_PUBLIC_IP`, só para a tela informar.
+- **Segredos:** `certificate.ts` abre o `.pfx` com o `openssl` (pela entrada padrão). Guarda-se o par PEM, client id e número da conta, cifrados em `credentials_encrypted`; o `.pfx` e a senha não são guardados. `config` tem só a validade do certificado e o final da conta.
+- **Rotas** (`sicoobRoutes.ts`, JWT aal2): `POST /api/integrations/connections/sicoob`, `PUT …/:id/sicoob` (trocar certificado), `POST …/:id/sicoob/test` (consulta o saldo, não grava). A edição comum (`PATCH`) só muda nome e situação.
+- **Importação** (`sicoobRunner.ts`, pelas rotas de histórico, `kind = 'statement'`): um mês por passo; `line_key = sicoob:{transactionId}` (estável entre consultas, conferido na conta real). Nada é lançado pelo servidor: tudo vai para a fila e as regras do titular rodam no navegador. O trecho do documento do favorecido é descartado (`maskDocuments.ts` cobre o resto). Mês sem extrato vira aviso; o saldo do banco é gravado quando o período chega a hoje.
+- **Desfazer importação** (qualquer origem): a tela calcula o que sai e o que fica (`importUndo.ts`) e a função `undo_statement_import` (0015, `SECURITY INVOKER`) apaga numa transação. Lançamento que já existia nunca é apagado.
 
 ## Empresas e Pessoal (spec 012)
 O titular tem um perfil **Pessoal** (linha de `companies` com `kind = 'personal'`, CPF no lugar do CNPJ, token `PES_01`, um por login). As duas visões nunca se somam.

@@ -53,7 +53,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - [x] T12 — `importUndo.ts` e o cartão **Importações** com **Desfazer** na Conciliação; testes **antes** para o cálculo.
   **Pronto quando:** a tela lista o que sai e o que fica antes de confirmar, e só apaga depois da confirmação. (CA7)
 
-- [ ] T13 — `docs/architecture.md`, `.env.example` (`SERVER_PUBLIC_IP`) e status em `specs/README.md`.
+- [x] T13 — `docs/architecture.md`, `.env.example` (`SERVER_PUBLIC_IP`) e status em `specs/README.md`.
   **Pronto quando:** os documentos descrevem o que foi construído. (—)
 
 ## Publicação e verificação

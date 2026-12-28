@@ -4,6 +4,7 @@ import { getSupabaseClient, isSupabaseConfigured } from '../core/supabase';
 import type { Category, FinancialAccount, Transaction } from '../core/types';
 import { fetchAllRows } from '../core/pagination';
 import { suggestOperationType } from './operationTypes';
+import type { UndoLink, UndoTransaction } from './importUndo';
 import {
   matchStatementLines,
   suggestSumMatches,
@@ -343,6 +344,64 @@ export async function applyStatementRules(params: {
 }): Promise<{ byRule: number; ruleFailures: number }> {
   const [stored, linked] = await Promise.all([fetchAccountLines(params.account.id), fetchLinkedTransactionIds(params.account.id)]);
   return applyRules({ ...params, lines: ruleCandidates(stored, params.importId), linked });
+}
+
+// ----------------------------------------------------------------------------
+// Desfazer importação (spec 010): o que a tela mostra antes e a função do banco que apaga
+// ----------------------------------------------------------------------------
+const chunks = <T,>(list: readonly T[], size = 100): T[][] =>
+  Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+
+/** Lê direto do banco (inclui o outro lado de movimentos entre empresa e Pessoal). */
+export async function fetchImportUndoData(importId: string): Promise<{ itemIds: Set<string>; links: UndoLink[]; transactions: UndoTransaction[] }> {
+  const sb = requireSupabase();
+  const items = await fetchAllRows<{ id: string }, { message: string }>((from, to) =>
+    sb.from('reconciliation_items').select('id').eq('import_id', importId).order('id').range(from, to)
+  );
+  if (items.error) throw new Error(items.error.message);
+  const itemIds = new Set((items.data ?? []).map((r) => r.id));
+
+  const linksBy = async (column: 'item_id' | 'transaction_id', values: string[]): Promise<UndoLink[]> => {
+    const out: UndoLink[] = [];
+    for (const part of chunks(values)) {
+      const { data, error } = await sb.from('statement_line_links').select('item_id, transaction_id, origin').in(column, part);
+      if (error) throw new Error(error.message);
+      out.push(...((data ?? []) as UndoLink[]));
+    }
+    return out;
+  };
+  const transactionsBy = async (column: 'id' | 'cross_movement_id', values: string[]) => {
+    const out: Array<Record<string, unknown>> = [];
+    for (const part of chunks(values)) {
+      const { data, error } = await sb
+        .from('transactions')
+        .select('id, cross_movement_id, description, amount, payment_date, due_date')
+        .in(column, part);
+      if (error) throw new Error(error.message);
+      out.push(...((data ?? []) as Array<Record<string, unknown>>));
+    }
+    return out;
+  };
+
+  const mine = await linksBy('item_id', [...itemIds]);
+  const linked = await transactionsBy('id', [...new Set(mine.map((l) => l.transaction_id))]);
+  const groups = [...new Set(linked.flatMap((t) => (t.cross_movement_id ? [String(t.cross_movement_id)] : [])))];
+  const rows = new Map([...linked, ...(await transactionsBy('cross_movement_id', groups))].map((t) => [String(t.id), t]));
+  const transactions = [...rows.values()].map((t) => ({
+    id: String(t.id),
+    cross_movement_id: t.cross_movement_id ? String(t.cross_movement_id) : null,
+    description: String(t.description ?? ''),
+    amount: num(t.amount),
+    date: String(t.payment_date ?? t.due_date ?? ''),
+  }));
+  return { itemIds, links: await linksBy('transaction_id', [...rows.keys()]), transactions };
+}
+
+export async function undoStatementImport(importId: string, deleteCreated: boolean): Promise<{ deleted: number; kept: number }> {
+  const sb = requireSupabase();
+  const { data, error } = await sb.rpc('undo_statement_import', { p_import_id: importId, p_delete_created: deleteCreated });
+  if (error) throw new Error(error.message);
+  return data as { deleted: number; kept: number };
 }
 
 export async function fetchStatementRules(): Promise<StatementRule[]> {

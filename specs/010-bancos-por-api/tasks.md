@@ -50,7 +50,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - [ ] T11 — Janela **Importar movimentações** para o Sicoob, com o aviso de linhas já vindas de arquivo no mesmo período.
   **Pronto quando:** importa, mostra o resumo por mês e aplica as regras; o aviso aparece antes de gravar. (CA2, CA4)
 
-- [ ] T12 — `importUndo.ts` e o cartão **Importações** com **Desfazer** na Conciliação; testes **antes** para o cálculo.
+- [x] T12 — `importUndo.ts` e o cartão **Importações** com **Desfazer** na Conciliação; testes **antes** para o cálculo.
   **Pronto quando:** a tela lista o que sai e o que fica antes de confirmar, e só apaga depois da confirmação. (CA7)
 
 - [ ] T13 — `docs/architecture.md`, `.env.example` (`SERVER_PUBLIC_IP`) e status em `specs/README.md`.

@@ -36,7 +36,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 
 ## Banco de dados
 
-- [ ] T08 — `supabase/migrations/0015_extrato_sicoob.sql` (provedor `sicoob` e função `undo_statement_import`), testada num Postgres 17 descartável.
+- [x] T08 — `supabase/migrations/0015_extrato_sicoob.sql` (provedor `sicoob` e função `undo_statement_import`), testada num Postgres 17 descartável.
   **Pronto quando:** roda duas vezes sem erro; o desfazer apaga só o que deve, mantém o que está ligado a outra importação e outro titular não consegue chamá-lo sobre dados alheios. (CA7)
 
 ## Rotas e telas
@@ -75,3 +75,4 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 (decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)
 - **T01 (2026-12-27):** do contêiner de produção, login e consulta responderam `403` com mensagem do próprio Sicoob (certificado ausente): o servidor alcança o banco. O `openssl` já existe na imagem.
 - **Ordem:** enquanto a T02 espera o usuário, sigo com T03–T06, que não dependem do resultado. A T07 só começa depois.
+- **T08 (2026-12-27):** `0015` testada num Postgres 17 descartável (migrations 0001–0015 com papéis e `auth` simulados; a 0015 rodou duas vezes). Desfazer: 5 criados → 3 apagados, 2 mantidos (um ligado a outra importação, um par entre empresa e Pessoal); o já existente ficou; outro titular recebe "não encontrada"; sem login não executa. Feita antes da T07 por não depender da T02.

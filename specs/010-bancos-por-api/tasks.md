@@ -1,6 +1,6 @@
 # Tasks 010 — Banco por API: Sicoob
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Plan:** `specs/010-bancos-por-api/plan.md` (aprovado em 2026-12-27)
 - **Branch:** `feat/010-extrato-sicoob` (saindo da `dev`)
 - **Aprovado em:** 2026-12-27 ("aprovo as tarefas")
@@ -67,7 +67,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - [x] T16 — **(usuário)** No cfo, cadastrar a conexão (client id, número da conta, certificado e senha) e clicar em **Testar**.
   **Pronto quando:** o Testar responde sucesso. (CA1)
 
-- [ ] T17 — Verificação final no **cfo** contra todos os critérios: importar dezembro e comparar com o aplicativo do Sicoob (CA2, com você); favorecidos (CA3); reimportar (CA4);
+- [x] T17 — Verificação final no **cfo** contra todos os critérios: importar dezembro e comparar com o aplicativo do Sicoob (CA2, com você); favorecidos (CA3); reimportar (CA4);
   diferença de saldo com a fila vazia (CA5); segredos ausentes de respostas e logs (CA6); desfazer e reimportar (CA7); CPF/CNPJ ausentes das linhas (CA8); testes (CA9).
   **Pronto quando:** o "Registro de verificação" tem cada CA com resultado, evidência e data; spec, plan e tasks `concluído`. (CA1–CA9)
 
@@ -86,3 +86,4 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - **T17 (2026-12-28), saldo inicial:** com a confirmação do usuário, o saldo inicial da conta foi corrigido no cfo para o valor do fim de 30/11, com data 01/12 (o valor foi calculado a partir do saldo do banco; falta saber se o usuário o conferiu no aplicativo). Em seguida: desfazer a importação e importar de novo.
 - **T17 (2026-12-28):** importação desfeita no cfo pelo usuário (linhas removidas, 0 a classificar); vai importar de novo.
 - **T17 (2026-12-28), reimportação com o saldo inicial corrigido:** 22 linhas, todas de dezembro; 15 de novembro fora do período da conta; 22 com favorecido ou pagador (CA3); nenhum CPF ou CNPJ nas linhas (CA8); saldo inicial + entradas − saídas = saldo do banco, no centavo (base do CA2 e do CA5; falta o usuário comparar com o aplicativo e classificar a fila). Próximo: CA4.
+- **T17 (2026-12-28), encerramento:** reimportar deu 0 linhas novas (CA4); segredos ausentes da resposta da lista de conexões e do registro do servidor (CA6); o usuário conferiu dezembro no aplicativo do banco, tudo bateu (CA2), e classificou a fila: diferença R$ 0,00 (CA5). Spec concluída.

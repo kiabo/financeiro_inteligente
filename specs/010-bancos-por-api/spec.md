@@ -49,7 +49,7 @@ Os dois bancos oferecem API de extrato para o próprio correntista. O usuário q
 
 ## Critérios de aceite
 - [x] CA1: com as credenciais do titular, **Testar** responde sucesso sem criar linha nem lançamento; credencial errada ou vencida mostra uma mensagem que diz o que corrigir.
-- [ ] CA2: para um período encerrado, o número de linhas, a soma das entradas e a soma das saídas conferem com o extrato do aplicativo do Sicoob.
+- [x] CA2: para um período encerrado, o número de linhas, a soma das entradas e a soma das saídas conferem com o extrato do aplicativo do Sicoob.
 - [x] CA3: cada Pix, transferência e boleto mostra o favorecido ou pagador que o banco informa.
 - [x] CA4: reimportar o mesmo período, ou um sobreposto, resulta em 0 linhas e 0 lançamentos novos.
 - [ ] CA5: com a fila vazia e o saldo inicial correto, a diferença entre o saldo do sistema e o do banco é R$ 0,00.
@@ -103,7 +103,7 @@ Verificado no cfo em 2026-12-28 com a conta real (sem valores aqui: extratos rea
 | CA | Resultado | Evidência |
 |---|---|---|
 | CA1 | ok | O usuário cadastrou a conexão e o **Testar** respondeu com sucesso, sem criar linha nem lançamento. Mensagem de credencial errada ou vencida só por teste automático. |
-| CA2 | **falta** | Saldo inicial + entradas − saídas do período deu o saldo do banco, no centavo. Falta o usuário comparar quantidade, entradas e saídas com o aplicativo (e confirmar o saldo do fim de 30/11, que foi calculado a partir do saldo do banco). |
+| CA2 | ok | O usuário comparou dezembro com o aplicativo do banco: quantidade de movimentações, total de entradas, total de saídas e saldo no fim de 30/11 bateram. |
 | CA3 | ok | Todas as linhas importadas com favorecido ou pagador. |
 | CA4 | ok | Segunda importação do mesmo período: 0 linhas novas, todas "já importadas", 0 lançamentos. Período sobreposto por teste automático. |
 | CA5 | **falta** | Depende de classificar a fila. |

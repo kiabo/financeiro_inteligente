@@ -14,12 +14,12 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 | 007 | [Trocar o segredo do webhook](007-trocar-segredo-webhook/spec.md) | concluído | concluído | concluído |
 | 008 | [Importação completa das operações financeiras](008-importacao-completa-operacoes/spec.md) | concluído | concluído | concluído |
 | 009 | [Asaas: movimentações da conta](009-asaas-movimentacoes/spec.md) | concluído | concluído | concluído |
-| 010 | [Bancos por API: Sicoob e C6](010-bancos-por-api/spec.md) | rascunho | — | — |
+| 010 | [Banco por API: Sicoob](010-bancos-por-api/spec.md) | rascunho | — | — |
 | 011 | [Mercado Pago: movimentações da conta](011-mercado-pago-movimentacoes/spec.md) | rascunho | — | — |
 | 012 | [Contas pessoais separadas das empresas](012-contas-pessoais/spec.md) | concluído | concluído | concluído |
 | 013 | [Categoria de refeições e tela de categorias das empresas](013-categorias-empresas/spec.md) | concluído | concluído | concluído |
 
-Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 bancos por API (Sicoob e C6), 011 Mercado Pago).
+Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 banco por API (Sicoob; o C6 depois), 011 Mercado Pago).
 
 ## Estado atual (2026-11-27) e próximos passos
 - **2026-12-27 (tarde):** correção fora de spec do botão "Testar" (não grava mais lançamento) em produção e conferida no cfo. 006 verificada: CA2, CA3, CA6 e CA7 ok; CA4 falhou e foi corrigido (T16, T17, aprovadas); faltam CA1, CA5 e CA8 (encerrada no mesmo dia: o usuário dispensou o teste do alerta, e o que faltava ficou aceito por teste automático). 005: concluída, em produção e verificada no cfo (migration `0014`). 010 (reescrita para API do Sicoob e do C6, porque não exportam OFX) e 011: specs em rascunho.

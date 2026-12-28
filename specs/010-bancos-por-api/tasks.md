@@ -58,7 +58,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 
 ## Publicação e verificação
 
-- [ ] T14 — **(com o seu ok)** Aplicar a `0015` no Supabase e gravar `SERVER_PUBLIC_IP` no env do `main`.
+- [x] T14 — **(com o seu ok)** Aplicar a `0015` no Supabase e gravar `SERVER_PUBLIC_IP` no env do `main`.
   **Pronto quando:** a consulta de conferência mostra o provedor novo e a função; a variável está no servidor. (CA7)
 
 - [ ] T15 — Publicar: `tsc`, testes e build verdes, `dev` → `main`, deploy acompanhado.
@@ -78,3 +78,4 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - **T08 (2026-12-27):** `0015` testada num Postgres 17 descartável (migrations 0001–0015 com papéis e `auth` simulados; a 0015 rodou duas vezes). Desfazer: 5 criados → 3 apagados, 2 mantidos (um ligado a outra importação, um par entre empresa e Pessoal); o já existente ficou; outro titular recebe "não encontrada"; sem login não executa. Feita antes da T07 por não depender da T02.
 - **T02 (2026-12-27):** rodada pelo usuário com a conta real. Mês atual 21/21 e anterior 15/15 com o mesmo `transactionId` nas duas consultas, sem repetidos. A resposta vem como `{ mensagens, resultado }`.
 - **T10–T12 (2026-12-27):** telas conferidas num ambiente local descartável (banco de mentira com certificado, dados inventados, sem Supabase real): cadastrar, Testar, aviso de PDF no período, desfazer apagando o criado, importar (4 linhas, resumo por mês, avisos dos meses sem extrato) e cartão Importações. Pix recebido entra como "Outros" (a lista da 008 não tem esse tipo).
+- **T14 (2026-12-27):** com o ok do usuário ("pode fazer os três passos"): `0015` aplicada no Supabase (texto do editor com o mesmo SHA-256 do arquivo; consulta de leitura com os 3 CHECK aceitando `sicoob` e a função só para usuário logado, `SECURITY INVOKER`); `SERVER_PUBLIC_IP` gravado no `main.env`.

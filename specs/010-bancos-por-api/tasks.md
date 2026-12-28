@@ -28,7 +28,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - [x] T05 — `sicoob/sicoobClient.ts` (token, saldo, extrato); testes **antes** com um servidor falso que exige certificado.
   **Pronto quando:** só há `POST` no token e `GET` nas consultas; `401` e `429` viram mensagens claras; nada secreto aparece em erro. (CA1, CA6)
 
-- [ ] T06 — `sicoob/sicoobMapper.ts`; testes **antes** com movimentações fictícias no formato real.
+- [x] T06 — `sicoob/sicoobMapper.ts`; testes **antes** com movimentações fictícias no formato real.
   **Pronto quando:** sinal, tipo, data, descrição e favorecido conferem; o documento nunca é guardado; lançamento futuro fica de fora. (CA3, CA8, CA9)
 
 - [ ] T07 — `sicoob/sicoobRunner.ts`, desvio por provedor em `history/` e `historyPeriod.ts`; testes **antes**.

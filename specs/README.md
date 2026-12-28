@@ -18,7 +18,7 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 | 011 | [Mercado Pago: movimentações da conta](011-mercado-pago-movimentacoes/spec.md) | rascunho | — | — |
 | 012 | [Contas pessoais separadas das empresas](012-contas-pessoais/spec.md) | concluído | concluído | concluído |
 | 013 | [Categoria de refeições e tela de categorias das empresas](013-categorias-empresas/spec.md) | concluído | concluído | concluído |
-| 014 | [Estorno na categoria da despesa original](014-estorno-categoria-despesa/spec.md) | rascunho | — | — |
+| 014 | [Estorno na categoria da despesa original](014-estorno-categoria-despesa/spec.md) | aprovado | rascunho | — |
 
 Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 banco por API (Sicoob; o C6 depois), 011 Mercado Pago).
 

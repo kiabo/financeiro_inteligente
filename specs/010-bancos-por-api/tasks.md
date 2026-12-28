@@ -14,7 +14,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - [x] T01 — Do servidor, sem credencial nenhuma, chamar os endereços de login e de consulta do Sicoob.
   **Pronto quando:** os dois respondem com recusa do próprio banco (e não bloqueio ou falta de conexão); senão, **paro** e reviso o plano. (CA1)
 
-- [ ] T02 — **(usuário)** Rodar o teste que consulta o mês atual duas vezes e compara os `transactionId`. Eu preparo o programa; o IP do seu computador precisa estar cadastrado no aplicativo de novo.
+- [x] T02 — **(usuário)** Rodar o teste que consulta o mês atual duas vezes e compara os `transactionId`. Eu preparo o programa; o IP do seu computador precisa estar cadastrado no aplicativo de novo.
   **Pronto quando:** o programa diz quantos identificadores se repetiram (esperado: todos). Se algum mudar, **paro** e reviso a anti-repetição. (CA4)
 
 ## Servidor
@@ -76,3 +76,4 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - **T01 (2026-12-27):** do contêiner de produção, login e consulta responderam `403` com mensagem do próprio Sicoob (certificado ausente): o servidor alcança o banco. O `openssl` já existe na imagem.
 - **Ordem:** enquanto a T02 espera o usuário, sigo com T03–T06, que não dependem do resultado. A T07 só começa depois.
 - **T08 (2026-12-27):** `0015` testada num Postgres 17 descartável (migrations 0001–0015 com papéis e `auth` simulados; a 0015 rodou duas vezes). Desfazer: 5 criados → 3 apagados, 2 mantidos (um ligado a outra importação, um par entre empresa e Pessoal); o já existente ficou; outro titular recebe "não encontrada"; sem login não executa. Feita antes da T07 por não depender da T02.
+- **T02 (2026-12-27):** rodada pelo usuário com a conta real. Mês atual 21/21 e anterior 15/15 com o mesmo `transactionId` nas duas consultas, sem repetidos. A resposta vem como `{ mensagens, resultado }`.

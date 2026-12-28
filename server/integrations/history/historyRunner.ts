@@ -31,6 +31,8 @@ import {
 type Obj = Record<string, unknown>;
 
 export type RunStatus = 'running' | 'completed' | 'failed' | 'canceled';
+/** Provedores com cobranças pela chave de API. O Sicoob (spec 010) só tem extrato, em `sicoob/sicoobRunner.ts`. */
+export type PaymentProvider = Exclude<HistoryProvider, 'sicoob'>;
 /** Cobranças (spec 004) ou extrato da conta (spec 009) */
 export type RunKind = 'payments' | 'statement';
 
@@ -142,7 +144,7 @@ export interface HistoryDeps {
   events: EventLog;
   loadCatalog(tenantId: string): Promise<{ categories: Category[]; products: ProductService[] }>;
   getAccount(tenantId: string, accountId: string): Promise<{ id: string; company_id: string } | null>;
-  createSource(provider: HistoryProvider, apiKey: string): HistorySource;
+  createSource(provider: PaymentProvider, apiKey: string): HistorySource;
   audit(tenantId: string, action: string, entityId: string, metadata: Record<string, unknown>): Promise<void>;
   now(): Date;
 }
@@ -162,7 +164,7 @@ export class HistoryRunError extends Error {
 const MAX_RUN_ERRORS = 50;
 const MAX_CUSTOMERS = 20_000;
 
-export function createHistorySource(provider: HistoryProvider, apiKey: string, options: ProviderClientOptions = {}): HistorySource {
+export function createHistorySource(provider: PaymentProvider, apiKey: string, options: ProviderClientOptions = {}): HistorySource {
   if (provider === 'asaas') {
     const client = new AsaasClient(apiKey, options);
     return {
@@ -215,7 +217,7 @@ export function toPublicRun(run: RunRecord): PublicRun {
   };
 }
 
-const isHistoryProvider = (p: string): p is HistoryProvider => p === 'asaas' || p === 'mercadopago';
+const isHistoryProvider = (p: string): p is PaymentProvider => p === 'asaas' || p === 'mercadopago';
 
 export async function startRun(
   deps: HistoryDeps,
@@ -319,12 +321,14 @@ export async function stepRun(
   let run = await deps.runs.get(tenantId, params.runId);
   if (!run || run.connection_id !== params.connection.id) throw new HistoryRunError('Importação não encontrada.', 404);
   if (run.status === 'completed' || run.status === 'canceled') return toPublicRun(run);
+  const provider = run.provider;
+  if (!isHistoryProvider(provider)) throw new HistoryRunError('Importação não encontrada.', 404);
   if (!params.apiKey) throw new HistoryRunError('Configure a chave de API desta conexão para continuar.', 400);
 
   run = await resumeRun(deps, run);
 
   const windows = buildMonthlyWindows(run.period_start, run.period_end);
-  const source = deps.createSource(run.provider, params.apiKey);
+  const source = deps.createSource(provider, params.apiKey);
   const now = deps.now();
 
   try {
@@ -376,7 +380,7 @@ export async function stepRun(
         provider: run.provider,
         external_event_id: `api:${ref}:${mapped.providerStatus || 'sem-status'}`.slice(0, 200),
         event_type: `payment.${(mapped.providerStatus || 'unknown').toLowerCase()}`,
-        payload: toHistoryLogPayload(run.provider, raw),
+        payload: toHistoryLogPayload(provider, raw),
         normalized: mapped.normalized,
       };
 

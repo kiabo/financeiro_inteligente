@@ -31,7 +31,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - [x] T06 — `sicoob/sicoobMapper.ts`; testes **antes** com movimentações fictícias no formato real.
   **Pronto quando:** sinal, tipo, data, descrição e favorecido conferem; o documento nunca é guardado; lançamento futuro fica de fora. (CA3, CA8, CA9)
 
-- [ ] T07 — `sicoob/sicoobRunner.ts`, desvio por provedor em `history/` e `historyPeriod.ts`; testes **antes**.
+- [x] T07 — `sicoob/sicoobRunner.ts`, desvio por provedor em `history/` e `historyPeriod.ts`; testes **antes**.
   **Pronto quando:** um mês por passo; retoma após falha; reimportar e período sobreposto dão 0 linhas novas; respeita a data de início; mês indisponível não derruba a execução; saldo gravado quando o período chega a hoje. (CA2, CA4, CA5)
 
 ## Banco de dados

@@ -4,6 +4,7 @@ import { getSupabaseAdmin, isServerSupabaseConfigured } from '../supabaseAdmin.t
 import { HistoryRunError } from './history/historyRunner.ts';
 import { createDefaultHistoryDeps, decryptConnectionApiKey } from './history/historyStores.ts';
 import { createStatementDeps } from './history/statementStore.ts';
+import { createSicoobDeps } from './sicoob/sicoobDeps.ts';
 import {
   cancelHistoryImport,
   getHistoryImport,
@@ -25,6 +26,7 @@ function buildServiceDeps(): HistoryServiceDeps {
   return {
     ...base,
     statement: createStatementDeps(base),
+    sicoob: createSicoobDeps(base),
     loadConnection: async (tenantId, connectionId) => {
       const { data, error } = await getSupabaseAdmin()
         .from('integration_connections')

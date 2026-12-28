@@ -47,7 +47,7 @@ const num = (v: unknown) => Number(v ?? 0);
 // ============================================================================
 // Integrações & Webhooks (servidor — segredos nunca passam pelo navegador depois de salvos)
 // ============================================================================
-export async function fetchConnections(): Promise<{ connections: IntegrationConnection[]; baseUrl: string }> {
+export async function fetchConnections(): Promise<{ connections: IntegrationConnection[]; baseUrl: string; serverIp?: string | null }> {
   return apiJson('/api/integrations/connections');
 }
 
@@ -65,6 +65,38 @@ export async function createConnection(input: {
     body: JSON.stringify(input),
   });
   return res.connection;
+}
+
+// Sicoob (spec 010): o certificado e a senha vão uma vez ao servidor e nunca voltam
+export interface SicoobConnectionInput {
+  client_id: string;
+  account_number: string;
+  certificate_base64: string;
+  certificate_password: string;
+}
+
+export async function createSicoobConnection(
+  input: SicoobConnectionInput & { label: string; company_id: string; account_id: string }
+): Promise<IntegrationConnection> {
+  const res = await apiJson<{ connection: IntegrationConnection }>('/api/integrations/connections/sicoob', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.connection;
+}
+
+/** Campos vazios mantêm o que já está guardado. */
+export async function replaceSicoobCertificate(id: string, input: Partial<SicoobConnectionInput>): Promise<IntegrationConnection> {
+  const res = await apiJson<{ connection: IntegrationConnection }>(`/api/integrations/connections/${id}/sicoob`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+  return res.connection;
+}
+
+/** Consulta o saldo no banco; não grava nada. */
+export async function testSicoobConnection(id: string): Promise<void> {
+  await apiJson(`/api/integrations/connections/${id}/sicoob/test`, { method: 'POST', body: '{}' });
 }
 
 export async function updateConnection(

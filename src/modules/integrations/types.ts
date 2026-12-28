@@ -3,7 +3,9 @@ export type IntegrationProvider =
   | 'mercadopago'
   | 'asaas'
   | 'openfinance_generic'
-  | 'custom_json_mapping';
+  | 'custom_json_mapping'
+  /** Extrato por API, com certificado; não tem webhook (spec 010) */
+  | 'sicoob';
 
 export interface CustomFieldMappingConfig {
   event_id_path: string;
@@ -34,6 +36,9 @@ export interface IntegrationConnectionConfig {
   record_fee_as_expense?: boolean;
   signature_tolerance_seconds?: number;
   mapping?: CustomFieldMappingConfig;
+  /** Sicoob: validade do certificado (AAAA-MM-DD) e final do número da conta */
+  cert_valid_until?: string;
+  account_last4?: string;
 }
 
 export interface IntegrationConnection {
@@ -235,6 +240,7 @@ export const PROVIDER_LABELS: Record<IntegrationProvider, string> = {
   asaas: 'Asaas',
   openfinance_generic: 'Open Finance (genérico)',
   custom_json_mapping: 'Mapeamento JSON customizado',
+  sicoob: 'Sicoob',
 };
 
 export const PROVIDER_SECRET_HELP: Record<IntegrationProvider, string> = {
@@ -243,6 +249,7 @@ export const PROVIDER_SECRET_HELP: Record<IntegrationProvider, string> = {
   asaas: 'Token de autenticação definido ao criar o webhook no Asaas (enviado no cabeçalho asaas-access-token).',
   openfinance_generic: 'Segredo HMAC-SHA256 combinado com o agregador (cabeçalho x-signature por padrão).',
   custom_json_mapping: 'Segredo HMAC-SHA256 usado para assinar o corpo bruto (cabeçalho x-signature por padrão).',
+  sicoob: '',
 };
 
 // ============================================================================
@@ -255,7 +262,7 @@ export type HistoryImportKind = 'payments' | 'statement';
 export interface HistoryImportRun {
   id: string;
   connection_id: string;
-  provider: 'asaas' | 'mercadopago';
+  provider: 'asaas' | 'mercadopago' | 'sicoob';
   account_id: string;
   period_start: string;
   period_end: string;

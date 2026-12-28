@@ -258,6 +258,8 @@ export function createWebhookRouter(): express.Router {
       const baseUrl = resolvePublicBaseUrl(req);
       res.json({
         baseUrl,
+        // Endereço que o titular cadastra no banco (Sicoob); só aparece quando configurado
+        serverIp: (process.env.SERVER_PUBLIC_IP ?? '').trim() || null,
         connections: ((data ?? []) as unknown as Array<Parameters<typeof presentConnection>[0]>).map((c) => presentConnection(c, baseUrl)),
       });
     } catch (err) {

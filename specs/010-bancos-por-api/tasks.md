@@ -64,7 +64,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - [x] T15 — Publicar: `tsc`, testes e build verdes, `dev` → `main`, deploy acompanhado.
   **Pronto quando:** o cfo responde e mostra a opção Sicoob. (todos)
 
-- [ ] T16 — **(usuário)** No cfo, cadastrar a conexão (client id, número da conta, certificado e senha) e clicar em **Testar**.
+- [x] T16 — **(usuário)** No cfo, cadastrar a conexão (client id, número da conta, certificado e senha) e clicar em **Testar**.
   **Pronto quando:** o Testar responde sucesso. (CA1)
 
 - [ ] T17 — Verificação final no **cfo** contra todos os critérios: importar dezembro e comparar com o aplicativo do Sicoob (CA2, com você); favorecidos (CA3); reimportar (CA4);
@@ -80,3 +80,4 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - **T10–T12 (2026-12-27):** telas conferidas num ambiente local descartável (banco de mentira com certificado, dados inventados, sem Supabase real): cadastrar, Testar, aviso de PDF no período, desfazer apagando o criado, importar (4 linhas, resumo por mês, avisos dos meses sem extrato) e cartão Importações. Pix recebido entra como "Outros" (a lista da 008 não tem esse tipo).
 - **T14 (2026-12-27):** com o ok do usuário ("pode fazer os três passos"): `0015` aplicada no Supabase (texto do editor com o mesmo SHA-256 do arquivo; consulta de leitura com os 3 CHECK aceitando `sicoob` e a função só para usuário logado, `SECURITY INVOKER`); `SERVER_PUBLIC_IP` gravado no `main.env`.
 - **T15 (2026-12-27):** publicada (PRs #39 e #40; deploys `dev` e `main` com sucesso). No cfo: página `200`, rota do Sicoob sem login `401`, diálogo de nova conexão mostra o Sicoob e o endereço do servidor.
+- **T16 (2026-12-28):** o usuário cadastrou a conexão no cfo e o **Testar** respondeu com sucesso (CA1, caminho feliz, com o banco real).

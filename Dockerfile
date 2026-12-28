@@ -22,6 +22,7 @@ ENV NODE_ENV=production \
 # Cliente do PostgreSQL 17 (pg_dump, pg_restore, psql) para o backup diário do banco (spec 006).
 # O Debian da imagem traz o cliente 15, que NÃO consegue copiar um servidor 17; por isso o repositório oficial (PGDG).
 # curl e gnupg só existem durante a instalação.
+# openssl abre o certificado A1 do titular (spec 010).
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl gnupg; \
@@ -30,7 +31,7 @@ RUN set -eux; \
     CODENAME="$(. /etc/os-release && echo "$VERSION_CODENAME")"; \
     echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list; \
     apt-get update; \
-    apt-get install -y --no-install-recommends postgresql-client-17; \
+    apt-get install -y --no-install-recommends postgresql-client-17 openssl; \
     apt-get purge -y curl gnupg; \
     apt-get autoremove -y; \
     rm -rf /var/lib/apt/lists/*

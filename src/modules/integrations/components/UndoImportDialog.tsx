@@ -89,7 +89,7 @@ export const UndoImportDialog: React.FC<{
                   id="undo-delete-created"
                   checked={deleteCreated}
                   onChange={setDeleteCreated}
-                  label={`Apagar também os ${plan.deletable.length} lançamento(s) que ela criou`}
+                  label={`Apagar também os lançamentos que ela criou (${plan.deletable.length})`}
                   description="Desligado, eles continuam no sistema, sem linha de extrato."
                 />
               )}

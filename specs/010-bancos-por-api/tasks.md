@@ -44,10 +44,10 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - [x] T09 — `sicoob/sicoobRoutes.ts` (criar, trocar certificado, testar), `server.ts` e proteção do `PATCH`; testes **antes**.
   **Pronto quando:** nenhuma resposta traz certificado, chave, senha, client id ou número completo da conta; **Testar** não grava linha nem lançamento. (CA1, CA6)
 
-- [ ] T10 — Tela Integrações: nova conexão Sicoob, cartão com validade do certificado, **Testar** e **Trocar certificado**.
+- [x] T10 — Tela Integrações: nova conexão Sicoob, cartão com validade do certificado, **Testar** e **Trocar certificado**.
   **Pronto quando:** `npm run build` passa e o fluxo funciona em teste local com o servidor falso. (CA1, CA6)
 
-- [ ] T11 — Janela **Importar movimentações** para o Sicoob, com o aviso de linhas já vindas de arquivo no mesmo período.
+- [x] T11 — Janela **Importar movimentações** para o Sicoob, com o aviso de linhas já vindas de arquivo no mesmo período.
   **Pronto quando:** importa, mostra o resumo por mês e aplica as regras; o aviso aparece antes de gravar. (CA2, CA4)
 
 - [x] T12 — `importUndo.ts` e o cartão **Importações** com **Desfazer** na Conciliação; testes **antes** para o cálculo.
@@ -77,3 +77,4 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 - **Ordem:** enquanto a T02 espera o usuário, sigo com T03–T06, que não dependem do resultado. A T07 só começa depois.
 - **T08 (2026-12-27):** `0015` testada num Postgres 17 descartável (migrations 0001–0015 com papéis e `auth` simulados; a 0015 rodou duas vezes). Desfazer: 5 criados → 3 apagados, 2 mantidos (um ligado a outra importação, um par entre empresa e Pessoal); o já existente ficou; outro titular recebe "não encontrada"; sem login não executa. Feita antes da T07 por não depender da T02.
 - **T02 (2026-12-27):** rodada pelo usuário com a conta real. Mês atual 21/21 e anterior 15/15 com o mesmo `transactionId` nas duas consultas, sem repetidos. A resposta vem como `{ mensagens, resultado }`.
+- **T10–T12 (2026-12-27):** telas conferidas num ambiente local descartável (banco de mentira com certificado, dados inventados, sem Supabase real): cadastrar, Testar, aviso de PDF no período, desfazer apagando o criado, importar (4 linhas, resumo por mês, avisos dos meses sem extrato) e cartão Importações. Pix recebido entra como "Outros" (a lista da 008 não tem esse tipo).

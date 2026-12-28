@@ -2,10 +2,9 @@ import { Undo2 } from 'lucide-react';
 import React, { useState } from 'react';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card';
-import { formatCurrencyBRL } from '../../../lib/utils';
+import { formatCurrencyBRL, formatDateTimeBR } from '../../../lib/utils';
 import { summarizeByMonth } from '../sicoob';
 import type { BankStatementImport, ReconciliationItem } from '../types';
-import { formatDateBR } from './moduleUi';
 import { UndoImportDialog } from './UndoImportDialog';
 
 const FORMAT_LABEL: Record<BankStatementImport['file_format'], string> = { api: 'Banco', ofx: 'OFX', csv: 'CSV', pdf: 'PDF' };
@@ -31,7 +30,7 @@ export const ImportsCard: React.FC<{
             <div key={i.id} className="flex flex-wrap items-start justify-between gap-2 text-[13px]">
               <div className="min-w-0">
                 <p className="truncate font-medium">
-                  {i.file_name} <span className="font-normal text-[#72787D]">· {FORMAT_LABEL[i.file_format]} · em {formatDateBR(i.created_at.slice(0, 10))}</span>
+                  {i.file_name} <span className="font-normal text-[#72787D]">· {FORMAT_LABEL[i.file_format]} · em {formatDateTimeBR(i.created_at)}</span>
                 </p>
                 {months.length === 0 ? (
                   <p className="text-[12px] text-[#72787D]">Nenhuma linha nova.</p>

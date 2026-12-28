@@ -4,10 +4,20 @@ import { Button } from '../../../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
 import { Input, Label } from '../../../components/ui/input';
 import type { FinancialAccount } from '../../core/types';
-import { cancelHistoryImport, fetchLatestHistoryImport, startHistoryImport, stepHistoryImport } from '../integrationsApi';
+import { formatCurrencyBRL } from '../../../lib/utils';
+import {
+  cancelHistoryImport,
+  fetchFileImportsInPeriod,
+  fetchImportLines,
+  fetchLatestHistoryImport,
+  startHistoryImport,
+  stepHistoryImport,
+} from '../integrationsApi';
 import { presetPeriod, validateHistoryPeriod } from '../historyPeriod';
-import { PROVIDER_LABELS, type HistoryImportKind, type HistoryImportRun, type IntegrationConnection } from '../types';
+import { summarizeByMonth, type MonthSummary } from '../sicoob';
+import { PROVIDER_LABELS, type BankStatementImport, type HistoryImportKind, type HistoryImportRun, type IntegrationConnection } from '../types';
 import { NativeSelect, Notice } from './moduleUi';
+import { UndoImportDialog } from './UndoImportDialog';
 
 interface HistoryImportModalProps {
   connection: IntegrationConnection | null;
@@ -60,10 +70,18 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
   const [loadingLatest, setLoadingLatest] = useState(false);
   const [rules, setRules] = useState<{ byRule: number; ruleFailures: number } | null>(null);
   const [rulesFailed, setRulesFailed] = useState(false);
+  const [fileImports, setFileImports] = useState<Array<{ import: BankStatementImport; lines: number }>>([]);
+  const [fileCheck, setFileCheck] = useState(0);
+  const [undoTarget, setUndoTarget] = useState<BankStatementImport | null>(null);
+  const [months, setMonths] = useState<MonthSummary[]>([]);
   const stopRef = useRef(false);
   const touchedRef = useRef(false);
 
-  const provider = connection?.provider === 'asaas' || connection?.provider === 'mercadopago' ? connection.provider : null;
+  const provider =
+    connection?.provider === 'asaas' || connection?.provider === 'mercadopago' || connection?.provider === 'sicoob' ? connection.provider : null;
+  const sicoob = provider === 'sicoob';
+  // O extrato do Sicoob é de uma conta só: a da conexão
+  const fixedAccount = sicoob ? (connection?.account_id ?? '') : '';
   const providerName = connection ? PROVIDER_LABELS[connection.provider] : 'provedor';
 
   // Ao abrir: limpa e procura uma execução em andamento ou interrompida para oferecer "Retomar"
@@ -74,8 +92,11 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
     const fresh = presetRange(3);
     setStart(fresh.start);
     setEnd(fresh.end);
-    setAccountId('');
+    setAccountId(connection.provider === 'sicoob' ? (connection.account_id ?? '') : '');
     setRun(null);
+    setFileImports([]);
+    setUndoTarget(null);
+    setMonths([]);
     setError(null);
     setWorking(false);
     setRules(null);
@@ -99,6 +120,33 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
     [provider, start, end]
   );
   const periodError = periodCheck && !periodCheck.ok ? periodCheck.message : null;
+
+  // Antes de gravar: há linhas de arquivo na mesma conta e período?
+  useEffect(() => {
+    setFileImports([]);
+    if (!fixedAccount || run || periodError) return;
+    let cancelled = false;
+    fetchFileImportsInPeriod(fixedAccount, start, end)
+      .then((found) => !cancelled && setFileImports(found))
+      .catch(() => !cancelled && setError('Não foi possível conferir se já há extrato de arquivo neste período.'));
+    return () => {
+      cancelled = true;
+    };
+  }, [fixedAccount, start, end, run, periodError, fileCheck]);
+
+  // Ao terminar: totais por mês, para conferir com o aplicativo do banco
+  const completedImport = sicoob && run?.status === 'completed' ? run.import_id : null;
+  useEffect(() => {
+    setMonths([]);
+    if (!completedImport) return;
+    let cancelled = false;
+    fetchImportLines(completedImport)
+      .then((lines) => !cancelled && setMonths(summarizeByMonth(lines)))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [completedImport]);
 
   /** Processa lotes até concluir, falhar, cancelar ou o modal ser fechado. */
   const drive = useCallback(
@@ -191,7 +239,9 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
             {statement ? 'Importar movimentações' : 'Importar histórico'} — {connection?.label}
           </DialogTitle>
           <DialogDescription>
-            {statement
+            {sicoob
+              ? `Busca no ${providerName} o extrato da conta no período: cada movimentação vira uma linha na Conciliação Bancária. As suas regras são aplicadas e o resto fica para você classificar. Importar o mesmo período de novo não duplica.`
+              : statement
               ? `Busca no ${providerName} o extrato da conta no período: cada movimentação vira uma linha na Conciliação Bancária. Recebimentos de cobranças, taxas e antecipações são resolvidos sozinhos; o resto fica para você classificar. Importar o mesmo período de novo não duplica.`
               : `Busca no ${providerName} as cobranças criadas no período e cria os lançamentos. Importar o mesmo período de novo não duplica lançamentos.`}{' '}
             O sistema apenas lê dados do {providerName}; nada é alterado lá.
@@ -239,6 +289,7 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                 ) : (
                   <p className="text-[11px] text-[#72787D]">
                     {statement ? 'Movimentações do período' : 'Cobranças criadas no período'}, no máximo 12 meses por importação.
+                    {sicoob ? ' O banco guarda um histórico limitado; meses sem extrato aparecem como aviso.' : ''}
                   </p>
                 )}
               </div>
@@ -251,14 +302,38 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                   value={accountId}
                   onChange={(e) => setAccountId(e.target.value)}
                   placeholder="Selecione a conta"
-                  options={accounts.map((a) => ({ value: a.id, label: a.name }))}
+                  disabled={sicoob}
+                  options={accounts.filter((a) => !sicoob || a.id === fixedAccount).map((a) => ({ value: a.id, label: a.name }))}
                 />
                 <p className="text-[11px] text-[#72787D]">
-                  {statement
+                  {sicoob
+                    ? 'É a conta desta conexão. Linhas anteriores à data de início dela ficam de fora.'
+                    : statement
                     ? `Escolha a conta que representa o saldo do ${providerName}. Linhas anteriores à data de início dela ficam de fora.`
                     : 'Os lançamentos importados entram nesta conta, mesmo que seja diferente da conta de recebimento configurada na conexão.'}
                 </p>
               </div>
+
+              {fileImports.length > 0 && (
+                <Notice tone="warning">
+                  <p>
+                    Esta conta já tem linhas vindas de arquivo neste período. Se importar do banco, as mesmas movimentações aparecem duas
+                    vezes. Desfaça a importação do arquivo antes.
+                  </p>
+                  <ul className="mt-2 space-y-1.5">
+                    {fileImports.map((f) => (
+                      <li key={f.import.id} className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="min-w-0 truncate">
+                          {f.import.file_name} — {f.lines} linha(s) no período
+                        </span>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setUndoTarget(f.import)}>
+                          Desfazer
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </Notice>
+              )}
 
               <div className="flex justify-end gap-2 pt-1">
                 <Button type="button" variant="ghost" onClick={handleClose}>
@@ -305,6 +380,20 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                 ))}
               </div>
 
+              {months.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-[12px] font-semibold">Por mês, para conferir com o aplicativo do banco</p>
+                  <ul className="space-y-0.5 text-[12px] tabular-nums text-[#42484C] dark:text-[#9DB0C2]">
+                    {months.map((m) => (
+                      <li key={m.month}>
+                        {m.month.split('-').reverse().join('/')}: {m.lines} linha(s) · entradas {formatCurrencyBRL(m.incoming)} · saídas{' '}
+                        {formatCurrencyBRL(m.outgoing)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {run.status === 'failed' && run.last_error && <Notice tone="error">{run.last_error}</Notice>}
               {run.status === 'completed' && (
                 <Notice tone="success">
@@ -334,7 +423,11 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
               {run.errors.length > 0 && (
                 <div className="space-y-1">
                   <p className="text-[12px] font-semibold">
-                    {statement ? 'Movimentações com erro (ficam a classificar)' : 'Pagamentos com erro (reimportar tenta de novo só o que faltou)'}
+                    {sicoob
+                      ? 'Avisos'
+                      : statement
+                        ? 'Movimentações com erro (ficam a classificar)'
+                        : 'Pagamentos com erro (reimportar tenta de novo só o que faltou)'}
                   </p>
                   <ul className="max-h-28 space-y-0.5 overflow-y-auto text-[11px] text-[#72787D]">
                     {run.errors.slice(0, 10).map((er) => (
@@ -382,6 +475,15 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
             </div>
           )}
         </div>
+        <UndoImportDialog
+          target={undoTarget}
+          onClose={() => setUndoTarget(null)}
+          onDone={() => {
+            setUndoTarget(null);
+            touchedRef.current = true;
+            setFileCheck((n) => n + 1);
+          }}
+        />
       </DialogContent>
     </Dialog>
   );

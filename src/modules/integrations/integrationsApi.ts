@@ -404,6 +404,38 @@ export async function undoStatementImport(importId: string, deleteCreated: boole
   return data as { deleted: number; kept: number };
 }
 
+/** Linhas vindas de arquivo (PDF, OFX, CSV) na conta e no período: seriam repetidas pelo extrato do banco (spec 010). */
+export async function fetchFileImportsInPeriod(
+  accountId: string,
+  start: string,
+  end: string
+): Promise<Array<{ import: BankStatementImport; lines: number }>> {
+  const sb = requireSupabase();
+  const found = await fetchAllRows<{ import_id: string }, { message: string }>((from, to) =>
+    sb.from('reconciliation_items').select('import_id').eq('account_id', accountId).gte('line_date', start).lte('line_date', end).order('id').range(from, to)
+  );
+  if (found.error) throw new Error(found.error.message);
+  const counts = new Map<string, number>();
+  for (const row of found.data ?? []) counts.set(row.import_id, (counts.get(row.import_id) ?? 0) + 1);
+  if (counts.size === 0) return [];
+  const out: Array<{ import: BankStatementImport; lines: number }> = [];
+  for (const part of chunks([...counts.keys()])) {
+    const { data, error } = await sb.from('bank_statement_imports').select('*').in('id', part).neq('file_format', 'api');
+    if (error) throw new Error(error.message);
+    out.push(...((data ?? []) as BankStatementImport[]).map((i) => ({ import: i, lines: counts.get(i.id) ?? 0 })));
+  }
+  return out;
+}
+
+export async function fetchImportLines(importId: string): Promise<Array<{ line_date: string; amount: number }>> {
+  const sb = requireSupabase();
+  const { data, error } = await fetchAllRows<{ line_date: string; amount: unknown }, { message: string }>((from, to) =>
+    sb.from('reconciliation_items').select('line_date, amount').eq('import_id', importId).order('id').range(from, to)
+  );
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((l) => ({ line_date: l.line_date, amount: num(l.amount) }));
+}
+
 export async function fetchStatementRules(): Promise<StatementRule[]> {
   const sb = requireSupabase();
   const { data, error } = await fetchAllRows<StatementRule, { message: string }>((from, to) =>

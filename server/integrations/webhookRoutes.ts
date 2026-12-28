@@ -15,6 +15,7 @@ import {
   reprocessWebhookEvent,
   type IntegrationConnectionRow,
 } from './webhooks/webhookCore.ts';
+import { assertSicoobPatch } from './sicoob/sicoobConnection.ts';
 
 const PUBLIC_CONNECTION_COLUMNS =
   'id, tenant_id, provider, label, company_id, account_id, webhook_secret_id, config, status, last_event_at, last_error, created_at, updated_at';
@@ -334,6 +335,8 @@ export function createWebhookRouter(): express.Router {
       }
       const current = existing as { id: string; provider: WebhookProviderId; config: ConnectionConfig };
       const body = (req.body ?? {}) as Record<string, unknown>;
+      // Sicoob: a configuração vem do certificado e não passa por aqui
+      if ((existing as { provider: string }).provider === 'sicoob') assertSicoobPatch(body);
       const patch: Record<string, unknown> = {};
       if (typeof body.label === 'string') {
         const label = body.label.trim();

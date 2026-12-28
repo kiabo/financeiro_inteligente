@@ -61,6 +61,8 @@ import { runSicoobMapperTests } from '../server/__tests__/sicoobMapper.test.ts';
 
 import { runSicoobRunnerTests } from '../server/__tests__/sicoobRunner.test.ts';
 
+import { runSicoobRoutesTests } from '../server/__tests__/sicoobRoutes.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -110,6 +112,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Sicoob · consultas (spec 010)', runSicoobClientTests],
   ['Sicoob · movimentações (spec 010)', runSicoobMapperTests],
   ['Sicoob · importação (spec 010)', runSicoobRunnerTests],
+  ['Sicoob · cadastro e teste da conexão (spec 010)', runSicoobRoutesTests],
 ];
 
 let failures = 0;

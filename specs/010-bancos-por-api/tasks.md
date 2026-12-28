@@ -41,7 +41,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 
 ## Rotas e telas
 
-- [ ] T09 — `sicoob/sicoobRoutes.ts` (criar, trocar certificado, testar), `server.ts` e proteção do `PATCH`; testes **antes**.
+- [x] T09 — `sicoob/sicoobRoutes.ts` (criar, trocar certificado, testar), `server.ts` e proteção do `PATCH`; testes **antes**.
   **Pronto quando:** nenhuma resposta traz certificado, chave, senha, client id ou número completo da conta; **Testar** não grava linha nem lançamento. (CA1, CA6)
 
 - [ ] T10 — Tela Integrações: nova conexão Sicoob, cartão com validade do certificado, **Testar** e **Trocar certificado**.

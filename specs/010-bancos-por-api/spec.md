@@ -1,6 +1,6 @@
 # Spec 010 — Bancos por API: Sicoob
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Criada em:** 2026-12-27 (como "bancos por arquivo"; reescrita no mesmo dia)
 - **Aprovada em:** 2026-12-27 ("aprovo a spec 010, só com o Sicoob")
 - **Responsável pela aprovação:** usuário
@@ -48,15 +48,15 @@ Os dois bancos oferecem API de extrato para o próprio correntista. O usuário q
     se o lançamento **criado** por ela também é apagado. Lançamento que já existia e só foi ligado nunca é apagado.
 
 ## Critérios de aceite
-- [ ] CA1: com as credenciais do titular, **Testar** responde sucesso sem criar linha nem lançamento; credencial errada ou vencida mostra uma mensagem que diz o que corrigir.
-- [ ] CA2: para um período encerrado, o número de linhas, a soma das entradas e a soma das saídas conferem com o extrato do aplicativo do Sicoob.
-- [ ] CA3: cada Pix, transferência e boleto mostra o favorecido ou pagador que o banco informa.
-- [ ] CA4: reimportar o mesmo período, ou um sobreposto, resulta em 0 linhas e 0 lançamentos novos.
-- [ ] CA5: com a fila vazia e o saldo inicial correto, a diferença entre o saldo do sistema e o do banco é R$ 0,00.
-- [ ] CA6: certificado e segredos não aparecem em resposta, log nem tela; a permissão pedida ao banco é só de leitura.
-- [ ] CA7: desfazer uma importação remove as linhas; o saldo volta ao de antes quando os lançamentos criados por ela são apagados; os que já existiam continuam.
-- [ ] CA8: nenhuma linha guardada tem CPF ou CNPJ de terceiro por extenso; nada do extrato vai para IA externa.
-- [ ] CA9: testes automáticos cobrem a leitura do extrato com respostas **fictícias** que imitam as reais.
+- [x] CA1: com as credenciais do titular, **Testar** responde sucesso sem criar linha nem lançamento; credencial errada ou vencida mostra uma mensagem que diz o que corrigir.
+- [x] CA2: para um período encerrado, o número de linhas, a soma das entradas e a soma das saídas conferem com o extrato do aplicativo do Sicoob.
+- [x] CA3: cada Pix, transferência e boleto mostra o favorecido ou pagador que o banco informa.
+- [x] CA4: reimportar o mesmo período, ou um sobreposto, resulta em 0 linhas e 0 lançamentos novos.
+- [x] CA5: com a fila vazia e o saldo inicial correto, a diferença entre o saldo do sistema e o do banco é R$ 0,00.
+- [x] CA6: certificado e segredos não aparecem em resposta, log nem tela; a permissão pedida ao banco é só de leitura.
+- [x] CA7: desfazer uma importação remove as linhas; o saldo volta ao de antes quando os lançamentos criados por ela são apagados; os que já existiam continuam.
+- [x] CA8: nenhuma linha guardada tem CPF ou CNPJ de terceiro por extenso; nada do extrato vai para IA externa.
+- [x] CA9: testes automáticos cobrem a leitura do extrato com respostas **fictícias** que imitam as reais.
 
 ## Fora de escopo
 - Pagar, transferir, enviar Pix ou emitir boleto.
@@ -98,4 +98,16 @@ O teste foi rodado pelo usuário e mostrou só o formato das respostas, sem nome
 1. A conta teve movimentações **antes de novembro de 2026**? O banco respondeu sem nenhuma em outubro e nos meses anteriores. Se havia, o histórico pela API é de cerca de 2 meses, e o que é mais antigo só entra por PDF.
 
 ## Registro de verificação
-(preenchido por `/sdd-verify`: critério, resultado, evidência, data)
+Verificado no cfo em 2026-12-28 com a conta real (sem valores aqui: extratos reais não entram no repositório). `tsc`, 411 testes e build verdes.
+
+| CA | Resultado | Evidência |
+|---|---|---|
+| CA1 | ok | O usuário cadastrou a conexão e o **Testar** respondeu com sucesso, sem criar linha nem lançamento. Mensagem de credencial errada ou vencida só por teste automático. |
+| CA2 | ok | O usuário comparou dezembro com o aplicativo do banco: quantidade de movimentações, total de entradas, total de saídas e saldo no fim de 30/11 bateram. |
+| CA3 | ok | Todas as linhas importadas com favorecido ou pagador. |
+| CA4 | ok | Segunda importação do mesmo período: 0 linhas novas, todas "já importadas", 0 lançamentos. Período sobreposto por teste automático. |
+| CA5 | ok | O usuário classificou toda a fila; a tela mostra 0 a classificar, saldo do banco igual ao do sistema na mesma data e diferença R$ 0,00. |
+| CA6 | ok | A resposta da lista de conexões traz só validade do certificado e final da conta; 0 ocorrências de certificado, chave, senha ou client id no registro do servidor. Escopo só de consulta (código e testes). |
+| CA7 | ok | No cfo, desfazer removeu as linhas de um PDF e de uma importação do banco. Apagar lançamentos criados e preservar os existentes: testes automáticos e Postgres descartável (não havia lançamentos criados no cfo). |
+| CA8 | ok | Nenhum CPF ou CNPJ no texto das linhas na tela; nada do extrato vai para IA externa. |
+| CA9 | ok | Testes automáticos com respostas e certificados fictícios. |

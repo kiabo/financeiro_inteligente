@@ -66,6 +66,10 @@ export class MemoryStatementStore implements StatementStore {
     return { ...created };
   }
 
+  async insertLines(tenantId: string, lines: NewStatementLine[]) {
+    for (const line of lines) await this.insertLine(tenantId, line);
+  }
+
   async findCategory(_tenantId: string, companyId: string, code: string) {
     return this.categories.get(`${companyId}:${code}`) ?? null;
   }

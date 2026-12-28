@@ -4,7 +4,7 @@
  * e o servidor decide com a mesma regra. Datas sempre `YYYY-MM-DD` (fuso de São Paulo, como o resto do app).
  */
 
-export type HistoryProvider = 'asaas' | 'mercadopago';
+export type HistoryProvider = 'asaas' | 'mercadopago' | 'sicoob';
 
 /** Máximo de meses de histórico por execução. */
 export const HISTORY_MAX_MONTHS = 12;

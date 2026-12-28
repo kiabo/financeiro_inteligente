@@ -25,6 +25,7 @@ import { createDbBackupRouter } from './server/integrations/dbBackup/dbBackupRou
 import { startDbBackupScheduler } from './server/integrations/dbBackup/dbBackupContext.ts';
 import { createHistoryRouter } from './server/integrations/historyRoutes.ts';
 import { createWebhookRouter } from './server/integrations/webhookRoutes.ts';
+import { createSicoobRouter } from './server/integrations/sicoob/sicoobRoutes.ts';
 import { isServerSandboxMode, isServerSupabaseConfigured } from './server/supabaseAdmin.ts';
 import type { AnonymizedFinancialContext } from './src/modules/ai-cfo/aiContextBuilder.ts';
 import type { McpAccessToken } from './src/modules/core/types.ts';
@@ -179,6 +180,7 @@ async function startServer(): Promise<void> {
   // Módulo 6: webhooks adaptáveis, integrações, Google, alertas, backup e OCR
   app.use('/api', createWebhookRouter());
   app.use('/api', createHistoryRouter());
+  app.use('/api', createSicoobRouter());
   app.use('/api', createAutomationRouter());
   app.use('/api', createDbBackupRouter());
   app.use('/api', createBrandRouter());

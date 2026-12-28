@@ -7,6 +7,8 @@
  *  - Limites respeitados: espaçamento mínimo entre chamadas e espera no `429` (sem repetir de imediato).
  */
 
+import { maskDocuments } from './maskDocuments.ts';
+
 export class ProviderError extends Error {
   /** true = a execução pode ser retomada depois sem perder o que já foi importado */
   readonly resumable: boolean;
@@ -175,10 +177,6 @@ export interface AsaasStatementEntry {
 }
 
 export const ASAAS_STATEMENT_PAGE_SIZE = 25;
-
-/** CPF e CNPJ de terceiros não são guardados (spec 009, CA12): vêm, por exemplo, no nome de um MEI. */
-const maskDocuments = (text: string): string =>
-  text.replace(/(?<!\d)(?:\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|\d{3}\.?\d{3}\.?\d{3}-?\d{2})(?!\d)/g, '***');
 
 /** Campos da cobrança que o mapeamento usa; o resto (cartão, Pix, documentos) nem é guardado. */
 const PAYMENT_FIELDS = [

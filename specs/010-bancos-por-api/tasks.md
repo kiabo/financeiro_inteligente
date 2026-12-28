@@ -1,9 +1,9 @@
 # Tasks 010 — Banco por API: Sicoob
 
-- **Status:** rascunho
+- **Status:** em-andamento
 - **Plan:** `specs/010-bancos-por-api/plan.md` (aprovado em 2026-12-27)
 - **Branch:** `feat/010-extrato-sicoob` (saindo da `dev`)
-- **Aprovado em:** —
+- **Aprovado em:** 2026-12-27 ("aprovo as tarefas")
 
 Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(010): descrição (T01)`.
 Antes de cada commit: `npx tsc --noEmit && npm test` (e `npm run build` nas tarefas de tela).
@@ -11,54 +11,54 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 
 ## Conferências antes de construir
 
-- [ ] T01 — Do servidor, sem credencial nenhuma, chamar os endereços de login e de consulta do Sicoob.
+- [x] T01 — Do servidor, sem credencial nenhuma, chamar os endereços de login e de consulta do Sicoob.
   **Pronto quando:** os dois respondem com recusa do próprio banco (e não bloqueio ou falta de conexão); senão, **paro** e reviso o plano. (CA1)
 
-- [ ] T02 — **(usuário)** Rodar o teste que consulta o mês atual duas vezes e compara os `transactionId`. Eu preparo o programa; o IP do seu computador precisa estar cadastrado no aplicativo de novo.
+- [x] T02 — **(usuário)** Rodar o teste que consulta o mês atual duas vezes e compara os `transactionId`. Eu preparo o programa; o IP do seu computador precisa estar cadastrado no aplicativo de novo.
   **Pronto quando:** o programa diz quantos identificadores se repetiram (esperado: todos). Se algum mudar, **paro** e reviso a anti-repetição. (CA4)
 
 ## Servidor
 
-- [ ] T03 — `history/maskDocuments.ts`: tirar de `providerClients.ts` e reconhecer também `99.999.999 9999-99` e a raiz de CNPJ; teste **antes**.
+- [x] T03 — `history/maskDocuments.ts`: tirar de `providerClients.ts` e reconhecer também `99.999.999 9999-99` e a raiz de CNPJ; teste **antes**.
   **Pronto quando:** os testes novos passam e os do Asaas continuam verdes. (CA8)
 
-- [ ] T04 — `sicoob/certificate.ts` (abrir `.pfx` e conferir) e `openssl` no `Dockerfile`; testes **antes** (formato novo e antigo, senha errada, chave que não combina, vencido, sem "Autenticação de Cliente").
+- [x] T04 — `sicoob/certificate.ts` (abrir `.pfx` e conferir) e `openssl` no `Dockerfile`; testes **antes** (formato novo e antigo, senha errada, chave que não combina, vencido, sem "Autenticação de Cliente").
   **Pronto quando:** os testes passam e nenhuma mensagem de erro traz senha, chave ou saída do `openssl`. (CA1, CA6)
 
-- [ ] T05 — `sicoob/sicoobClient.ts` (token, saldo, extrato); testes **antes** com um servidor falso que exige certificado.
+- [x] T05 — `sicoob/sicoobClient.ts` (token, saldo, extrato); testes **antes** com um servidor falso que exige certificado.
   **Pronto quando:** só há `POST` no token e `GET` nas consultas; `401` e `429` viram mensagens claras; nada secreto aparece em erro. (CA1, CA6)
 
-- [ ] T06 — `sicoob/sicoobMapper.ts`; testes **antes** com movimentações fictícias no formato real.
+- [x] T06 — `sicoob/sicoobMapper.ts`; testes **antes** com movimentações fictícias no formato real.
   **Pronto quando:** sinal, tipo, data, descrição e favorecido conferem; o documento nunca é guardado; lançamento futuro fica de fora. (CA3, CA8, CA9)
 
-- [ ] T07 — `sicoob/sicoobRunner.ts`, desvio por provedor em `history/` e `historyPeriod.ts`; testes **antes**.
+- [x] T07 — `sicoob/sicoobRunner.ts`, desvio por provedor em `history/` e `historyPeriod.ts`; testes **antes**.
   **Pronto quando:** um mês por passo; retoma após falha; reimportar e período sobreposto dão 0 linhas novas; respeita a data de início; mês indisponível não derruba a execução; saldo gravado quando o período chega a hoje. (CA2, CA4, CA5)
 
 ## Banco de dados
 
-- [ ] T08 — `supabase/migrations/0015_extrato_sicoob.sql` (provedor `sicoob` e função `undo_statement_import`), testada num Postgres 17 descartável.
+- [x] T08 — `supabase/migrations/0015_extrato_sicoob.sql` (provedor `sicoob` e função `undo_statement_import`), testada num Postgres 17 descartável.
   **Pronto quando:** roda duas vezes sem erro; o desfazer apaga só o que deve, mantém o que está ligado a outra importação e outro titular não consegue chamá-lo sobre dados alheios. (CA7)
 
 ## Rotas e telas
 
-- [ ] T09 — `sicoob/sicoobRoutes.ts` (criar, trocar certificado, testar), `server.ts` e proteção do `PATCH`; testes **antes**.
+- [x] T09 — `sicoob/sicoobRoutes.ts` (criar, trocar certificado, testar), `server.ts` e proteção do `PATCH`; testes **antes**.
   **Pronto quando:** nenhuma resposta traz certificado, chave, senha, client id ou número completo da conta; **Testar** não grava linha nem lançamento. (CA1, CA6)
 
-- [ ] T10 — Tela Integrações: nova conexão Sicoob, cartão com validade do certificado, **Testar** e **Trocar certificado**.
+- [x] T10 — Tela Integrações: nova conexão Sicoob, cartão com validade do certificado, **Testar** e **Trocar certificado**.
   **Pronto quando:** `npm run build` passa e o fluxo funciona em teste local com o servidor falso. (CA1, CA6)
 
-- [ ] T11 — Janela **Importar movimentações** para o Sicoob, com o aviso de linhas já vindas de arquivo no mesmo período.
+- [x] T11 — Janela **Importar movimentações** para o Sicoob, com o aviso de linhas já vindas de arquivo no mesmo período.
   **Pronto quando:** importa, mostra o resumo por mês e aplica as regras; o aviso aparece antes de gravar. (CA2, CA4)
 
-- [ ] T12 — `importUndo.ts` e o cartão **Importações** com **Desfazer** na Conciliação; testes **antes** para o cálculo.
+- [x] T12 — `importUndo.ts` e o cartão **Importações** com **Desfazer** na Conciliação; testes **antes** para o cálculo.
   **Pronto quando:** a tela lista o que sai e o que fica antes de confirmar, e só apaga depois da confirmação. (CA7)
 
-- [ ] T13 — `docs/architecture.md`, `.env.example` (`SERVER_PUBLIC_IP`) e status em `specs/README.md`.
+- [x] T13 — `docs/architecture.md`, `.env.example` (`SERVER_PUBLIC_IP`) e status em `specs/README.md`.
   **Pronto quando:** os documentos descrevem o que foi construído. (—)
 
 ## Publicação e verificação
 
-- [ ] T14 — **(com o seu ok)** Aplicar a `0015` no Supabase e gravar `SERVER_PUBLIC_IP` no env do `main`.
+- [x] T14 — **(com o seu ok)** Aplicar a `0015` no Supabase e gravar `SERVER_PUBLIC_IP` no env do `main`.
   **Pronto quando:** a consulta de conferência mostra o provedor novo e a função; a variável está no servidor. (CA7)
 
 - [ ] T15 — Publicar: `tsc`, testes e build verdes, `dev` → `main`, deploy acompanhado.
@@ -73,3 +73,9 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 
 ## Notas de execução
 (decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)
+- **T01 (2026-12-27):** do contêiner de produção, login e consulta responderam `403` com mensagem do próprio Sicoob (certificado ausente): o servidor alcança o banco. O `openssl` já existe na imagem.
+- **Ordem:** enquanto a T02 espera o usuário, sigo com T03–T06, que não dependem do resultado. A T07 só começa depois.
+- **T08 (2026-12-27):** `0015` testada num Postgres 17 descartável (migrations 0001–0015 com papéis e `auth` simulados; a 0015 rodou duas vezes). Desfazer: 5 criados → 3 apagados, 2 mantidos (um ligado a outra importação, um par entre empresa e Pessoal); o já existente ficou; outro titular recebe "não encontrada"; sem login não executa. Feita antes da T07 por não depender da T02.
+- **T02 (2026-12-27):** rodada pelo usuário com a conta real. Mês atual 21/21 e anterior 15/15 com o mesmo `transactionId` nas duas consultas, sem repetidos. A resposta vem como `{ mensagens, resultado }`.
+- **T10–T12 (2026-12-27):** telas conferidas num ambiente local descartável (banco de mentira com certificado, dados inventados, sem Supabase real): cadastrar, Testar, aviso de PDF no período, desfazer apagando o criado, importar (4 linhas, resumo por mês, avisos dos meses sem extrato) e cartão Importações. Pix recebido entra como "Outros" (a lista da 008 não tem esse tipo).
+- **T14 (2026-12-27):** com o ok do usuário ("pode fazer os três passos"): `0015` aplicada no Supabase (texto do editor com o mesmo SHA-256 do arquivo; consulta de leitura com os 3 CHECK aceitando `sicoob` e a função só para usuário logado, `SECURITY INVOKER`); `SERVER_PUBLIC_IP` gravado no `main.env`.

@@ -115,6 +115,30 @@ export class SupabaseStatementStore implements StatementStore {
     return data as StatementLineRecord;
   }
 
+  /** Várias linhas numa só gravação: entram todas ou nenhuma (spec 010). */
+  async insertLines(tenantId: string, lines: NewStatementLine[]): Promise<void> {
+    const { error } = await getSupabaseAdmin()
+      .from('reconciliation_items')
+      .insert(
+        lines.map((line) => ({
+          tenant_id: tenantId,
+          import_id: line.import_id,
+          account_id: line.account_id,
+          line_index: line.line_index,
+          line_date: line.line_date,
+          amount: line.amount,
+          description: line.description,
+          match_status: 'unmatched',
+          line_key: line.line_key,
+          operation_type: line.operation_type,
+          counterparty_name: line.counterparty_name,
+          source_type: line.source_type,
+          payment_ref: line.payment_ref,
+        }))
+      );
+    if (error) throw new Error(error.message);
+  }
+
   async findCategory(tenantId: string, companyId: string, code: string): Promise<string | null> {
     const { data, error } = await getSupabaseAdmin()
       .from('categories')

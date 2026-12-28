@@ -51,6 +51,20 @@ import { runBrandTests } from '../server/__tests__/brand.test.ts';
 
 import { runClientBrandTests } from '../src/modules/core/__tests__/brand.test.ts';
 
+import { runMaskDocumentsTests } from '../server/__tests__/maskDocuments.test.ts';
+
+import { runSicoobCertificateTests } from '../server/__tests__/sicoobCertificate.test.ts';
+
+import { runSicoobClientTests } from '../server/__tests__/sicoobClient.test.ts';
+
+import { runSicoobMapperTests } from '../server/__tests__/sicoobMapper.test.ts';
+
+import { runSicoobRunnerTests } from '../server/__tests__/sicoobRunner.test.ts';
+
+import { runSicoobRoutesTests } from '../server/__tests__/sicoobRoutes.test.ts';
+
+import { runImportUndoTests } from '../src/modules/integrations/__tests__/importUndo.test.ts';
+
 interface Result {
   name: string;
   passed: boolean;
@@ -95,6 +109,13 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Extrato do Asaas · importação (spec 009)', runStatementRunnerTests],
   ['Marca da instância · servidor (spec 005)', runBrandTests],
   ['Marca da instância · navegador (spec 005)', runClientBrandTests],
+  ['Documentos escondidos no extrato (spec 010)', runMaskDocumentsTests],
+  ['Sicoob · certificado (spec 010)', runSicoobCertificateTests],
+  ['Sicoob · consultas (spec 010)', runSicoobClientTests],
+  ['Sicoob · movimentações (spec 010)', runSicoobMapperTests],
+  ['Sicoob · importação (spec 010)', runSicoobRunnerTests],
+  ['Sicoob · cadastro e teste da conexão (spec 010)', runSicoobRoutesTests],
+  ['Desfazer importação e telas do Sicoob (spec 010)', runImportUndoTests],
 ];
 
 let failures = 0;

@@ -57,6 +57,7 @@ import {
 import { balanceDifference, normalizeStatementText } from './statementLines';
 import { CREATED_BY_RULE, type StatementRule } from './statementRules';
 import type { BankStatementImport, ReconciliationItem } from './types';
+import { ImportsCard } from './components/ImportsCard';
 import { isPersonal, isPersonalView } from '../core/workspaceSpace';
 import { CROSS_KIND_LABELS, CROSS_NATURES, crossKindsForLine, type CrossNature } from '../core/crossMovements';
 
@@ -1018,6 +1019,23 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
             </div>
           </div>
         )}
+
+        <ImportsCard
+          imports={imports}
+          lines={items}
+          onUndone={async (result) => {
+            setFeedback({
+              tone: 'success',
+              text: [
+                'Importação desfeita.',
+                result.deleted > 0 ? `${result.deleted} lançamento(s) apagado(s).` : '',
+                result.kept > 0 ? `${result.kept} mantido(s) por serem usados em outra importação.` : '',
+              ].filter(Boolean).join(' '),
+            });
+            setEditor(null);
+            await Promise.all([load(accountId), onRefresh()]);
+          }}
+        />
 
         {sideRules.length > 0 && (
           <Card>

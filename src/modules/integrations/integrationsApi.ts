@@ -4,6 +4,7 @@ import { getSupabaseClient, isSupabaseConfigured } from '../core/supabase';
 import type { Category, FinancialAccount, Transaction } from '../core/types';
 import { fetchAllRows } from '../core/pagination';
 import { suggestOperationType } from './operationTypes';
+import type { UndoLink, UndoTransaction } from './importUndo';
 import {
   matchStatementLines,
   suggestSumMatches,
@@ -47,7 +48,7 @@ const num = (v: unknown) => Number(v ?? 0);
 // ============================================================================
 // Integrações & Webhooks (servidor — segredos nunca passam pelo navegador depois de salvos)
 // ============================================================================
-export async function fetchConnections(): Promise<{ connections: IntegrationConnection[]; baseUrl: string }> {
+export async function fetchConnections(): Promise<{ connections: IntegrationConnection[]; baseUrl: string; serverIp?: string | null }> {
   return apiJson('/api/integrations/connections');
 }
 
@@ -65,6 +66,38 @@ export async function createConnection(input: {
     body: JSON.stringify(input),
   });
   return res.connection;
+}
+
+// Sicoob (spec 010): o certificado e a senha vão uma vez ao servidor e nunca voltam
+export interface SicoobConnectionInput {
+  client_id: string;
+  account_number: string;
+  certificate_base64: string;
+  certificate_password: string;
+}
+
+export async function createSicoobConnection(
+  input: SicoobConnectionInput & { label: string; company_id: string; account_id: string }
+): Promise<IntegrationConnection> {
+  const res = await apiJson<{ connection: IntegrationConnection }>('/api/integrations/connections/sicoob', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.connection;
+}
+
+/** Campos vazios mantêm o que já está guardado. */
+export async function replaceSicoobCertificate(id: string, input: Partial<SicoobConnectionInput>): Promise<IntegrationConnection> {
+  const res = await apiJson<{ connection: IntegrationConnection }>(`/api/integrations/connections/${id}/sicoob`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+  return res.connection;
+}
+
+/** Consulta o saldo no banco; não grava nada. */
+export async function testSicoobConnection(id: string): Promise<void> {
+  await apiJson(`/api/integrations/connections/${id}/sicoob/test`, { method: 'POST', body: '{}' });
 }
 
 export async function updateConnection(
@@ -311,6 +344,96 @@ export async function applyStatementRules(params: {
 }): Promise<{ byRule: number; ruleFailures: number }> {
   const [stored, linked] = await Promise.all([fetchAccountLines(params.account.id), fetchLinkedTransactionIds(params.account.id)]);
   return applyRules({ ...params, lines: ruleCandidates(stored, params.importId), linked });
+}
+
+// ----------------------------------------------------------------------------
+// Desfazer importação (spec 010): o que a tela mostra antes e a função do banco que apaga
+// ----------------------------------------------------------------------------
+const chunks = <T,>(list: readonly T[], size = 100): T[][] =>
+  Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+
+/** Lê direto do banco (inclui o outro lado de movimentos entre empresa e Pessoal). */
+export async function fetchImportUndoData(importId: string): Promise<{ itemIds: Set<string>; links: UndoLink[]; transactions: UndoTransaction[] }> {
+  const sb = requireSupabase();
+  const items = await fetchAllRows<{ id: string }, { message: string }>((from, to) =>
+    sb.from('reconciliation_items').select('id').eq('import_id', importId).order('id').range(from, to)
+  );
+  if (items.error) throw new Error(items.error.message);
+  const itemIds = new Set((items.data ?? []).map((r) => r.id));
+
+  const linksBy = async (column: 'item_id' | 'transaction_id', values: string[]): Promise<UndoLink[]> => {
+    const out: UndoLink[] = [];
+    for (const part of chunks(values)) {
+      const { data, error } = await sb.from('statement_line_links').select('item_id, transaction_id, origin').in(column, part);
+      if (error) throw new Error(error.message);
+      out.push(...((data ?? []) as UndoLink[]));
+    }
+    return out;
+  };
+  const transactionsBy = async (column: 'id' | 'cross_movement_id', values: string[]) => {
+    const out: Array<Record<string, unknown>> = [];
+    for (const part of chunks(values)) {
+      const { data, error } = await sb
+        .from('transactions')
+        .select('id, cross_movement_id, description, amount, payment_date, due_date')
+        .in(column, part);
+      if (error) throw new Error(error.message);
+      out.push(...((data ?? []) as Array<Record<string, unknown>>));
+    }
+    return out;
+  };
+
+  const mine = await linksBy('item_id', [...itemIds]);
+  const linked = await transactionsBy('id', [...new Set(mine.map((l) => l.transaction_id))]);
+  const groups = [...new Set(linked.flatMap((t) => (t.cross_movement_id ? [String(t.cross_movement_id)] : [])))];
+  const rows = new Map([...linked, ...(await transactionsBy('cross_movement_id', groups))].map((t) => [String(t.id), t]));
+  const transactions = [...rows.values()].map((t) => ({
+    id: String(t.id),
+    cross_movement_id: t.cross_movement_id ? String(t.cross_movement_id) : null,
+    description: String(t.description ?? ''),
+    amount: num(t.amount),
+    date: String(t.payment_date ?? t.due_date ?? ''),
+  }));
+  return { itemIds, links: await linksBy('transaction_id', [...rows.keys()]), transactions };
+}
+
+export async function undoStatementImport(importId: string, deleteCreated: boolean): Promise<{ deleted: number; kept: number }> {
+  const sb = requireSupabase();
+  const { data, error } = await sb.rpc('undo_statement_import', { p_import_id: importId, p_delete_created: deleteCreated });
+  if (error) throw new Error(error.message);
+  return data as { deleted: number; kept: number };
+}
+
+/** Linhas vindas de arquivo (PDF, OFX, CSV) na conta e no período: seriam repetidas pelo extrato do banco (spec 010). */
+export async function fetchFileImportsInPeriod(
+  accountId: string,
+  start: string,
+  end: string
+): Promise<Array<{ import: BankStatementImport; lines: number }>> {
+  const sb = requireSupabase();
+  const found = await fetchAllRows<{ import_id: string }, { message: string }>((from, to) =>
+    sb.from('reconciliation_items').select('import_id').eq('account_id', accountId).gte('line_date', start).lte('line_date', end).order('id').range(from, to)
+  );
+  if (found.error) throw new Error(found.error.message);
+  const counts = new Map<string, number>();
+  for (const row of found.data ?? []) counts.set(row.import_id, (counts.get(row.import_id) ?? 0) + 1);
+  if (counts.size === 0) return [];
+  const out: Array<{ import: BankStatementImport; lines: number }> = [];
+  for (const part of chunks([...counts.keys()])) {
+    const { data, error } = await sb.from('bank_statement_imports').select('*').in('id', part).neq('file_format', 'api');
+    if (error) throw new Error(error.message);
+    out.push(...((data ?? []) as BankStatementImport[]).map((i) => ({ import: i, lines: counts.get(i.id) ?? 0 })));
+  }
+  return out;
+}
+
+export async function fetchImportLines(importId: string): Promise<Array<{ line_date: string; amount: number }>> {
+  const sb = requireSupabase();
+  const { data, error } = await fetchAllRows<{ line_date: string; amount: unknown }, { message: string }>((from, to) =>
+    sb.from('reconciliation_items').select('line_date, amount').eq('import_id', importId).order('id').range(from, to)
+  );
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((l) => ({ line_date: l.line_date, amount: num(l.amount) }));
 }
 
 export async function fetchStatementRules(): Promise<StatementRule[]> {

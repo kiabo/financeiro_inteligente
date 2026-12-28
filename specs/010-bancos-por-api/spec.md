@@ -60,17 +60,17 @@ Os dois bancos oferecem API de extrato para o próprio correntista. O usuário q
 
 ## Fora de escopo
 - Pagar, transferir, enviar Pix ou emitir boleto.
-- Contas **pessoais** nesta versão: a integração do C6 é só para conta PJ, e não confirmei como o Sicoob trata pessoa física.
+- Contas **pessoais** nesta versão. O Sicoob aceita pessoa física com e-CPF A1; o C6 é só PJ. Pode entrar depois.
 - Fatura de cartão de crédito.
 - Agregador de Open Finance (serviço pago que passaria a ver os dados).
 - Importação automática diária (pode vir depois que a manual estiver conferida).
 
 ## Pré-requisitos (ações do usuário)
-O que se sabe vem de fontes **não oficiais** (o portal do C6 recusou a leitura automática e o do Sicoob não carrega o conteúdo); confirmar no banco.
+Sicoob: conferido na documentação oficial do portal de desenvolvedores e no sandbox em 2026-12-27. C6: fontes **não oficiais** (o portal recusou a leitura automática); confirmar no banco.
 
 | Banco | O que fazer | A confirmar |
 |---|---|---|
-| Sicoob | Criar um aplicativo no [portal de desenvolvedores](https://developers.sicoob.com.br/) e autorizar o uso em "Autorização para Uso de APIs", no App Sicoob ou Sicoobnet Empresarial. | Exige certificado digital em produção, ao que tudo indica um **A1 da empresa** (e-CNPJ), comprado pelo cooperado. Há indício de histórico limitado a 3 meses. |
+| Sicoob | No [portal de desenvolvedores](https://developers.sicoob.com.br/), criar o aplicativo (Meus Aplicativos → Nova Aplicação) com a API Conta Corrente e enviar **só a parte pública** do certificado. Conta empresarial: autorizar depois em "Autorização para Uso de APIs" no Sicoobnet Empresarial. | Precisa de certificado **A1** ICP-Brasil (e-CNPJ da empresa; e-CPF se pessoa física) com "Autenticação de Cliente". |
 | C6 | No Web Banking da conta PJ, com o usuário Master, em "Integrações via API": gerar a chave com permissão de **Extrato** e baixar o certificado (só dá para baixar na hora). | Se a tela deixa gerar a chave para um sistema próprio ou **só escolhendo um parceiro** da lista. Se for só parceiro, o C6 fica de fora. |
 
 ## Restrições e princípios aplicáveis
@@ -78,10 +78,19 @@ O que se sabe vem de fontes **não oficiais** (o portal do C6 recusou a leitura 
 - Migration prevista só aditiva, aplicada **manualmente** no Supabase antes da publicação.
 - Certificados, chaves e extratos reais **nunca** entram no repositório.
 
+## O que a documentação oficial e o sandbox do Sicoob confirmaram (2026-12-27)
+- Login: `client_credentials` com certificado nos dois lados (mTLS), em `https://auth.sicoob.com.br/auth/realms/cooperado/protocol/openid-connect/token`, escopo **`cco_consulta`** (só consulta).
+- Base: `https://api.sicoob.com.br/conta-corrente/v4`; sandbox em `https://sandbox.sicoob.com.br/sicoob/sandbox/conta-corrente/v4`. Limite de 2 consultas por segundo.
+- `GET /saldo?numeroContaCorrente=N` devolve `saldo`, `saldoBloqueado`, `saldoLimite`.
+- `GET /extrato/{mes}/{ano}?numeroContaCorrente=N` (opcionais `diaInicial`, `diaFinal`, `agruparCNAB`): uma consulta por mês. Devolve saldos e `transacoes` com `tipo`, `data`, `dataLote`, `valor`, `descricao`, `descInfComplementar`, `cpfCnpj`, `numeroDocumento`.
+- **Não há identificador único por movimentação.** A anti-repetição precisa de chave montada com os campos, contando as repetições idênticas.
+- O aplicativo pode ser restrito ao IP do servidor (recomendado).
+- O sandbox devolve texto aleatório: formatos de data e valor, tipos existentes, onde vem o nome do favorecido (CA3) e **até quanto tempo atrás** dá para consultar só aparecem com a conta real.
+
 ## Pontos para o plan (não são perguntas ao usuário)
 - Reaproveitar o caminho da 009 (importação em lotes, chave anti-repetição, fila) e o cofre de credenciais das conexões.
 - As chamadas exigem TLS com certificado do cliente (mTLS) a partir do servidor.
-- Conferir na documentação oficial (com o usuário logado nos portais) endereços, escopos, formato da resposta e limites de cada banco.
+- Conferir os mesmos pontos do C6 na documentação oficial (com o usuário logado no banco) e, no Sicoob, o limite de histórico.
 
 ## Perguntas abertas
 1. Você tem um **certificado digital A1 (e-CNPJ)** da empresa, em arquivo (`.pfx`/`.p12`)? Se não tiver, há custo anual para comprar.

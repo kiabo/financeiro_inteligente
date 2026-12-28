@@ -1,9 +1,9 @@
 # Tasks 010 — Banco por API: Sicoob
 
-- **Status:** rascunho
+- **Status:** em-andamento
 - **Plan:** `specs/010-bancos-por-api/plan.md` (aprovado em 2026-12-27)
 - **Branch:** `feat/010-extrato-sicoob` (saindo da `dev`)
-- **Aprovado em:** —
+- **Aprovado em:** 2026-12-27 ("aprovo as tarefas")
 
 Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(010): descrição (T01)`.
 Antes de cada commit: `npx tsc --noEmit && npm test` (e `npm run build` nas tarefas de tela).
@@ -11,7 +11,7 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 
 ## Conferências antes de construir
 
-- [ ] T01 — Do servidor, sem credencial nenhuma, chamar os endereços de login e de consulta do Sicoob.
+- [x] T01 — Do servidor, sem credencial nenhuma, chamar os endereços de login e de consulta do Sicoob.
   **Pronto quando:** os dois respondem com recusa do próprio banco (e não bloqueio ou falta de conexão); senão, **paro** e reviso o plano. (CA1)
 
 - [ ] T02 — **(usuário)** Rodar o teste que consulta o mês atual duas vezes e compara os `transactionId`. Eu preparo o programa; o IP do seu computador precisa estar cadastrado no aplicativo de novo.
@@ -73,3 +73,5 @@ Regras duras: certificado, chave, senha e client id nunca são lidos, impressos 
 
 ## Notas de execução
 (decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)
+- **T01 (2026-12-27):** do contêiner de produção, login e consulta responderam `403` com mensagem do próprio Sicoob (certificado ausente): o servidor alcança o banco. O `openssl` já existe na imagem.
+- **Ordem:** enquanto a T02 espera o usuário, sigo com T03–T06, que não dependem do resultado. A T07 só começa depois.

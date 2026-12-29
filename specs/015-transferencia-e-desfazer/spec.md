@@ -1,6 +1,6 @@
 # Spec 015 — Dinheiro transferido não vira receita; desfazer reconhece o que a importação criou
 
-- **Status:** aprovado
+- **Status:** concluído
 - **Criada em:** 2026-12-29
 - **Aprovada em:** 2026-12-29 ("aprovo a spec 015")
 - **Responsável pela aprovação:** usuário
@@ -37,14 +37,14 @@ virar receita na hora**: ele aparece quando você usar "Importar movimentações
 Quem paga por link, QR Code ou maquininha não é afetado.
 
 ## Critérios de aceite
-- [ ] CA1: um aviso automático de dinheiro transferido para a conta não cria lançamento e fica registrado como ignorado, com o motivo.
-- [ ] CA2: "Importar histórico" não cria lançamento para dinheiro transferido e o conta como ignorado.
-- [ ] CA3: uma venda continua virando receita (e taxa, se houver) pelo aviso e pelo "Importar histórico".
-- [ ] CA4: no desfazer, a venda criada por "Importar movimentações" aparece como criada por ela; marcando a opção, saem a venda e a taxa.
-- [ ] CA5: no desfazer, o lançamento que já existia antes da importação continua, mesmo com a opção marcada.
-- [ ] CA6: depois de desfazer apagando, importar de novo recria a venda uma única vez.
-- [ ] CA7: CA4 a CA6 valem no Mercado Pago e no Asaas.
-- [ ] CA8: testes automáticos cobrem a regra de transferência no aviso e no histórico, e a marcação de "criado" nas duas importações.
+- [x] CA1: um aviso automático de dinheiro transferido para a conta não cria lançamento e fica registrado como ignorado, com o motivo.
+- [x] CA2: "Importar histórico" não cria lançamento para dinheiro transferido e o conta como ignorado.
+- [x] CA3: uma venda continua virando receita (e taxa, se houver) pelo aviso e pelo "Importar histórico".
+- [x] CA4: no desfazer, a venda criada por "Importar movimentações" aparece como criada por ela; marcando a opção, saem a venda e a taxa.
+- [x] CA5: no desfazer, o lançamento que já existia antes da importação continua, mesmo com a opção marcada.
+- [x] CA6: depois de desfazer apagando, importar de novo recria a venda uma única vez.
+- [x] CA7: CA4 a CA6 valem no Mercado Pago e no Asaas.
+- [x] CA8: testes automáticos cobrem a regra de transferência no aviso e no histórico, e a marcação de "criado" nas duas importações.
 
 ## Fora de escopo
 - Corrigir sozinho o que já está gravado: receitas erradas o titular exclui à mão; importações **já feitas** continuam mostrando as vendas como "já existia".
@@ -61,4 +61,18 @@ Quem paga por link, QR Code ou maquininha não é afetado.
 Nenhuma. Em 2026-12-29 o usuário aceitou a consequência acima.
 
 ## Registro de verificação
-(preenchido por `/sdd-verify`: critério, resultado, evidência, data)
+Verificado em **2026-12-29** no cfo, com as chaves reais (só leitura) e uma conta de teste "ZZ Teste 015" com início em 01/03, apagada depois junto com tudo o que recebeu.
+Ao final: 7 contas como antes e os 38 lançamentos reais do Asaas iguais (26 recebimentos, 12 taxas).
+
+| CA | Resultado | Evidência |
+|---|---|---|
+| 1 | ok só em teste | nenhum aviso de transferência chegou durante a verificação |
+| 2 | ok | "Importar histórico" de 12 meses: 16 transferências e 27 compras ignoradas, com o motivo |
+| 3 | ok | o mesmo "Importar histórico" criou a única venda (R$ 110); venda com taxa e aviso automático: só teste |
+| 4 | ok | Mercado Pago: a venda criada apareceu em "Criados por ela" e saiu. Asaas: 75 e 209 lançamentos criados, vendas e taxas, apagados |
+| 5 | ok no Mercado Pago | a venda vinda do histórico ficou em "já existiam", sem opção de apagar. Asaas: só teste |
+| 6 | ok | a venda voltou uma vez (Mercado Pago); março do Asaas reimportado recriou as vendas |
+| 7 | ok, com ressalva | CA4 e CA6 nos dois; CA5 no Asaas só em teste |
+| 8 | ok | 451 testes; `supabase/tests/0016_test.sql` num Postgres descartável |
+
+O Asaas foi testado só com período anterior a 27/10, porque há vendas reais dele a partir dessa data e importar numa conta de teste poderia movê-las.

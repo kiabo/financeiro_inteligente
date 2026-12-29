@@ -1,6 +1,6 @@
 # Plan 015 — Dinheiro transferido não vira receita; desfazer reconhece o que a importação criou
 
-- **Status:** aprovado
+- **Status:** concluído
 - **Spec:** `specs/015-transferencia-e-desfazer/spec.md` (aprovada em 2026-12-29)
 - **Criado em:** 2026-12-29
 - **Aprovado em:** 2026-12-29

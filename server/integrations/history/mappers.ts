@@ -1,5 +1,5 @@
 import { asaasBaseFields } from '../webhooks/adapters/asaas.ts';
-import { normalizeMercadoPagoPayment } from '../webhooks/adapters/mercadopago.ts';
+import { isMercadoPagoReceipt, MERCADOPAGO_OWN_PAYMENT_REASON, normalizeMercadoPagoPayment } from '../webhooks/adapters/mercadopago.ts';
 import type { NormalizedPaymentEvent } from '../webhooks/types.ts';
 import { roundMoney, toISODateBR, toNumberOrNull } from '../webhooks/utils.ts';
 
@@ -140,9 +140,8 @@ export function mapMercadoPagoPayment(payment: Obj, now: Date, ownAccountId: str
   const { normalized, status, paymentRef } = normalizeMercadoPagoPayment(payment, '', now);
   if (!paymentRef) return ignored('mercadopago', status, '', 'pagamento sem identificador', now);
 
-  const collector = payment.collector_id === undefined || payment.collector_id === null ? '' : String(payment.collector_id);
-  if (collector !== ownAccountId) {
-    return ignored('mercadopago', status, paymentRef, 'pagamento feito por esta conta (não é recebimento)', now);
+  if (!isMercadoPagoReceipt(payment, ownAccountId)) {
+    return ignored('mercadopago', status, paymentRef, MERCADOPAGO_OWN_PAYMENT_REASON, now);
   }
 
   const gross = roundMoney(toNumberOrNull(payment.transaction_amount) ?? 0);

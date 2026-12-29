@@ -67,6 +67,7 @@ import { runMercadoPagoRunnerTests } from '../server/__tests__/mercadoPagoRunner
 import { runSicoobRoutesTests } from '../server/__tests__/sicoobRoutes.test.ts';
 
 import { runImportUndoTests } from '../src/modules/integrations/__tests__/importUndo.test.ts';
+import { runReversalTests } from '../src/modules/core/__tests__/reversal.test.ts';
 
 interface Result {
   name: string;
@@ -122,6 +123,7 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Mercado Pago · consultas do extrato (spec 011)', runMercadoPagoClientTests],
   ['Mercado Pago · movimentações (spec 011)', runMercadoPagoMapperTests],
   ['Mercado Pago · importação (spec 011)', runMercadoPagoRunnerTests],
+  ['Estorno na categoria da despesa (spec 014)', runReversalTests],
 ];
 
 let failures = 0;

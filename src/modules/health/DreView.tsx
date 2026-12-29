@@ -239,11 +239,15 @@ export const DreView: React.FC<DreViewProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  // Numa linha de despesa, total negativo é devolução maior que o gasto (estorno, spec 014): aparece com "+"
+  const renderExpenseDetail = (isExpense: boolean, amount: number) =>
+    isExpense && amount < 0 ? `+${formatCurrencyBRL(-amount)}` : formatCurrencyBRL(amount);
+
   const renderAmountDisplay = (line: DreLine, amount: number) => {
     if (line.isNegativeDisplay && amount > 0) {
       return `-${formatCurrencyBRL(amount)}`;
     }
-    return formatCurrencyBRL(amount);
+    return renderExpenseDetail(line.isNegativeDisplay, amount);
   };
 
   if (companies.length === 0) {
@@ -668,13 +672,13 @@ export const DreView: React.FC<DreViewProps> = ({
                                   </div>
                                 </td>
                                 <td className="px-4 py-2.5 text-right tabular-nums text-[#334155] dark:text-[#B9CADB]">
-                                  {formatCurrencyBRL(sg.currentAmount)}
+                                  {renderExpenseDetail(line.isNegativeDisplay || sg.id === 'financial_expense', sg.currentAmount)}
                                 </td>
                                 <td className="px-4 py-2.5 text-right tabular-nums text-[#72787D]">
                                   {formatPct(sg.verticalPct)}
                                 </td>
                                 <td className="px-4 py-2.5 text-right tabular-nums text-[#72787D]">
-                                  {formatCurrencyBRL(sg.compareAmount)}
+                                  {renderExpenseDetail(line.isNegativeDisplay || sg.id === 'financial_expense', sg.compareAmount)}
                                 </td>
                                 <td className="px-4 py-2.5 text-right tabular-nums text-[#72787D]">
                                   {formatCurrencyBRL(sg.horizontalDeltaAmount)}
@@ -697,13 +701,13 @@ export const DreView: React.FC<DreViewProps> = ({
                                       <span>{ch.label}</span>
                                     </td>
                                     <td className="px-4 py-2 text-right tabular-nums">
-                                      {formatCurrencyBRL(ch.currentAmount)}
+                                      {renderExpenseDetail(line.isNegativeDisplay || sg.id === 'financial_expense', ch.currentAmount)}
                                     </td>
                                     <td className="px-4 py-2 text-right tabular-nums">
                                       {formatPct(ch.verticalPct)}
                                     </td>
                                     <td className="px-4 py-2 text-right tabular-nums">
-                                      {formatCurrencyBRL(ch.compareAmount)}
+                                      {renderExpenseDetail(line.isNegativeDisplay || sg.id === 'financial_expense', ch.compareAmount)}
                                     </td>
                                     <td className="px-4 py-2 text-right tabular-nums">
                                       {formatCurrencyBRL(ch.horizontalDeltaAmount)}
@@ -731,13 +735,13 @@ export const DreView: React.FC<DreViewProps> = ({
                               <span>{ch.label}</span>
                             </td>
                             <td className="px-4 py-2 text-right tabular-nums">
-                              {formatCurrencyBRL(ch.currentAmount)}
+                              {renderExpenseDetail(line.isNegativeDisplay, ch.currentAmount)}
                             </td>
                             <td className="px-4 py-2 text-right tabular-nums">
                               {formatPct(ch.verticalPct)}
                             </td>
                             <td className="px-4 py-2 text-right tabular-nums">
-                              {formatCurrencyBRL(ch.compareAmount)}
+                              {renderExpenseDetail(line.isNegativeDisplay, ch.compareAmount)}
                             </td>
                             <td className="px-4 py-2 text-right tabular-nums">
                               {formatCurrencyBRL(ch.horizontalDeltaAmount)}
@@ -846,7 +850,7 @@ export const DreView: React.FC<DreViewProps> = ({
                         <div key={sg.id} className="space-y-1">
                           <div className="flex justify-between font-medium text-[#334155] dark:text-[#B9CADB]">
                             <span>{sg.label}</span>
-                            <span className="tabular-nums">{formatCurrencyBRL(sg.currentAmount)}</span>
+                            <span className="tabular-nums">{renderExpenseDetail(line.isNegativeDisplay || sg.id === 'financial_expense', sg.currentAmount)}</span>
                           </div>
                           {sg.children.map((ch) => (
                             <div
@@ -856,7 +860,7 @@ export const DreView: React.FC<DreViewProps> = ({
                               <span>
                                 {ch.code} {ch.label}
                               </span>
-                              <span className="tabular-nums">{formatCurrencyBRL(ch.currentAmount)}</span>
+                              <span className="tabular-nums">{renderExpenseDetail(line.isNegativeDisplay || sg.id === 'financial_expense', ch.currentAmount)}</span>
                             </div>
                           ))}
                         </div>
@@ -869,7 +873,7 @@ export const DreView: React.FC<DreViewProps> = ({
                           <span>
                             {ch.code} {ch.label}
                           </span>
-                          <span className="tabular-nums">{formatCurrencyBRL(ch.currentAmount)}</span>
+                          <span className="tabular-nums">{renderExpenseDetail(line.isNegativeDisplay, ch.currentAmount)}</span>
                         </div>
                       ))}
                     </div>

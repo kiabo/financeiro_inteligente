@@ -7,6 +7,7 @@ import { StatusChip } from '../../components/ui/status-chip';
 import { cn, formatCurrencyBRL } from '../../lib/utils';
 import { isSupabaseConfigured } from '../core/supabase';
 import { payDebtInstallment } from '../core/repository';
+import { inheritFrom, reversalCandidates, reversalCategories, validateReversal } from '../core/reversal';
 import type {
   AuthSessionState,
   Category,
@@ -89,6 +90,8 @@ type Editor =
       ruleText: string;
       description: string;
       otherAccountId: string; // conta da empresa dona da despesa, quando não é a desta conta
+      reversal: boolean; // a entrada devolve uma despesa (spec 014)
+      reversalOfId: string;
       nature: StatementNature | '';
       categoryId: string;
       productId: string;
@@ -397,6 +400,15 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
     if (current.saveRule && normalizeStatementText(current.ruleText).length < 3) {
       throw new Error('O texto da regra precisa de ao menos 3 caracteres.');
     }
+    if (current.kind === 'create' && current.reversal) {
+      const original = current.reversalOfId ? (txById.get(current.reversalOfId) ?? null) : null;
+      const refused = validateReversal(
+        { company_id: companyId, amount: item.amount, category_id: current.categoryId || null },
+        original,
+        transactions
+      );
+      if (refused) throw new Error(refused);
+    }
     await resolve(
       item,
       current.kind === 'transfer'
@@ -408,6 +420,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
             productId: current.productId || null,
             projectId: current.projectId || null,
             otherAccountId: current.otherAccountId || undefined,
+            reversal: current.reversal ? { originalId: current.reversalOfId || null } : undefined,
           }
     );
     if (!current.saveRule) return;
@@ -710,7 +723,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 Fatura do cartão
                               </Button>
                             )}
-                            <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setEditor({ kind: 'create', saveRule: false, ruleText: normalizeStatementText(item.description), itemId: item.id, description: item.description, otherAccountId: '', nature: '', categoryId: '', productId: '', projectId: '' })}>
+                            <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setEditor({ kind: 'create', saveRule: false, ruleText: normalizeStatementText(item.description), itemId: item.id, description: item.description, otherAccountId: '', reversal: false, reversalOfId: '', nature: '', categoryId: '', productId: '', projectId: '' })}>
                               <Plus className="h-3.5 w-3.5" />
                               Criar lançamento
                             </Button>
@@ -887,7 +900,50 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                     )}
                                   </div>
                                 )}
-                                {!isPersonalView(companies) && (
+                                {item.amount > 0 && (
+                                  <label className="flex items-center gap-2 text-[13px] sm:col-span-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={editor.reversal}
+                                      // as categorias mudam de lado: o que estava escolhido não vale mais
+                                      onChange={(e) =>
+                                        setEditor({ ...editor, reversal: e.target.checked, reversalOfId: '', nature: '', categoryId: '', productId: '', projectId: '', saveRule: false })
+                                      }
+                                    />
+                                    É estorno de uma despesa
+                                  </label>
+                                )}
+                                {editor.reversal && (
+                                  <div className="space-y-1 sm:col-span-2">
+                                    <Label htmlFor={`original-${item.id}`}>Despesa original (opcional)</Label>
+                                    <NativeSelect
+                                      id={`original-${item.id}`}
+                                      value={editor.reversalOfId}
+                                      onChange={(e) => {
+                                        const expense = txById.get(e.target.value);
+                                        const copied = expense ? inheritFrom(expense, categories) : null;
+                                        setEditor({
+                                          ...editor,
+                                          reversalOfId: e.target.value,
+                                          categoryId: copied ? (copied.category_id ?? '') : editor.categoryId,
+                                          productId: copied?.product_service_id ?? '',
+                                          projectId: copied?.project_id ?? '',
+                                        });
+                                      }}
+                                      options={[
+                                        { value: '', label: 'Não apontar a despesa' },
+                                        ...reversalCandidates(
+                                          { company_id: companyId, amount: item.amount, counterparty_name: item.counterparty_name, date: item.line_date },
+                                          transactions
+                                        ).map((t) => ({
+                                          value: t.id,
+                                          label: `${formatDateBR(t.payment_date ?? t.due_date)} · ${formatCurrencyBRL(t.amount)} · ${t.description}`,
+                                        })),
+                                      ]}
+                                    />
+                                  </div>
+                                )}
+                                {!isPersonalView(companies) && !editor.reversal && (
                                 <div className="space-y-1 sm:col-span-2">
                                   <Label htmlFor={`nature-${item.id}`}>Entre empresa e sócios (opcional)</Label>
                                   <NativeSelect
@@ -912,10 +968,11 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                   <NativeSelect
                                     value={editor.categoryId}
                                     onChange={(e) => setEditor({ ...editor, nature: '', categoryId: e.target.value })}
-                                    placeholder="Sem categoria"
-                                    options={leafCategories
-                                      .filter((c) => (item.amount > 0 ? c.direction !== 'outflow' : c.direction !== 'inflow'))
-                                      .map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))}
+                                    placeholder={editor.reversal ? 'Escolha a categoria da despesa' : 'Sem categoria'}
+                                    options={(editor.reversal
+                                      ? reversalCategories(categories, companyId, editor.categoryId || null)
+                                      : leafCategories.filter((c) => (item.amount > 0 ? c.direction !== 'outflow' : c.direction !== 'inflow'))
+                                    ).map((c) => ({ value: c.id, label: `${c.code} ${c.name}` }))}
                                   />
                                 </div>
                                 <div className="space-y-1">
@@ -925,7 +982,8 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                     onChange={(e) => setEditor({ ...editor, productId: e.target.value })}
                                     placeholder="Nenhum"
                                     options={productsServices
-                                      .filter((p) => p.is_active && (p.company_id === ownerCompanyId || p.company_id === null))
+                                      // o produto copiado da despesa aparece mesmo desativado
+                                      .filter((p) => (p.is_active || p.id === editor.productId) && (p.company_id === ownerCompanyId || p.company_id === null))
                                       .map((p) => ({ value: p.id, label: p.name }))}
                                   />
                                 </div>
@@ -936,7 +994,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                     onChange={(e) => setEditor({ ...editor, projectId: e.target.value })}
                                     placeholder="Nenhum"
                                     options={projects
-                                      .filter((p) => p.company_id === ownerCompanyId && p.status !== 'canceled')
+                                      .filter((p) => p.company_id === ownerCompanyId && (p.status !== 'canceled' || p.id === editor.projectId))
                                       .map((p) => ({ value: p.id, label: p.name }))}
                                   />
                                 </div>
@@ -949,11 +1007,15 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 <input
                                   type="checkbox"
                                   checked={editor.saveRule}
-                                  disabled={editor.kind === 'create' && !editor.categoryId}
+                                  disabled={editor.kind === 'create' && (!editor.categoryId || editor.reversal)}
                                   onChange={(e) => setEditor({ ...editor, saveRule: e.target.checked })}
                                 />
                                 Salvar como regra para as próximas importações desta conta
-                                {editor.kind === 'create' && !editor.categoryId && <span className="text-[11px] text-[#72787D]">(escolha a categoria)</span>}
+                                {editor.kind === 'create' && editor.reversal ? (
+                                  <span className="text-[11px] text-[#72787D]">(estorno não vira regra)</span>
+                                ) : (
+                                  editor.kind === 'create' && !editor.categoryId && <span className="text-[11px] text-[#72787D]">(escolha a categoria)</span>
+                                )}
                               </label>
                               {editor.saveRule && (
                                 <div className="space-y-1">
@@ -1012,7 +1074,9 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                 ? 'Dar baixa na parcela'
                                 : editor.kind === 'transfer'
                                   ? 'Registrar transferência'
-                                  : `Lançar como ${item.amount > 0 ? 'receita' : 'despesa'} paga`}
+                                  : editor.kind === 'create' && editor.reversal
+                                    ? 'Lançar como estorno'
+                                    : `Lançar como ${item.amount > 0 ? 'receita' : 'despesa'} paga`}
                             </Button>
                           </div>
                         </div>

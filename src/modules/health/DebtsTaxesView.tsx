@@ -55,7 +55,7 @@ import type {
   Transaction,
 } from '../core/types';
 import { isPersonalView } from '../core/workspaceSpace';
-import { calculateAmortizationSchedule, roundCurrency } from './healthEngine';
+import { calculateAmortizationSchedule, revenueTaxBase, roundCurrency } from './healthEngine';
 
 interface DebtsTaxesViewProps {
   session: AuthSessionState;
@@ -275,18 +275,7 @@ export const DebtsTaxesView: React.FC<DebtsTaxesViewProps> = ({
 
   const estimateTaxFromRevenue = (compId: string, monthKey: string, rateVal: number) => {
     const range = getMonthRangeISO(monthKey);
-    const rev = transactions
-      .filter(
-        (tx) =>
-          tx.company_id === compId &&
-          tx.status !== 'canceled' &&
-          tx.transaction_type === 'income' &&
-          tx.competence_date >= range.start &&
-          tx.competence_date <= range.end
-      )
-      .reduce((sum, tx) => sum + tx.amount, 0);
-
-    const roundedBase = roundCurrency(rev);
+    const roundedBase = revenueTaxBase(transactions, compId, range.start, range.end);
     const estimated = roundCurrency(roundedBase * (Math.max(0, rateVal) / 100));
     setTaxRevenueBase(String(roundedBase));
     setTaxAmount(String(estimated));

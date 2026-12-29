@@ -221,6 +221,10 @@ export interface Transaction {
   cross_kind?: CrossKind | null;
   /** Ponta do lado cujo banco não se moveu: nunca aparece no extrato dele. */
   off_statement?: boolean;
+  /** Entrada que devolve uma despesa (spec 014): abate a categoria, não soma na receita. */
+  is_reversal?: boolean;
+  /** A despesa devolvida, quando o titular a aponta. */
+  reversal_of_id?: string | null;
 }
 
 export interface AccountBalanceSummary {

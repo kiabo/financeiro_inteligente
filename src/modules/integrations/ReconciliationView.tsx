@@ -52,7 +52,7 @@ import {
   natureCategoryId,
   STATEMENT_NATURES,
   type StatementDecision,
-  type StatementNature,
+  type StatementNature, paymentSourceOf,
 } from './reconciliationPlan';
 import { balanceDifference, normalizeStatementText } from './statementLines';
 import { CREATED_BY_RULE, type StatementRule } from './statementRules';
@@ -250,7 +250,10 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
       fetchStatementRules(),
     ]);
     const refundable = await fetchRefundableCharges(
-      lines.flatMap((l) => (l.resolution === 'pending' && l.operation_type === 'refund' && l.payment_ref ? [l.payment_ref] : []))
+      lines.flatMap((l) => {
+        const source = paymentSourceOf(l.line_key);
+        return l.resolution === 'pending' && l.operation_type === 'refund' && l.payment_ref && source ? [{ source, ref: l.payment_ref }] : [];
+      })
     );
     if (shownAccount.current !== id) return; // resposta de uma conta que já saiu da tela
     setCharges(refundable);
@@ -555,9 +558,10 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                 // Quando a soma fecha o valor, ela vale mais que um par só aproximado
                 const tx = !sum.length && match?.transactionId ? txById.get(match.transactionId) : undefined;
                 const isBusy = busy || busyItem === item.id;
+                const source = paymentSourceOf(item.line_key);
                 const charge =
-                  item.resolution === 'pending' && item.operation_type === 'refund' && item.amount < 0 && !tx && !sum.length && item.payment_ref
-                    ? charges.get(item.payment_ref)
+                  item.resolution === 'pending' && item.operation_type === 'refund' && item.amount < 0 && !tx && !sum.length && item.payment_ref && source
+                    ? charges.get(`${source}:${item.payment_ref}`)
                     : undefined;
                 const type = (item.operation_type as OperationType | null) ?? suggestOperationType(item.description, item.amount);
                 return (
@@ -634,6 +638,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
                                   void run(item.id, () =>
                                     resolve(item, {
                                       kind: 'refund',
+                                      source: source!,
                                       paymentRef: item.payment_ref!,
                                       description: charge.description,
                                       counterparty: charge.counterparty_name,

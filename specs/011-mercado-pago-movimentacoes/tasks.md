@@ -46,7 +46,7 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 - [ ] T10 — "Importar movimentações" na conexão Mercado Pago; texto, aviso de arquivo e totais por mês na janela.
   **Pronto quando:** `npm run build` passa. (CA1, CA12)
 
-- [ ] T11 — Estorno de venda conhecida pela `line_key`; testes **antes**.
+- [x] T11 — Estorno de venda conhecida pela `line_key`; testes **antes**.
   **Pronto quando:** o estorno do Mercado Pago oferece a venda certa e o do Asaas continua igual. (CA3, CA5)
 
 - [ ] T12 — `docs/architecture.md` e `specs/README.md`.

@@ -12,7 +12,7 @@ import { buildAnonymizedCfoContext } from '../../ai-cfo/aiContextBuilder';
 import { computeDreReport } from '../../health/healthEngine';
 import { OPERATION_TYPES, suggestOperationType } from '../operationTypes';
 import { matchStatementLines, parseOFX, suggestSumMatches } from '../reconciliationEngine';
-import { buildStatementActions, installmentSurcharge, natureCategoryId, STATEMENT_NATURES, type StatementActions } from '../reconciliationPlan';
+import { buildStatementActions, installmentSurcharge, natureCategoryId, STATEMENT_NATURES, type StatementActions, paymentSourceOf } from '../reconciliationPlan';
 import { balanceDifference, selectNewLines, splitByStartDate } from '../statementLines';
 import { CREATED_BY_RULE, planLineRules, planRuleActions, ruleCandidates, type StatementRule } from '../statementRules';
 
@@ -409,6 +409,17 @@ export async function runExtratoTests(): Promise<TestResult[]> {
       refused = true;
     }
     expect(refused, true, 'entrada não é estorno:');
+  });
+
+  check('estorno de venda do Mercado Pago usa a origem da linha; a do Asaas continua igual (spec 011)', () => {
+    expect([paymentSourceOf('mercadopago:123:refund:9'), paymentSourceOf('asaas:ftn_1'), paymentSourceOf('sicoob:x'), paymentSourceOf(null)], ['mercadopago', 'asaas', null, null]);
+    const out = buildStatementActions({
+      line: line(-40, '2026-12-10', 'Estorno: Venda'), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES,
+      decision: { kind: 'refund', source: 'mercadopago', paymentRef: '123', description: 'Venda', counterparty: null, productId: null, projectId: null },
+    });
+    if (out.resolution !== 'apply') throw new Error('deveria aplicar');
+    const [row] = out.create;
+    expect([row?.description, row?.external_source, row?.external_ref, row?.external_role], ['Estorno Mercado Pago: Venda', 'mercadopago', '123', 'refund']);
   });
 
   check('nomes e documentos que vêm no extrato não entram no contexto de IA (CA11)', () => {

@@ -16,6 +16,16 @@ export interface StatementLineData {
   counterparty?: string | null;
 }
 
+/** Provedores cujas linhas de extrato apontam para uma cobrança lançada */
+export type PaymentSource = 'asaas' | 'mercadopago';
+const PAYMENT_SOURCE_NAMES: Record<PaymentSource, string> = { asaas: 'Asaas', mercadopago: 'Mercado Pago' };
+
+/** A origem vem do começo da chave da linha (`asaas:…`, `mercadopago:…`). */
+export function paymentSourceOf(lineKey: string | null | undefined): PaymentSource | null {
+  const prefix = (lineKey ?? '').split(':')[0];
+  return prefix === 'asaas' || prefix === 'mercadopago' ? prefix : null;
+}
+
 export type StatementDecision =
   | { kind: 'link'; transaction: Transaction; mode: 'confirm' | 'adjust_amount' | 'record_fee'; feeCategoryId: string | null }
   /** `otherAccountId`: a despesa é de outra empresa; é a conta dela que recebe o dinheiro e paga. */
@@ -26,8 +36,8 @@ export type StatementDecision =
   | { kind: 'cross'; crossKind: CrossKind; nature?: CrossNature; categoryId?: string; otherAccountId: string; description: string }
   /** Pagamento (ou desconto da garantia) de uma fatura ainda não lançada, dividida em categorias. */
   | { kind: 'card_bill'; cardAccountId: string; competenceDate: string; parts: Array<{ categoryId: string | null; amount: number }> }
-  /** Spec 009: estorno de uma cobrança conhecida; grava a chave dela para o webhook não repetir. */
-  | { kind: 'refund'; paymentRef: string; description: string; counterparty: string | null; productId: string | null; projectId: string | null }
+  /** Spec 009: estorno de uma cobrança conhecida; grava a chave dela para o webhook não repetir (`source`: Asaas, se omitido). */
+  | { kind: 'refund'; source?: PaymentSource; paymentRef: string; description: string; counterparty: string | null; productId: string | null; projectId: string | null }
   | { kind: 'ignore' };
 
 export interface NewTransaction {
@@ -46,7 +56,7 @@ export interface NewTransaction {
   due_date: string;
   payment_date: string;
   notes: string | null;
-  external_source?: 'asaas';
+  external_source?: PaymentSource;
   external_ref?: string;
   external_role?: 'refund';
 }
@@ -267,9 +277,9 @@ export function buildStatementActions(input: {
           product_service_id: decision.productId,
           project_id: decision.projectId,
           transaction_type: 'expense',
-          description: describe(`Estorno Asaas: ${decision.description}`),
+          description: describe(`Estorno ${PAYMENT_SOURCE_NAMES[decision.source ?? 'asaas']}: ${decision.description}`),
           counterparty_name: decision.counterparty,
-          external_source: 'asaas',
+          external_source: decision.source ?? 'asaas',
           external_ref: decision.paymentRef,
           external_role: 'refund',
         },

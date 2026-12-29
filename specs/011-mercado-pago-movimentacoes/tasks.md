@@ -22,7 +22,7 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 - [x] T03 — Programa temporário (não commitado) que usa a chave já guardada da conexão da empresa: lê e **anota** a configuração de relatório, cria ou só acrescenta colunas e `compensate_detail`, pede os relatórios, consulta um recebimento e uma compra, e mostra só estrutura (cabeçalhos, contagens, somas por tipo e sinal, formatos).
   **Pronto quando:** contra respostas fictícias, o programa roda até o fim sem mostrar chave, nomes nem documentos, e não chama agendamento. (CA8, CA9)
 
-- [ ] T04 — **(com o seu ok)** Rodar o programa com a conta real, onde a chave de cifragem existe, e conferir P1, P2 e P4 a P8 do plano (inclui um mês anterior à configuração e o mesmo período duas vezes).
+- [x] T04 — **(com o seu ok)** Rodar o programa com a conta real, onde a chave de cifragem existe, e conferir P1, P2 e P4 a P8 do plano (inclui um mês anterior à configuração e o mesmo período duas vezes).
   **Pronto quando:** cada ponto tem resultado registrado no plano; a configuração anterior está anotada. (CA1, CA2, CA3, CA6)
 
 - [ ] T05 — **(usuário)** Comparar um mês do relatório (quantidade, soma das entradas e das saídas) com o extrato do aplicativo do Mercado Pago (P3).
@@ -75,3 +75,4 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 - **T01–T02 (2026-12-28):** correção do aviso automático em produção (PRs #47 e #48).
 - **T03 (2026-12-28):** programa do portão escrito fora do repositório e conferido com respostas fictícias.
 - **T04 (2026-12-28, em andamento):** a conta não tinha configuração nem relatório; a configuração foi criada sem agendamento (`scheduled: false`). O nome do arquivo não vem da lista de relatórios: vem de `GET …/release_report/task/{id}` (ou `…/search`). Situações vistas e não documentadas: `taken` e `data-ready`. Os primeiros pedidos ficaram mais de uma hora sem arquivo. A conta não tem movimento em novembro nem dezembro; o portão usa maio–junho, maio e outubro.
+- **T04 (2026-12-29):** concluída; resultado em "Resultado do portão" no plano. T05 aguarda o usuário (o agente já comparou pelo painel). Antes da T06, decidir a fonte (relatório ou consulta de pagamentos) e ajustar o plano (demora, `search`, pares de bloqueio).

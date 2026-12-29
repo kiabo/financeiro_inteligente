@@ -45,6 +45,30 @@ documentos ou chave. Roda onde a chave de cifragem estiver disponível (máquina
 
 O resultado é registrado neste plano antes de continuar.
 
+### Resultado do portão (2026-12-29)
+Conta real da empresa, sem valores nem nomes aqui. **O relatório de liberações passou.**
+
+| # | Resultado |
+|---|---|
+| P1 | Ok. Compras com saldo, assinaturas, Pix enviado e Pix pago por QR aparecem |
+| P2 | Ok. Períodos anteriores à configuração vieram completos |
+| P3 | Quantidade, entradas e saídas de maio–junho, julho e outubro iguais às do extrato no painel (comparado pelo agente; falta o usuário confirmar) |
+| P4 | Ok. Saldo anterior + valor = `BALANCE_AMOUNT` em todas as linhas |
+| P5 | Ok. Todas as linhas de maio aparecem iguais no período maio–junho |
+| P6 | Ok. `SOURCE_ID` de recebimento é o id do pagamento |
+| P7 | Compra traz descrição, sem nome de quem recebeu (só id e documento, que não serão guardados). `payout` não existe em `/v1/payments` (404) |
+| P8 | Separador `;`, decimal com ponto, datas ISO com `-03:00`; a ordem das colunas não é a pedida |
+
+O que difere do previsto:
+- **Demora:** o primeiro relatório levou cerca de 1h25; o de julho, pedido depois, menos de 20 minutos. Os 30 minutos para dar o pedido como falho são pouco.
+- **Andamento:** `pending` → `taken` → `data-ready` → pronto. O nome do arquivo vem de `GET …/release_report/search`; `…/list` devolveu lista vazia.
+- **Período sem movimento** também gera arquivo (só saldo inicial e total).
+- **Bloqueios:** cada saída vem com um par `reserve_for_*` que se anula, mesmo com `compensate_detail`. Os pares anulados não podem ir para a fila.
+- **Pix pago por QR** vem como `payout`, sem nome.
+- **Configuração:** não havia nenhuma; foi criada sem agendamento (`scheduled: false`).
+
+Alternativa medida: `GET /v1/payments/search` responde em segundos e trouxe compras e Pix enviado, mas **faltou o Pix pago por QR** (19 de 20 movimentos).
+
 ## Arquivos afetados
 
 ### Aviso automático (etapa 1)

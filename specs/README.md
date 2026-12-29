@@ -19,6 +19,7 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 | 012 | [Contas pessoais separadas das empresas](012-contas-pessoais/spec.md) | concluído | concluído | concluído |
 | 013 | [Categoria de refeições e tela de categorias das empresas](013-categorias-empresas/spec.md) | concluído | concluído | concluído |
 | 014 | [Estorno na categoria da despesa original](014-estorno-categoria-despesa/spec.md) | rascunho | — | — |
+| 015 | [Dinheiro transferido não vira receita; desfazer reconhece o que a importação criou](015-transferencia-e-desfazer/spec.md) | aprovado | aprovado | em-andamento |
 
 Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 banco por API (Sicoob; o C6 depois), 011 Mercado Pago).
 

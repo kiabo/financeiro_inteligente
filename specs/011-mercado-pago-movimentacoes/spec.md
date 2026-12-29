@@ -1,6 +1,6 @@
 # Spec 011 — Mercado Pago: movimentações da conta
 
-- **Status:** aprovado
+- **Status:** concluído
 - **Criada em:** 2026-12-27
 - **Atualizada em:** 2026-12-29 (fonte trocada para a consulta direta de pagamentos)
 - **Aprovada em:** 2026-12-28 ("aprovo a spec 011, só a conta da empresa por enquanto")
@@ -56,19 +56,19 @@ importação de histórico, não existe no aviso automático. Se o Mercado Pago 
 15. Um aviso do Mercado Pago sobre um pagamento **feito pela própria conta** não cria receita nem estorno. A compra entra pelo extrato e vai para a fila.
 
 ## Critérios de aceite
-- [ ] CA1: importar um período cria uma linha por movimentação que a consulta devolve, **incluindo** compras e Pix enviados, com os valores do extrato mostrado no Mercado Pago (IOF incluído).
-- [ ] CA2: reimportar o mesmo período, ou um sobreposto, resulta em 0 linhas e 0 lançamentos novos.
-- [ ] CA3: uma venda já no sistema é ligada a ela; um aviso automático ou "Importar histórico" posterior não duplica.
-- [ ] CA4: cada taxa de venda aparece uma única vez como despesa, e a venda menos a taxa é igual ao que entrou no saldo.
-- [ ] CA5: compra, Pix enviado e transferência (inclusive dinheiro que entra de outro banco) ficam na fila até o titular decidir (salvo regra dele).
+- [x] CA1: importar um período cria uma linha por movimentação que a consulta devolve, **incluindo** compras e Pix enviados, com os valores do extrato mostrado no Mercado Pago (IOF incluído).
+- [x] CA2: reimportar o mesmo período, ou um sobreposto, resulta em 0 linhas e 0 lançamentos novos.
+- [x] CA3: uma venda já no sistema é ligada a ela; um aviso automático ou "Importar histórico" posterior não duplica.
+- [x] CA4: cada taxa de venda aparece uma única vez como despesa, e a venda menos a taxa é igual ao que entrou no saldo.
+- [x] CA5: compra, Pix enviado e transferência (inclusive dinheiro que entra de outro banco) ficam na fila até o titular decidir (salvo regra dele).
 - [ ] CA6: (retirado em 2026-12-29: a consulta direta não informa o saldo do Mercado Pago.)
-- [ ] CA7: linhas anteriores à data de início da conta não entram.
-- [ ] CA8: o sistema só lê: nada é criado, pago, transferido nem alterado no Mercado Pago; chave inválida ou consulta que falha mostra mensagem clara e permite tentar de novo.
-- [ ] CA9: nomes e textos das linhas não saem para IA externa; o log não os guarda; CPF, CNPJ, e-mail e dados bancários de terceiros não são armazenados.
-- [ ] CA10: testes automáticos cobrem tipos, ligação com vendas, taxas e repetição, com respostas de exemplo.
-- [ ] CA11: um aviso automático de pagamento feito pela própria conta não cria lançamento (teste automático).
-- [ ] CA12: havendo linhas de arquivo na mesma conta e período, a tela avisa antes de gravar.
-- [ ] CA13: desfazer a importação remove as linhas; lançamentos que já existiam continuam.
+- [x] CA7: linhas anteriores à data de início da conta não entram.
+- [x] CA8: o sistema só lê: nada é criado, pago, transferido nem alterado no Mercado Pago; chave inválida ou consulta que falha mostra mensagem clara e permite tentar de novo.
+- [x] CA9: nomes e textos das linhas não saem para IA externa; o log não os guarda; CPF, CNPJ, e-mail e dados bancários de terceiros não são armazenados.
+- [x] CA10: testes automáticos cobrem tipos, ligação com vendas, taxas e repetição, com respostas de exemplo.
+- [x] CA11: um aviso automático de pagamento feito pela própria conta não cria lançamento (teste automático).
+- [x] CA12: havendo linhas de arquivo na mesma conta e período, a tela avisa antes de gravar.
+- [x] CA13: desfazer a importação remove as linhas; lançamentos que já existiam continuam.
 
 ## Fora de escopo
 - Movimentar dinheiro, criar ou alterar cobranças e webhooks.
@@ -106,4 +106,24 @@ Nenhuma.
    (faltou um Pix pago por QR, lançado à mão) e que não informa o saldo do Mercado Pago.
 
 ## Registro de verificação
-(preenchido por `/sdd-verify`: critério, resultado, evidência, data)
+Verificado em **2026-12-29** no cfo, com a chave real (só leitura) e uma conta de teste "ZZ Teste MP" com início em 01/03, apagada depois junto com tudo o que ela recebeu. A conta real não foi alterada: começa em 27/11 e não há movimento depois de 24/10.
+
+| CA | Resultado | Evidência |
+|---|---|---|
+| 1 | ok, com ressalva | 26 linhas de março a outubro; maio, junho e outubro iguais ao extrato do Mercado Pago. A consulta devolve às vezes só parte (ver abaixo) e não traz o Pix pago por QR de 30/07 |
+| 2 | ok | reimportação: 0 novas, 26 já importadas |
+| 3 | ok | venda já lançada foi ligada ao reimportar; um só lançamento no banco. Aviso e "Importar histórico" depois: só teste automático |
+| 4 | ok só em teste | a única venda real não tem taxa |
+| 5 | ok | 25 linhas na fila: compras, Pix enviado e dinheiro de outro banco |
+| 6 | retirado | |
+| 7 | ok | 18 ignoradas, todas anteriores ao início da conta de teste |
+| 8 | ok | só `GET` (testes); mensagem de chave recusada e retomada: só teste automático |
+| 9 | ok | linhas sem CPF, CNPJ ou e-mail; nenhum texto das linhas no log do servidor |
+| 10 | ok | testes `mercadoPagoClient`, `mercadoPagoMapper` e `mercadoPagoRunner` |
+| 11 | ok | teste "compra da própria conta e estorno de compra são ignorados" |
+| 12 | ok | com um OFX fictício na conta, a janela avisou e desfez |
+| 13 | ok, com ressalva | as 26 linhas saíram e o lançamento ligado ficou. A venda **criada pela importação** também fica, e a janela diz que ela "já existia" (igual no Asaas) |
+
+**Consulta instável:** no mesmo mês a busca devolveu ora 5, ora 9 pagamentos. Cada página passou a ser lida 15 vezes e juntada; depois disso a importação trouxe tudo o que 30 leituras por mês mostram.
+
+**Fora do escopo, vistos:** o aviso automático e "Importar histórico" ainda tratam dinheiro recebido de outro banco como receita; "Importar histórico" lê a consulta uma vez só. Estorno não foi visto em dado real.

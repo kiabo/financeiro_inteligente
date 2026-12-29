@@ -1,6 +1,6 @@
 # Tasks 011 — Mercado Pago: movimentações da conta
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Plan:** `specs/011-mercado-pago-movimentacoes/plan.md` (aprovado em 2026-12-28)
 - **Branch:** `feat/011-mercado-pago-movimentacoes` (saindo da `dev`)
 - **Aprovado em:** 2026-12-28 ("aprovo as tarefas")
@@ -60,7 +60,7 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 - [x] T16 — Publicar: `tsc`, testes e build verdes, `dev` → `main`, deploy acompanhado.
   **Pronto quando:** o cfo mostra "Importar movimentações" na conexão Mercado Pago. (todos)
 
-- [ ] T17 — Verificação final no **cfo** contra todos os critérios.
+- [x] T17 — Verificação final no **cfo** contra todos os critérios.
   **Pronto quando:** o "Registro de verificação" da spec tem cada CA com resultado, evidência e data; spec, plan e tasks `concluído`. (CA1–CA13)
 
 ## Notas de execução

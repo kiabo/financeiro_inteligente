@@ -339,6 +339,33 @@ export class MercadoPagoClient extends ReadOnlyClient {
   }
 
   /**
+   * Extrato (spec 011): pagamentos atualizados entre `start` e `end` (inclusive), o que alcança o que foi
+   * criado, liberado ou estornado no intervalo. Traz recebimentos e pagamentos feitos pela conta.
+   */
+  searchUpdated(params: { start: string; end: string; offset: number; limit?: number }): Promise<MercadoPagoPage> {
+    return this.search(
+      {
+        sort: 'date_created',
+        criteria: 'asc',
+        range: 'date_last_updated',
+        begin_date: `${params.start}T00:00:00.000-03:00`,
+        end_date: `${params.end}T23:59:59.999-03:00`,
+      },
+      params.offset,
+      params.limit ?? MERCADOPAGO_PAGE_SIZE
+    );
+  }
+
+  /** Um pagamento, com os estornos dele. */
+  async getPayment(id: string): Promise<Record<string, unknown>> {
+    const body = await this.getJson(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(id)}`, {
+      Authorization: `Bearer ${this.accessToken}`,
+    });
+    if (!isObj(body) || body.id === undefined) throw new ProviderRequestError('Resposta inesperada do Mercado Pago.', true);
+    return body;
+  }
+
+  /**
    * Id da conta dona do token (o `collector_id` dos pagamentos que ela RECEBE). A busca do Mercado Pago devolve
    * também pagamentos em que a conta é a pagadora; só os que têm este id como recebedor são receitas.
    * Primeiro `GET /users/me`; se falhar por outro motivo que não a chave, usa o sufixo numérico do token

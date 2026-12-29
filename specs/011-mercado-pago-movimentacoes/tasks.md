@@ -29,7 +29,7 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 
 ## Servidor (consulta direta; revisto em 2026-12-29)
 
-- [ ] T06 — `searchUpdated` e `getPayment` no `MercadoPagoClient`; testes **antes**.
+- [x] T06 — `searchUpdated` e `getPayment` no `MercadoPagoClient`; testes **antes**.
   **Pronto quando:** só há `GET` e chave recusada vira mensagem clara sem a chave. (CA8)
 
 - [ ] T07 — `mercadopago/mapper.ts`; testes **antes** para a tabela "Como cada pagamento é tratado".

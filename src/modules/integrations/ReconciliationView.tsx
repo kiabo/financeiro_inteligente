@@ -464,7 +464,7 @@ export const ReconciliationView: React.FC<ReconciliationViewProps> = ({
         eyebrow="Conciliação Bancária"
         title="Conciliação Bancária Inteligente"
         glossaryKey="conciliacao_bancaria"
-        description="Importe o extrato (OFX, CSV ou PDF; no Asaas, use Importar movimentações em Integrações) e diga o que é cada linha: um lançamento que já existe, um novo, ou uma transferência entre as suas contas."
+        description="Importe o extrato (OFX, CSV ou PDF; no Asaas, Mercado Pago e Sicoob, use Importar movimentações em Integrações) e diga o que é cada linha: um lançamento que já existe, um novo, ou uma transferência entre as suas contas."
       />
 
       <SandboxGate isSandbox={!isSupabaseConfigured}>

@@ -1,6 +1,6 @@
 # Plan 011 — Mercado Pago: movimentações da conta
 
-- **Status:** aprovado
+- **Status:** concluído
 - **Spec:** `specs/011-mercado-pago-movimentacoes/spec.md` (aprovada em 2026-12-28)
 - **Criado em:** 2026-12-28
 - **Aprovado em:** 2026-12-28

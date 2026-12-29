@@ -2346,6 +2346,10 @@ export async function deleteTransaction(
   if (!isSupabaseConfigured) {
     const store = loadSandboxStore(tenantId, userEmail);
     store.transactions = removeWithSiblings(store.transactions, (t) => t.id === transactionId);
+    // O estorno fica, sem o vínculo (no banco, ON DELETE SET NULL)
+    store.transactions.forEach((t) => {
+      if (t.reversal_of_id === transactionId) t.reversal_of_id = null;
+    });
     appendSandboxAudit(store, tenantId, 'entity.deleted', 'transaction', transactionId, null, {});
     saveSandboxStore(store);
     return;

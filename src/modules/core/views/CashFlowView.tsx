@@ -1003,6 +1003,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
         session={session}
         transaction={editingTx}
         categories={categories}
+        transactions={transactions}
         onClose={() => setEditingTx(null)}
         onSaved={onRefresh}
       />

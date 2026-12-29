@@ -24,13 +24,14 @@ export function resultEntry(
   return isReversal(tx) ? { type: 'expense', amount: -tx.amount } : { type: tx.transaction_type, amount: tx.amount };
 }
 
-/** Categorias oferecidas a um estorno. `keepId`: a que já está gravada ou a da despesa escolhida. */
+/** Categorias oferecidas a um estorno. `keepId`: a gravada ou a da despesa escolhida, mesmo desativada. */
 export function reversalCategories(categories: readonly Category[], companyId: string, keepId?: string | null): Category[] {
   return categories.filter(
     (c) =>
       c.company_id === companyId &&
       c.parent_id !== null &&
-      (c.id === keepId || (c.is_active && EXPENSE_GROUPS.has(c.group_type)))
+      EXPENSE_GROUPS.has(c.group_type) &&
+      (c.is_active || c.id === keepId)
   );
 }
 
@@ -92,9 +93,13 @@ export function validateReversal(
   return null;
 }
 
-/** O que o estorno copia da despesa escolhida. A cópia vale no momento da escolha. */
-export const inheritFrom = (original: Transaction) => ({
-  category_id: original.category_id,
+/**
+ * O que o estorno copia da despesa escolhida; a cópia vale no momento da escolha.
+ * Categoria que não é de despesa (movimentação financeira) não é copiada: o titular escolhe.
+ */
+export const inheritFrom = (original: Transaction, categories: readonly Category[]) => ({
+  category_id:
+    categories.find((c) => c.id === original.category_id && EXPENSE_GROUPS.has(c.group_type))?.id ?? null,
   product_service_id: original.product_service_id,
   project_id: original.project_id,
 });

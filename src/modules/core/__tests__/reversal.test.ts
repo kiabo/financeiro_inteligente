@@ -106,8 +106,10 @@ export function runReversalTests() {
     }],
 
     ['escolher a despesa copia categoria, produto e projeto (CA7)', () => {
-      const copied = inheritFrom(tx('d', { product_service_id: 'p', project_id: 'j' }));
+      const categories = [category('viagens', 'variable_expense'), category('aplicacao', 'financial_movement')];
+      const copied = inheritFrom(tx('d', { product_service_id: 'p', project_id: 'j' }), categories);
       assertEqual(`${copied.category_id},${copied.product_service_id},${copied.project_id}`, 'viagens,p,j', 'cópia');
+      assertEqual(inheritFrom(tx('d', { category_id: 'aplicacao' }), categories).category_id, null, 'movimentação não é copiada');
     }],
 
     ['estornos não passam do valor da despesa; cancelados e o próprio não contam (CA8)', () => {

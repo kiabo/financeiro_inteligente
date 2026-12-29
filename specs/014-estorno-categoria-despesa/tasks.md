@@ -18,7 +18,7 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
   projeto e base de imposto. **Pronto quando:** testes de compra + estorno = 0 (caixa e competência), Receita Bruta,
   cartões, saldo igual e entrada comum inalterada passam, e cada teste de `'income'` em `src/` e `server/` foi
   conferido. (CA2, CA3, CA4, CA9, CA10, CA11)
-- [ ] T04 — **Editar lançamento**: opção "É estorno de uma despesa", categorias de despesa e despesa original;
+- [x] T04 — **Editar lançamento**: opção "É estorno de uma despesa", categorias de despesa e despesa original;
   `transactionEdit.ts` e exclusão no modo demonstração. **Pronto quando:** salvar e desmarcar funcionam, salvar sem
   categoria é recusado e uma entrada comum continua como hoje. (CA1, CA7, CA8, CA9)
 - [ ] T05 — **Conciliação**: a mesma opção ao criar a partir de linha de entrada (`reconciliationPlan.ts`,

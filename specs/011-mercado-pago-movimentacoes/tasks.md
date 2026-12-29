@@ -49,12 +49,12 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 - [x] T11 — Estorno de venda conhecida pela `line_key`; testes **antes**.
   **Pronto quando:** o estorno do Mercado Pago oferece a venda certa e o do Asaas continua igual. (CA3, CA5)
 
-- [ ] T12 — `docs/architecture.md` e `specs/README.md`.
+- [x] T12 — `docs/architecture.md` e `specs/README.md`.
   **Pronto quando:** descrevem o que foi construído. (—)
 
 ## Publicação e verificação
 
-- [ ] T13 — Conferência só de leitura, com dados reais: rodar o mapeamento sobre a consulta e comparar os totais por mês com o extrato do painel.
+- [x] T13 — Conferência só de leitura, com dados reais: rodar o mapeamento sobre a consulta e comparar os totais por mês com o extrato do painel.
   **Pronto quando:** maio, junho e outubro batem em quantidade, entradas e saídas. (CA1)
 
 - [ ] T16 — Publicar: `tsc`, testes e build verdes, `dev` → `main`, deploy acompanhado.

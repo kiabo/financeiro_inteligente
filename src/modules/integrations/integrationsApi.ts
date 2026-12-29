@@ -13,7 +13,7 @@ import {
   type ParsedStatement,
   type StatementLine,
 } from './reconciliationEngine';
-import type { StatementActions } from './reconciliationPlan';
+import type { StatementActions, PaymentSource } from './reconciliationPlan';
 import { normalizeStatementText, selectNewLines, splitByStartDate } from './statementLines';
 import { planLineRules, ruleCandidates, type NewStatementRule, type StatementRule } from './statementRules';
 import type {
@@ -483,29 +483,33 @@ export interface ChargeIncome {
 }
 
 /**
- * Spec 009: receitas das cobranças do Asaas que ainda não têm estorno lançado, pela chave do pagamento.
- * Usado para deixar o estorno do extrato pronto para confirmar.
+ * Specs 009 e 011: receitas que ainda não têm estorno lançado, pela chave do pagamento no provedor.
+ * Usado para deixar o estorno do extrato pronto para confirmar. A chave do resultado é `origem:pagamento`.
  */
-export async function fetchRefundableCharges(paymentRefs: readonly string[]): Promise<Map<string, ChargeIncome>> {
+export async function fetchRefundableCharges(
+  payments: ReadonlyArray<{ source: PaymentSource; ref: string }>
+): Promise<Map<string, ChargeIncome>> {
   const out = new Map<string, ChargeIncome>();
-  const refs = [...new Set(paymentRefs)];
-  if (refs.length === 0) return out;
+  if (payments.length === 0) return out;
   const sb = requireSupabase();
   const refunded = new Set<string>();
-  for (let i = 0; i < refs.length; i += 100) {
-    const { data, error } = await sb
-      .from('transactions')
-      .select('external_ref, external_role, description, counterparty_name, product_service_id, project_id')
-      .eq('external_source', 'asaas')
-      .in('external_ref', refs.slice(i, i + 100))
-      .in('external_role', ['income', 'refund']);
-    if (error) throw new Error(error.message);
-    for (const row of (data ?? []) as Array<ChargeIncome & { external_ref: string; external_role: string }>) {
-      if (row.external_role === 'refund') refunded.add(row.external_ref);
-      else out.set(row.external_ref, row);
+  for (const source of new Set(payments.map((p) => p.source))) {
+    const refs = [...new Set(payments.filter((p) => p.source === source).map((p) => p.ref))];
+    for (let i = 0; i < refs.length; i += 100) {
+      const { data, error } = await sb
+        .from('transactions')
+        .select('external_ref, external_role, description, counterparty_name, product_service_id, project_id')
+        .eq('external_source', source)
+        .in('external_ref', refs.slice(i, i + 100))
+        .in('external_role', ['income', 'refund']);
+      if (error) throw new Error(error.message);
+      for (const row of (data ?? []) as Array<ChargeIncome & { external_ref: string; external_role: string }>) {
+        if (row.external_role === 'refund') refunded.add(`${source}:${row.external_ref}`);
+        else out.set(`${source}:${row.external_ref}`, row);
+      }
     }
   }
-  refunded.forEach((ref) => out.delete(ref));
+  refunded.forEach((key) => out.delete(key));
   return out;
 }
 

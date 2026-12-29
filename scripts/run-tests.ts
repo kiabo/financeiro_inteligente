@@ -60,6 +60,9 @@ import { runSicoobClientTests } from '../server/__tests__/sicoobClient.test.ts';
 import { runSicoobMapperTests } from '../server/__tests__/sicoobMapper.test.ts';
 
 import { runSicoobRunnerTests } from '../server/__tests__/sicoobRunner.test.ts';
+import { runMercadoPagoClientTests } from '../server/__tests__/mercadoPagoClient.test.ts';
+import { runMercadoPagoMapperTests } from '../server/__tests__/mercadoPagoMapper.test.ts';
+import { runMercadoPagoRunnerTests } from '../server/__tests__/mercadoPagoRunner.test.ts';
 
 import { runSicoobRoutesTests } from '../server/__tests__/sicoobRoutes.test.ts';
 
@@ -116,6 +119,9 @@ const suites: Array<[string, () => Result[] | Promise<Result[]>]> = [
   ['Sicoob · importação (spec 010)', runSicoobRunnerTests],
   ['Sicoob · cadastro e teste da conexão (spec 010)', runSicoobRoutesTests],
   ['Desfazer importação e telas do Sicoob (spec 010)', runImportUndoTests],
+  ['Mercado Pago · consultas do extrato (spec 011)', runMercadoPagoClientTests],
+  ['Mercado Pago · movimentações (spec 011)', runMercadoPagoMapperTests],
+  ['Mercado Pago · importação (spec 011)', runMercadoPagoRunnerTests],
 ];
 
 let failures = 0;

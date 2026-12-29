@@ -5,6 +5,7 @@ import { HistoryRunError } from './history/historyRunner.ts';
 import { createDefaultHistoryDeps, decryptConnectionApiKey } from './history/historyStores.ts';
 import { createStatementDeps } from './history/statementStore.ts';
 import { createSicoobDeps } from './sicoob/sicoobDeps.ts';
+import { createMercadoPagoStatementDeps } from './mercadopago/deps.ts';
 import {
   cancelHistoryImport,
   getHistoryImport,
@@ -18,7 +19,7 @@ import type { IntegrationConnectionRow } from './webhooks/webhookCore.ts';
 
 /**
  * Rotas autenticadas (JWT aal2) da importação por API: cobranças (spec 004) e, no Asaas, o extrato da conta
- * (spec 009, `kind: 'statement'` no início). O tenant vem sempre do JWT.
+ * (spec 009; Mercado Pago na 011: `kind: 'statement'` no início). O tenant vem sempre do JWT.
  */
 
 function buildServiceDeps(): HistoryServiceDeps {
@@ -27,6 +28,7 @@ function buildServiceDeps(): HistoryServiceDeps {
     ...base,
     statement: createStatementDeps(base),
     sicoob: createSicoobDeps(base),
+    mercadopago: createMercadoPagoStatementDeps(base),
     loadConnection: async (tenantId, connectionId) => {
       const { data, error } = await getSupabaseAdmin()
         .from('integration_connections')

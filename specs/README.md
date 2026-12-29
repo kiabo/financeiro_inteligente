@@ -23,7 +23,8 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 banco por API (Sicoob; o C6 depois), 011 Mercado Pago).
 
 ## Estado atual (2026-11-27) e próximos passos
-- **2026-12-28 (011):** spec aprovada, só com a conta Mercado Pago da empresa. Plano aprovado; tarefas aprovadas em 2026-12-28 (17). Antes da importação vêm a correção do aviso automático e o portão (relatório real, para conferir se as compras aparecem).
+- **2026-12-29 (011):** construída e em publicação. A fonte passou a ser a consulta direta de pagamentos (o relatório é completo, mas demora); falta a verificação no cfo.
+- **2026-12-28 (011):** spec aprovada, só com a conta Mercado Pago da empresa. Plano aprovado; tarefas aprovadas em 2026-12-28.
 - **2026-12-27 (010):** spec, plano e tarefas aprovados (só Sicoob). Construída na branch `feat/010-extrato-sicoob` (T01–T13); `0015` aplicada e publicada em `dev` e `main` (PRs #39 e #40); concluída em 2026-12-28, com CA1–CA9 verificados no cfo com a conta real. O C6 fica para depois.
 - **2026-12-27 (tarde):** correção fora de spec do botão "Testar" (não grava mais lançamento) em produção e conferida no cfo. 006 verificada: CA2, CA3, CA6 e CA7 ok; CA4 falhou e foi corrigido (T16, T17, aprovadas); faltam CA1, CA5 e CA8 (encerrada no mesmo dia: o usuário dispensou o teste do alerta, e o que faltava ficou aceito por teste automático). 005: concluída, em produção e verificada no cfo (migration `0014`). 010 (reescrita para API do Sicoob e do C6, porque não exportam OFX) e 011: specs em rascunho.
 - **2026-12-27:** 009 (extrato do Asaas) e 013 (categorias das empresas) concluídas e em produção (migrations `0012` e `0013`); a migration da 005 passa a `0014`.

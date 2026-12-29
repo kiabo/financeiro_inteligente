@@ -29,7 +29,7 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
 - [x] T07 — Restauração de backup preenche `is_reversal`, `off_statement` e `created_transaction_ids` ausentes; parágrafo
   em `docs/architecture.md`. **Pronto quando:** teste restaura um backup sem esses campos no SQL gerado, e
   `npx tsc --noEmit && npm test && npm run build` passam.
-- [ ] T08 — Aplicar a `0017` no Supabase pelo navegador (já autorizado), depois de T01. **Pronto quando:** as colunas
+- [x] T08 — Aplicar a `0017` no Supabase pelo navegador (já autorizado), depois de T01. **Pronto quando:** as colunas
   e as funções novas aparecem no banco.
 - [ ] T09 — PR para `dev` e promoção para `main`. **Pronto quando:** o deploy passa no healthcheck.
 - [ ] T10 — Verificação no cfo (`/sdd-verify 014`), com conta "ZZ Teste" para os casos que criam dados, apagada ao
@@ -41,3 +41,5 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
 - T03: os demais testes de `'income'` em `src/` e `server/` são saldo, caixa, exibição ou papel de importação, e não mudam
   (saldo das contas, caixa antes do projeto, risco de caixa em 45 dias, agenda, conciliação).
 - T03: a base de imposto virou a função `revenueTaxBase` (`healthEngine.ts`), para ter teste.
+- T08 (2026-12-29): `0017` aplicada no Supabase pelo SQL Editor (conteúdo conferido por hash) e verificada por consulta de
+  leitura: colunas, gatilho, restrição, função do extrato e permissão de `authenticated`.

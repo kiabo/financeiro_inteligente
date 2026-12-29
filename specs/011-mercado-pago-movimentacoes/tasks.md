@@ -65,7 +65,7 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 
 ## Notas de execução
 (decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)
-- **T17 (2026-12-29):** a consulta do Mercado Pago é instável: fevereiro veio com 5 ou 9 pagamentos (10 chamadas, o completo em 4); março a outubro, 26 em 10 de 10. Correção dentro do CA1: cada página é lida 6 vezes e juntada por id (`searchUpdated`). Não muda o escopo.
+- **T17 (2026-12-29):** a consulta do Mercado Pago é instável: fevereiro veio com 5 ou 9 pagamentos (10 chamadas, o completo em 4); março a outubro, 26 em 10 de 10. Correção dentro do CA1: cada página é lida várias vezes e juntada por id (`searchUpdated`). Com 6 leituras ainda faltaram 2 de 20 anteriores a março (janeiro: 9 ou 7); passou a 15. Não muda o escopo.
 - **T01–T02 (2026-12-28):** correção do aviso automático em produção (PRs #47 e #48).
 - **T03 (2026-12-28):** programa do portão escrito fora do repositório e conferido com respostas fictícias.
 - **T04 (2026-12-28, em andamento):** a conta não tinha configuração nem relatório; a configuração foi criada sem agendamento (`scheduled: false`). O nome do arquivo não vem da lista de relatórios: vem de `GET …/release_report/task/{id}` (ou `…/search`). Situações vistas e não documentadas: `taken` e `data-ready`. Os primeiros pedidos ficaram mais de uma hora sem arquivo. A conta não tem movimento em novembro nem dezembro; o portão usa maio–junho, maio e outubro.

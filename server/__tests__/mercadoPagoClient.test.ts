@@ -33,6 +33,20 @@ const cases: TestCase[] = [
     assertEqual(auth, `Bearer ${KEY}`, 'chave só no cabeçalho');
     assert(!url.toString().includes(KEY), 'chave fora do endereço');
   }],
+  ['a consulta que responde só com parte: as leituras são juntadas (011 CA1)', async () => {
+    const all = [{ id: 1, date_created: '2026-02-02' }, { id: 2, date_created: '2026-02-09' }, { id: 3, date_created: '2026-02-16' }];
+    let read = 0;
+    const { instance, calls } = client(() => {
+      const results = read++ === 3 ? all : [all[1]];
+      return { body: { results, paging: { total: results.length } } };
+    });
+    const page = await instance.searchUpdated({ start: '2026-02-01', end: '2026-02-28', offset: 0 });
+    assertEqual(page.items.map((i) => i.id).join(','), '1,2,3', 'todos, uma vez cada, em ordem de criação');
+    assertEqual(page.total, 3, 'o maior total visto');
+    assertEqual(page.advance, 3, 'avanço pela maior leitura, não pela soma');
+    assertEqual(calls.length, 6, 'leituras');
+    assert(calls.every((c) => c.method === 'GET'), 'só leitura');
+  }],
   ['detalhe do pagamento (para os estornos)', async () => {
     const { instance, calls } = client(() => ({ body: { id: 9, refunds: [] } }));
     assertEqual((await instance.getPayment('9')).id, 9, 'pagamento');

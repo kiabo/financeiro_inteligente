@@ -295,7 +295,7 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                   <p className="text-[11px] text-[#72787D]">
                     {statement ? 'Movimentações do período' : 'Cobranças criadas no período'}, no máximo 12 meses por importação.
                     {sicoob ? ' O banco guarda um histórico limitado; meses sem extrato aparecem como aviso.' : ''}
-                    {mercadoPagoStatement ? ' O Mercado Pago pode não informar algum movimento (já visto: Pix pago por QR code): compare o saldo com o do aplicativo e lance à mão o que faltar.' : ''}
+                    {mercadoPagoStatement ? ' O Mercado Pago pode não informar algum movimento (já visto: Pix pago por QR code): compare o saldo com o do aplicativo. Se faltar algo, importe o mesmo período de novo (não duplica) ou lance à mão.' : ''}
                   </p>
                 )}
               </div>

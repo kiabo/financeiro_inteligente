@@ -1,5 +1,5 @@
 import { assert, assertEqual, assertRejects, runCases, type TestCase, type TestCaseResult } from '../../scripts/testHarness.ts';
-import { MercadoPagoClient, ProviderAuthError } from '../integrations/history/providerClients.ts';
+import { MERCADOPAGO_SEARCH_READS, MercadoPagoClient, ProviderAuthError } from '../integrations/history/providerClients.ts';
 
 const KEY = 'APP_USR-123-456-abc-777';
 
@@ -44,7 +44,7 @@ const cases: TestCase[] = [
     assertEqual(page.items.map((i) => i.id).join(','), '1,2,3', 'todos, uma vez cada, em ordem de criação');
     assertEqual(page.total, 3, 'o maior total visto');
     assertEqual(page.advance, 3, 'avanço pela maior leitura, não pela soma');
-    assertEqual(calls.length, 6, 'leituras');
+    assertEqual(calls.length, MERCADOPAGO_SEARCH_READS, 'leituras');
     assert(calls.every((c) => c.method === 'GET'), 'só leitura');
   }],
   ['detalhe do pagamento (para os estornos)', async () => {

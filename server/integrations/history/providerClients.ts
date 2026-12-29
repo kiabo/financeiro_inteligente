@@ -290,7 +290,7 @@ export class AsaasClient extends ReadOnlyClient {
 /** Menor que qualquer teto citado na documentação (T01). */
 export const MERCADOPAGO_PAGE_SIZE = 50;
 /** Leituras de cada página do extrato: a consulta do Mercado Pago responde ora com tudo, ora com parte (spec 011) */
-export const MERCADOPAGO_SEARCH_READS = 6;
+export const MERCADOPAGO_SEARCH_READS = 15;
 
 export interface MercadoPagoPage {
   items: Array<Record<string, unknown>>;

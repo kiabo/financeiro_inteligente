@@ -14,12 +14,12 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 - [x] T01 — Teste **antes** em `module6Server.test.ts`; regra única "é recebimento desta conta" (usada em `adapters/mercadopago.ts` e `history/mappers.ts`); o aviso de pagamento feito pela própria conta sai como `ignored`, inclusive estorno.
   **Pronto quando:** compra e estorno de compra são ignorados, recebimento segue igual, e falha ao identificar a conta devolve erro (o Mercado Pago reenvia). (CA11)
 
-- [ ] T02 — Publicar a correção: `tsc`, testes e build verdes, `dev` → `main`, deploy acompanhado.
+- [x] T02 — Publicar a correção: `tsc`, testes e build verdes, `dev` → `main`, deploy acompanhado.
   **Pronto quando:** o cfo responde com a versão nova. (CA11)
 
 ## Portão: relatório real
 
-- [ ] T03 — Programa temporário (não commitado) que usa a chave já guardada da conexão da empresa: lê e **anota** a configuração de relatório, cria ou só acrescenta colunas e `compensate_detail`, pede os relatórios, consulta um recebimento e uma compra, e mostra só estrutura (cabeçalhos, contagens, somas por tipo e sinal, formatos).
+- [x] T03 — Programa temporário (não commitado) que usa a chave já guardada da conexão da empresa: lê e **anota** a configuração de relatório, cria ou só acrescenta colunas e `compensate_detail`, pede os relatórios, consulta um recebimento e uma compra, e mostra só estrutura (cabeçalhos, contagens, somas por tipo e sinal, formatos).
   **Pronto quando:** contra respostas fictícias, o programa roda até o fim sem mostrar chave, nomes nem documentos, e não chama agendamento. (CA8, CA9)
 
 - [ ] T04 — **(com o seu ok)** Rodar o programa com a conta real, onde a chave de cifragem existe, e conferir P1, P2 e P4 a P8 do plano (inclui um mês anterior à configuração e o mesmo período duas vezes).
@@ -72,3 +72,6 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 
 ## Notas de execução
 (decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)
+- **T01–T02 (2026-12-28):** correção do aviso automático em produção (PRs #47 e #48).
+- **T03 (2026-12-28):** programa do portão escrito fora do repositório e conferido com respostas fictícias.
+- **T04 (2026-12-28, em andamento):** a conta não tinha configuração nem relatório; a configuração foi criada sem agendamento (`scheduled: false`). O nome do arquivo não vem da lista de relatórios: vem de `GET …/release_report/task/{id}` (ou `…/search`). Situações vistas e não documentadas: `taken` e `data-ready`. Os primeiros pedidos ficaram mais de uma hora sem arquivo. A conta não tem movimento em novembro nem dezembro; o portão usa maio–junho, maio e outubro.

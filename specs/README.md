@@ -19,11 +19,12 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 | 012 | [Contas pessoais separadas das empresas](012-contas-pessoais/spec.md) | concluído | concluído | concluído |
 | 013 | [Categoria de refeições e tela de categorias das empresas](013-categorias-empresas/spec.md) | concluído | concluído | concluído |
 | 014 | [Estorno na categoria da despesa original](014-estorno-categoria-despesa/spec.md) | rascunho | — | — |
-| 015 | [Dinheiro transferido não vira receita; desfazer reconhece o que a importação criou](015-transferencia-e-desfazer/spec.md) | aprovado | aprovado | em-andamento |
+| 015 | [Dinheiro transferido não vira receita; desfazer reconhece o que a importação criou](015-transferencia-e-desfazer/spec.md) | concluído | concluído | concluído |
 
 Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 banco por API (Sicoob; o C6 depois), 011 Mercado Pago).
 
 ## Estado atual (2026-11-27) e próximos passos
+- **2026-12-29 (015):** concluída e verificada no cfo (migration `0016` aplicada). Dinheiro transferido no Mercado Pago não vira receita no aviso nem no histórico; desfazer apaga o que a importação criou.
 - **2026-12-29 (011):** concluída e verificada no cfo. A fonte é a consulta direta de pagamentos (o relatório é completo, mas demora); ela é instável e é lida várias vezes.
 - **2026-12-28 (011):** spec aprovada, só com a conta Mercado Pago da empresa. Plano aprovado; tarefas aprovadas em 2026-12-28.
 - **2026-12-27 (010):** spec, plano e tarefas aprovados (só Sicoob). Construída na branch `feat/010-extrato-sicoob` (T01–T13); `0015` aplicada e publicada em `dev` e `main` (PRs #39 e #40); concluída em 2026-12-28, com CA1–CA9 verificados no cfo com a conta real. O C6 fica para depois.

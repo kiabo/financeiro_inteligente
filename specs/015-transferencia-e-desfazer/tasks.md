@@ -16,7 +16,7 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(015): desc
 - [x] T04 — Janela "Desfazer importação" passa a contar a lista (`fetchImportUndoData` e `planImportUndo`), com testes.
   **Pronto quando:** venda da lista aparece em "criados por ela", mesmo sem linha. (CA4, CA5)
 - [x] T05 — `docs/architecture.md`. **Pronto quando:** descreve a regra de transferência e a lista de criados.
-- [ ] T06 — Aplicar a `0016` no Supabase pelo navegador (autorizado). **Pronto quando:** consulta de leitura mostra a coluna e a função nova.
+- [x] T06 — Aplicar a `0016` no Supabase pelo navegador (autorizado). **Pronto quando:** consulta de leitura mostra a coluna e a função nova.
 - [ ] T07 — Publicar `dev` → `main`. **Pronto quando:** `tsc`, testes e build passam, o deploy termina e o cfo responde.
 - [ ] T08 — Verificação final no cfo contra todos os critérios, com conta "ZZ Teste" apagada depois. (CA1–CA8)
 

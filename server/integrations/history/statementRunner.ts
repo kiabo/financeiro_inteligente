@@ -105,6 +105,8 @@ export interface StatementStore {
       source_opening_balance?: number;
     }
   ): Promise<void>;
+  /** Spec 015: o que a importação criou fora de `resolve`; o "Desfazer importação" pode apagar */
+  recordCreated(tenantId: string, importId: string, transactionIds: string[]): Promise<void>;
   findLines(tenantId: string, accountId: string, lineKeys: string[]): Promise<StatementLineRecord[]>;
   insertLine(tenantId: string, line: NewStatementLine): Promise<StatementLineRecord>;
   findCategory(tenantId: string, companyId: string, code: string): Promise<string | null>;
@@ -497,11 +499,13 @@ async function ensureCharge(ctx: Context, paymentId: string, opts: { lineDate: s
     });
     if (manual) return;
   }
-  await upsertPayment(deps.txStore, {
+  const outcome = await upsertPayment(deps.txStore, {
     tenantId: run.tenant_id,
     source: 'asaas',
     ref: paymentId,
     intent: settled ? 'settled' : 'open',
     planned: planned.map((row) => ({ ...row })),
   });
+  // Inclusive a venda a receber, que fica sem linha (spec 015)
+  if (outcome.action === 'created') await deps.statements.recordCreated(run.tenant_id, run.import_id!, outcome.ids);
 }

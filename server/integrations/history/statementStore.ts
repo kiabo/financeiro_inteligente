@@ -79,6 +79,19 @@ export class SupabaseStatementStore implements StatementStore {
     if (error) throw new Error(error.message);
   }
 
+  async recordCreated(tenantId: string, importId: string, transactionIds: string[]): Promise<void> {
+    if (transactionIds.length === 0) return;
+    const imports = () => getSupabaseAdmin().from('bank_statement_imports');
+    const current = await imports().select('created_transaction_ids').eq('id', importId).eq('tenant_id', tenantId).single();
+    if (current.error) throw new Error(current.error.message);
+    const known = (current.data as { created_transaction_ids: string[] | null }).created_transaction_ids ?? [];
+    const { error } = await imports()
+      .update({ created_transaction_ids: [...new Set([...known, ...transactionIds])] })
+      .eq('id', importId)
+      .eq('tenant_id', tenantId);
+    if (error) throw new Error(error.message);
+  }
+
   /** Contagens por consulta própria: uma leitura comum para em mil linhas (spec 011). */
   async importStats(tenantId: string, importId: string): Promise<{ lines: number; resolved: number; nextIndex: number }> {
     const count = () =>

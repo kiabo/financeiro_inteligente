@@ -205,6 +205,20 @@ const cases: TestCase[] = [
     await runImport(other);
     eq(describe(txOfLine(other, '101')), 'income:50:paid');
   }],
+  ['anota só a venda que criou; desfazendo, importar de novo cria uma vez (spec 015, CA4, CA6)', async () => {
+    const env = setup();
+    await already(env, sale(106, '2026-06-10', 40));
+    const before = rows(env).map((r) => r.id);
+    await runImport(env);
+    const imp = env.statements.imports[0]!;
+    const income = rows(env).find((r) => r.external_ref === '103' && r.external_role === 'income')!;
+    eq((imp.created_transaction_ids ?? []).join(), income.id, 'só a venda 103');
+    env.statements.undo(imp.id);
+    eq(rows(env).map((r) => r.id).join(), before.join(), 'fica só o que já existia');
+    await runImport(env);
+    eq(rows(env).filter((r) => r.external_ref === '103' && r.external_role === 'income').length, 1, 'uma venda');
+    eq(rows(env).filter((r) => r.external_ref === '103' && r.external_role === 'fee').length, 1, 'uma taxa');
+  }],
   ['estorno: detalhe consultado, linha própria; liga se já lançado, senão fila (CA5)', async () => {
     const env = setup();
     const refunded = sale(103, '2026-05-10', 100, 0, { transaction_amount_refunded: 100, status: 'refunded' });

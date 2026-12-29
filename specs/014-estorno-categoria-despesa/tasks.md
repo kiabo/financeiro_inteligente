@@ -21,7 +21,7 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
 - [x] T04 — **Editar lançamento**: opção "É estorno de uma despesa", categorias de despesa e despesa original;
   `transactionEdit.ts` e exclusão no modo demonstração. **Pronto quando:** salvar e desmarcar funcionam, salvar sem
   categoria é recusado e uma entrada comum continua como hoje. (CA1, CA7, CA8, CA9)
-- [ ] T05 — **Conciliação**: a mesma opção ao criar a partir de linha de entrada (`reconciliationPlan.ts`,
+- [x] T05 — **Conciliação**: a mesma opção ao criar a partir de linha de entrada (`reconciliationPlan.ts`,
   `ReconciliationView.tsx`), sem "Salvar como regra". **Pronto quando:** testes em `extrato.test.ts` cobrem a
   gravação da marca e a recusa em linha de saída. (CA5, CA6, CA8)
 - [ ] T06 — Exibição: identificação "Estorno" na lista (computador e celular) e total negativo na DRE sem parecer

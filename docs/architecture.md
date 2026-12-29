@@ -14,7 +14,7 @@
 | `server.ts`, `server/` | Express: `/api/cfo/*`, `/api/mcp`, webhooks, automação; `authMiddleware` valida o JWT |
 | `server/integrations/` | `webhookRoutes`, `webhooks/` (adaptadores Asaas, Mercado Pago, Stripe, JSON custom), `history/` + `historyRoutes` (importação de histórico por API), `mercadopago/` (extrato do Mercado Pago), `sicoob/` (extrato do Sicoob), `dbBackup/` (backup do banco e uso do plano), `authz.ts`, `alerts/`, `google/`, `backupService`, `dailyJobs` |
 | `server/crypto/secretBox.ts` | AES-256-GCM para credenciais e backups |
-| `supabase/migrations/` | `0001`…`0015`, aplicadas manualmente |
+| `supabase/migrations/` | `0001`…`0017`, aplicadas manualmente |
 | `deploy/receive.sh`, `Dockerfile`, `.github/workflows/deploy.yml` | Pipeline de deploy |
 | `scripts/` | Testes (`run-tests.ts`) e restauração de backup |
 
@@ -83,6 +83,12 @@ Conexão `sicoob`, sem webhook, ligada a uma conta de uma empresa. `server/integ
 - **Importação** (`sicoobRunner.ts`, pelas rotas de histórico, `kind = 'statement'`): um mês por passo; `line_key = sicoob:{transactionId}` (estável entre consultas, conferido na conta real). Nada é lançado pelo servidor: tudo vai para a fila e as regras do titular rodam no navegador. O trecho do documento do favorecido é descartado (`maskDocuments.ts` cobre o resto). Mês sem extrato vira aviso; o saldo do banco é gravado quando o período chega a hoje.
 - **Desfazer importação** (qualquer origem): a tela calcula o que sai e o que fica (`importUndo.ts`) e a função `undo_statement_import` (0015, `SECURITY INVOKER`) apaga numa transação. Lançamento que já existia nunca é apagado.
 - **O que a importação criou** (spec 015): a ligação `origin = 'created'` e, para a venda gravada com a chave do pagamento (inclusive a receber do Asaas, sem linha), a lista `bank_statement_imports.created_transaction_ids` (0016), anotada pelos executores (`recordCreated`).
+
+## Estorno de despesa (spec 014)
+A devolução de um pagamento é uma **entrada** marcada com `is_reversal`, na categoria de despesa que anula e, se o titular apontar, ligada à despesa (`reversal_of_id`, migration `0017`).
+- **Saldo, extrato e conciliação** a tratam como entrada comum. **Resultado** (DRE, rankings, cartões, projeto, base de imposto): todo cálculo passa por `resultEntry` (`core/reversal.ts`), que a lê como despesa negativa. Cálculo novo de receita ou despesa precisa usá-la.
+- **Banco:** `validate_transaction_reversal` recusa categoria que não é de despesa, despesa de outro titular ou empresa e estornos que somem mais que ela. Excluir a despesa só desfaz o vínculo.
+- Marca-se em "Editar lançamento" e ao criar pela Conciliação; não vira regra do extrato.
 
 ## Extrato do Mercado Pago (spec 011)
 "Importar movimentações" na conexão Mercado Pago. `server/integrations/mercadopago/`, pelas rotas de histórico (`kind = 'statement'`). Só `GET`.

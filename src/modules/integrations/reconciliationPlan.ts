@@ -30,7 +30,8 @@ export type StatementDecision =
   | { kind: 'link'; transaction: Transaction; mode: 'confirm' | 'adjust_amount' | 'record_fee'; feeCategoryId: string | null }
   /** `otherAccountId`: a despesa é de outra empresa; é a conta dela que recebe o dinheiro e paga. */
   | { kind: 'link_many'; transactions: readonly Transaction[] }
-  | { kind: 'create'; description: string; categoryId: string | null; productId: string | null; projectId: string | null; otherAccountId?: string }
+  /** `reversal` (spec 014): a entrada devolve uma despesa; `originalId` aponta qual, quando o titular diz. */
+  | { kind: 'create'; description: string; categoryId: string | null; productId: string | null; projectId: string | null; otherAccountId?: string; reversal?: { originalId: string | null } }
   | { kind: 'transfer'; otherAccountId: string; description: string }
   /** Spec 012: a linha é dinheiro entre empresa e Pessoal; `otherAccountId` é a conta do outro lado. */
   | { kind: 'cross'; crossKind: CrossKind; nature?: CrossNature; categoryId?: string; otherAccountId: string; description: string }
@@ -59,6 +60,8 @@ export interface NewTransaction {
   external_source?: PaymentSource;
   external_ref?: string;
   external_role?: 'refund';
+  is_reversal?: boolean;
+  reversal_of_id?: string | null;
 }
 
 export type StatementActions =
@@ -176,6 +179,9 @@ export function buildStatementActions(input: {
   });
 
   if (decision.kind === 'create') {
+    if (decision.reversal && (line.amount <= 0 || decision.otherAccountId)) {
+      throw new Error('Só uma entrada pode ser estorno de uma despesa.');
+    }
     const entry: NewTransaction = {
       ...base,
       company_id: account.company_id,
@@ -186,6 +192,7 @@ export function buildStatementActions(input: {
       transaction_type: line.amount > 0 ? 'income' : 'expense',
       description: describe(decision.description),
       counterparty_name: line.counterparty ?? null,
+      ...(decision.reversal ? { is_reversal: true, reversal_of_id: decision.reversal.originalId } : {}),
     };
     if (!decision.otherAccountId) return { resolution: 'apply', link: [], create: [entry] };
 

@@ -1,4 +1,5 @@
 import { addMonthsISO, formatMonthLabelPT } from '../../lib/utils.ts';
+import { resultEntry } from '../core/reversal.ts';
 import type {
   FinancialAccount,
   Project,
@@ -277,17 +278,18 @@ export function calculateProjectFeasibility(input: {
     let pendingNet = 0;
 
     for (const tx of monthTxs) {
+      const entry = resultEntry(tx); // o estorno reduz o custo (spec 014)
       if (tx.status === 'paid') {
-        if (tx.transaction_type === 'income') {
-          realizedRevenue += tx.amount;
-        } else if (tx.transaction_type === 'expense') {
-          realizedOutflows += tx.amount;
+        if (entry.type === 'income') {
+          realizedRevenue += entry.amount;
+        } else if (entry.type === 'expense') {
+          realizedOutflows += entry.amount;
         }
       } else {
-        if (tx.transaction_type === 'income') {
-          pendingNet += tx.amount;
-        } else if (tx.transaction_type === 'expense') {
-          pendingNet -= tx.amount;
+        if (entry.type === 'income') {
+          pendingNet += entry.amount;
+        } else if (entry.type === 'expense') {
+          pendingNet -= entry.amount;
         }
       }
     }

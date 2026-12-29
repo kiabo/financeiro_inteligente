@@ -77,6 +77,20 @@ const cases: TestCase[] = [
     assert(sql.includes("O'Brien $$ Ltda"), 'aspas e $$ preservados via dollar-quote com tag');
   }],
 
+  ['restauração: backup antigo ganha o padrão das colunas obrigatórias novas (spec 014)', () => {
+    const dump: BackupDump = {
+      format: 'vertice-backup', version: 1, createdAt: NOW.toISOString(), tenantId: 't1', migrations: [], userProfile: null,
+      tables: {
+        transactions: { count: 2, rows: [{ id: 'antigo' }, { id: 'novo', off_statement: true, is_reversal: true }] },
+        bank_statement_imports: { count: 1, rows: [{ id: 'imp' }] },
+      },
+    };
+    const sql = buildRestoreSql(dump);
+    assert(sql.includes('{"off_statement":false,"is_reversal":false,"id":"antigo"}'), 'preenche o que falta');
+    assert(sql.includes('{"off_statement":true,"is_reversal":true,"id":"novo"}'), 'mantém o que veio');
+    assert(sql.includes('{"created_transaction_ids":[],"id":"imp"}'), 'lista vazia na importação');
+  }],
+
   // ---------------------------------------------------------------- Stripe
   ['Stripe: assinatura válida aceita e evento normalizado em reais', async () => {
     const body = JSON.stringify({ id: 'evt_1', type: 'payment_intent.succeeded', created: Math.floor(NOW.getTime() / 1000), data: { object: { id: 'pi_1', amount_received: 12345, currency: 'brl', description: 'Plano Pro' } } });

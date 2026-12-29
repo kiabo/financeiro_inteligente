@@ -785,6 +785,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
                                 {tx.is_recurring && (
                                   <StatusChip variant="neutral">Recorrente</StatusChip>
                                 )}
+                                {tx.is_reversal && <StatusChip variant="neutral">Estorno</StatusChip>}
                               </div>
                               <p className="text-[11px] text-[#42484C] dark:text-[#9DB0C2]">
                                 {tx.transaction_type === 'transfer'
@@ -916,6 +917,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
                               {prj && (
                                 <StatusChip variant="neutral">{prj.analytical_token}</StatusChip>
                               )}
+                              {tx.is_reversal && <StatusChip variant="neutral">Estorno</StatusChip>}
                               <span className="text-[11px] tabular-nums text-[#72787D]">
                                 {regime === 'cash'
                                   ? formatDateBR(tx.payment_date ?? tx.due_date)
@@ -1003,6 +1005,7 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({
         session={session}
         transaction={editingTx}
         categories={categories}
+        transactions={transactions}
         onClose={() => setEditingTx(null)}
         onSaved={onRefresh}
       />

@@ -204,6 +204,25 @@ export async function runExtratoTests(): Promise<TestResult[]> {
       compareStartDate: '2026-11-01', compareEndDate: '2026-11-30',
     }).netResultCurrent;
 
+  check('estorno pelo extrato grava a marca e o vínculo, e não soma na receita (spec 014, CA5, CA6)', () => {
+    const decision = { kind: 'create' as const, description: 'Devolução', categoryId: 'e1-4.1', productId: null, projectId: null, reversal: { originalId: 'd' } };
+    const out = buildStatementActions({ line: line(40), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision });
+    const created = out.resolution === 'apply' ? out.create[0]! : null;
+    expect([created?.transaction_type, created?.is_reversal, created?.reversal_of_id], ['income', true, 'd']);
+    const purchase = tx({ id: 'd', amount: 40, category_id: 'e1-4.1' });
+    expect(dreOf(apply([purchase], '2026-12-10', out), 'e1'), 0);
+    expect('is_reversal' in (create(40, {}) as { create: object[] }).create[0]!, false, 'entrada comum');
+  });
+  check('estorno em linha de saída é recusado (spec 014, CA8)', () => {
+    let refused = '';
+    try {
+      buildStatementActions({ line: line(-40), account: ASAAS, accounts: ACCOUNTS, categories: CATEGORIES, decision: { kind: 'create', description: 'x', categoryId: 'e1-4.1', productId: null, projectId: null, reversal: { originalId: null } } });
+    } catch (err) {
+      refused = (err as Error).message;
+    }
+    expect(refused, 'Só uma entrada pode ser estorno de uma despesa.');
+  });
+
   check('pró-labore e participação nos lucros entram na DRE; distribuição e empréstimo recebido não (CA6)', () => {
     const effect = (id: keyof typeof STATEMENT_NATURES) => {
       const amount = STATEMENT_NATURES[id].direction === 'in' ? 100 : -100;

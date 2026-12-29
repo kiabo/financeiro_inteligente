@@ -66,6 +66,13 @@ export function runTransactionEditTests(): TestResult[] {
     const patch = buildTransactionEdit({ ...base, category_id: '', extra: 1 } as never);
     expect(patch, { category_id: null, competence_date: '2026-10-05', description: 'Venda de outubro' });
   });
+  check('estorno: marca, vínculo, produto e projeto só vão quando informados (spec 014)', () => {
+    const patch = buildTransactionEdit({ ...base, is_reversal: true, reversal_of_id: 'd', project_id: null });
+    expect(patch, {
+      category_id: 'c-rev', competence_date: '2026-10-05', description: 'Venda de outubro',
+      is_reversal: true, reversal_of_id: 'd', project_id: null,
+    });
+  });
   check('recusa descrição curta e data inexistente', () => {
     rejects(() => buildTransactionEdit({ ...base, description: ' a ' }));
     rejects(() => buildTransactionEdit({ ...base, competence_date: '2026-02-30' }));

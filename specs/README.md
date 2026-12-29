@@ -15,7 +15,7 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 | 008 | [Importação completa das operações financeiras](008-importacao-completa-operacoes/spec.md) | concluído | concluído | concluído |
 | 009 | [Asaas: movimentações da conta](009-asaas-movimentacoes/spec.md) | concluído | concluído | concluído |
 | 010 | [Banco por API: Sicoob](010-bancos-por-api/spec.md) | concluído | concluído | concluído |
-| 011 | [Mercado Pago: movimentações da conta](011-mercado-pago-movimentacoes/spec.md) | aprovado | — | — |
+| 011 | [Mercado Pago: movimentações da conta](011-mercado-pago-movimentacoes/spec.md) | aprovado | aprovado | — |
 | 012 | [Contas pessoais separadas das empresas](012-contas-pessoais/spec.md) | concluído | concluído | concluído |
 | 013 | [Categoria de refeições e tela de categorias das empresas](013-categorias-empresas/spec.md) | concluído | concluído | concluído |
 | 014 | [Estorno na categoria da despesa original](014-estorno-categoria-despesa/spec.md) | aprovado | rascunho | — |

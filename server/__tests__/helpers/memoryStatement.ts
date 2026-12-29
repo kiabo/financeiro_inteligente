@@ -52,6 +52,15 @@ export class MemoryStatementStore implements StatementStore {
     Object.assign(this.imports.find((i) => i.id === importId)!, patch);
   }
 
+  async importStats(tenantId: string, importId: string) {
+    const mine = this.lines.filter((l) => l.tenant_id === tenantId && l.import_id === importId);
+    return {
+      lines: mine.length,
+      resolved: mine.filter((l) => l.resolution !== 'pending').length,
+      nextIndex: mine.reduce((max, l) => Math.max(max, l.line_index + 1), 0),
+    };
+  }
+
   async findLines(tenantId: string, accountId: string, lineKeys: string[]) {
     return this.lines
       .filter((l) => l.tenant_id === tenantId && l.account_id === accountId && lineKeys.includes(l.line_key))

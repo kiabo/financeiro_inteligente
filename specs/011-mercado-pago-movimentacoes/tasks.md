@@ -35,10 +35,10 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 - [x] T07 — `mercadopago/mapper.ts`; testes **antes** para a tabela "Como cada pagamento é tratado".
   **Pronto quando:** data, valor, sinal, tipo e chave conferem; documento, e-mail e id de pessoa não saem do mapeador. (CA1, CA2, CA5, CA9)
 
-- [ ] T08 — `mercadopago/statementRunner.ts`, `deps.ts` e `historyService.ts`; testes **antes**.
+- [x] T08 — `mercadopago/statementRunner.ts`, `deps.ts` e `historyService.ts`; testes **antes**.
   **Pronto quando:** um passo por página; retoma após falha; reimportar e período sobreposto dão 0 linhas novas; antes da data de início fica fora. (CA1, CA2, CA7, CA8)
 
-- [ ] T09 — Resolver sozinho: venda (ligada ou criada) com taxa, transferência com receita já existente e estorno já lançado; testes **antes**.
+- [x] T09 — Resolver sozinho: venda (ligada ou criada) com taxa, transferência com receita já existente e estorno já lançado; testes **antes**.
   **Pronto quando:** venda menos taxa é igual à linha; aviso ou histórico depois não duplicam; se não fechar, fica na fila. (CA3, CA4, CA5)
 
 ## Telas

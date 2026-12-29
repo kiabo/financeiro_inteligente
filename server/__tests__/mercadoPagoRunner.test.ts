@@ -195,12 +195,13 @@ const cases: TestCase[] = [
     eq(lineOf(env, '106').resolution, 'pending');
     eq(rows(env).filter((r) => r.external_ref === '106').length, 0);
   }],
-  ['dinheiro de outro banco não cria receita; se ela já existe, é ligada (CA5)', async () => {
+  ['dinheiro de outro banco não cria receita; se ela já existe (lançada antes da spec 015), é ligada (CA5)', async () => {
     const env = setup();
     await runImport(env);
     eq(rows(env).filter((r) => r.external_ref === '101').length, 0);
     const other = setup();
-    await already(other, moneyIn(101, '2026-05-04', 50));
+    // O histórico já não a cria: simula a gravada por ele antes
+    await already(other, sale(101, '2026-05-04', 50));
     await runImport(other);
     eq(describe(txOfLine(other, '101')), 'income:50:paid');
   }],

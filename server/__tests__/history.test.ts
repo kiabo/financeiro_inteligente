@@ -15,6 +15,7 @@ import {
   toHistoryLogPayload,
 } from '../integrations/history/mappers.ts';
 import { planTransactionsForEvent } from '../integrations/webhooks/webhookCore.ts';
+import { OWN, moneyIn, sale } from './helpers/mercadoPagoPayments.ts';
 import {
   AsaasClient,
   MercadoPagoClient,
@@ -225,6 +226,19 @@ const cases: TestCase[] = [
     assertEqual(mapMercadoPagoPayment({ ...byId(mpPage1, 90000001), collector_id: '777000' }, NOW, MP_OWN_ID).lifecycle, 'settled', 'texto');
     // outra conta como "dona" → o recebimento vira ignorado
     assertEqual(mapMercadoPagoPayment(byId(mpPage1, 90000001), NOW, '999').lifecycle, 'unknown', 'outra conta');
+  }],
+
+  ['Mercado Pago: dinheiro transferido não entra pelo histórico; venda entra (spec 015, CA2, CA3)', () => {
+    const map = (p: Obj) => mapMercadoPagoPayment(p, NOW, OWN);
+    for (const transfer of [moneyIn(1, '2026-10-01', 50), { ...sale(2, '2026-10-01', 50), operation_type: 'money_transfer' }, { ...moneyIn(3, '2026-10-01', 50), status: 'pending' }]) {
+      const mapped = map(transfer);
+      assertEqual(mapped.lifecycle, 'unknown', 'não importa');
+      assertEqual(mapped.normalized.kind, 'ignored', 'tipo');
+      assert(/transferido/.test(mapped.normalized.ignoredReason ?? ''), 'motivo claro');
+    }
+    const sold = map(sale(4, '2026-10-01', 80, 2));
+    assertEqual(sold.lifecycle, 'settled', 'venda');
+    assertEqual(sold.normalized.grossAmount, 80, 'valor');
   }],
 
   // ---------------------------------------------------------------- Planejamento dos lançamentos

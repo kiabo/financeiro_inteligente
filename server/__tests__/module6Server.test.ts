@@ -140,6 +140,44 @@ const cases: TestCase[] = [
       }
     }
   }],
+  ['Mercado Pago: dinheiro transferido para a conta não vira receita nem estorno (spec 015, CA1)', async () => {
+    const body = { type: 'payment', data: { id: '557' } };
+    const ctx = ctxOf(JSON.stringify(body), {}, { 'data.id': '557' });
+    const secrets = { signingSecret: 'mp-secret', apiAccessToken: 'APP_USR' };
+    const transfers = [
+      { operation_type: 'regular_payment', point_of_interaction: { business_info: { sub_unit: 'money_inflows' } } },
+      { operation_type: 'money_transfer' },
+      { operation_type: 'account_fund' },
+      { operation_type: 'regular_payment', payer_id: 777 },
+    ];
+    for (const status of ['approved', 'pending', 'refunded']) {
+      for (const transfer of transfers) {
+        const adapter = createMercadoPagoAdapter(
+          async () => ({ id: 557, collector_id: 777, status, transaction_amount: 80, ...transfer }),
+          async () => '777'
+        );
+        const r = await adapter.resolve(body, ctx, secrets, {});
+        assertEqual(r.normalized.kind, 'ignored', `${status} ${transfer.operation_type}`);
+        assert(/transferido/.test(r.normalized.ignoredReason ?? ''), 'motivo claro');
+        assertClose(r.normalized.grossAmount, 0, 'sem valor');
+      }
+    }
+  }],
+  ['Mercado Pago: venda por QR Code, link ou maquininha continua virando receita (spec 015, CA3)', async () => {
+    const body = { type: 'payment', data: { id: '558' } };
+    for (const [operation, sub] of [['regular_payment', 'qr'], ['regular_payment', 'checkout_pro'], ['pos_payment', 'point']]) {
+      const adapter = createMercadoPagoAdapter(
+        async () => ({
+          id: 558, collector_id: 777, payer: { id: '456' }, status: 'approved', transaction_amount: 80,
+          operation_type: operation, point_of_interaction: { business_info: { sub_unit: sub } },
+        }),
+        async () => '777'
+      );
+      const r = await adapter.resolve(body, ctxOf(JSON.stringify(body), {}, { 'data.id': '558' }), { signingSecret: 's', apiAccessToken: 'APP_USR' }, {});
+      assertEqual(r.normalized.kind, 'payment_settled', `${operation}/${sub}`);
+      assertClose(r.normalized.grossAmount, 80, 'valor');
+    }
+  }],
   ['Mercado Pago: estorno de recebimento desta conta continua lançando (spec 011)', async () => {
     const body = { type: 'payment', data: { id: '556' } };
     let askedWith = '';

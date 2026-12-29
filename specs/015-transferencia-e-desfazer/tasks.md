@@ -7,7 +7,7 @@
 
 Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(015): descrição (T01)`.
 
-- [ ] T01 — Regra única de dinheiro transferido no aviso automático, no "Importar histórico" e no extrato do Mercado Pago, com testes.
+- [x] T01 — Regra única de dinheiro transferido no aviso automático, no "Importar histórico" e no extrato do Mercado Pago, com testes.
   **Pronto quando:** transferência vira `ignored` com o motivo nos dois caminhos, venda continua receita e os testes passam. (CA1, CA2, CA3, CA8)
 - [ ] T02 — Migration `0016` (coluna `created_transaction_ids` e função de desfazer) e `supabase/tests/0016_test.sql`.
   **Pronto quando:** aplicada duas vezes num Postgres descartável e o teste passa: apaga o que está na lista, mantém o que já existia e o usado em outra importação. (CA4, CA5)

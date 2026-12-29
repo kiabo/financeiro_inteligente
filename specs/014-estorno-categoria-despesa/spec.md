@@ -1,6 +1,6 @@
 # Spec 014 — Estorno na categoria da despesa original
 
-- **Status:** aprovado
+- **Status:** em-andamento
 - **Criada em:** 2026-12-28
 - **Aprovada em:** 2026-12-28
 - **Responsável pela aprovação:** usuário

@@ -1,6 +1,6 @@
 # Plan 014 — Estorno na categoria da despesa original
 
-- **Status:** aprovado
+- **Status:** em-andamento
 - **Spec:** `specs/014-estorno-categoria-despesa/spec.md` (aprovada em 2026-12-28)
 - **Criado em:** 2026-12-28
 - **Aprovado em:** 2026-12-29 ("aprovo o plano da spec 014")

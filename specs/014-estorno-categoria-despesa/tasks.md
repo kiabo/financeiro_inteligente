@@ -1,13 +1,13 @@
 # Tasks 014 — Estorno na categoria da despesa original
 
-- **Status:** rascunho
+- **Status:** em-andamento
 - **Plan:** `specs/014-estorno-categoria-despesa/plan.md` (aprovado em 2026-12-29)
 - **Branch:** `feat/014-estorno-categoria-despesa`
-- **Aprovado em:** —
+- **Aprovado em:** 2026-12-29 ("aprovo as tarefas da spec 014")
 
 Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): descrição (T01)`.
 
-- [ ] T01 — Migration `0017_estorno.sql` (colunas, restrições, índice, gatilho, `resolve_statement_line` a partir da
+- [x] T01 — Migration `0017_estorno.sql` (colunas, restrições, índice, gatilho, `resolve_statement_line` a partir da
   `0012`, rollback comentado) e `supabase/tests/0017_test.sql`. **Pronto quando:** num Postgres descartável a
   migration roda duas vezes sem erro e o teste passa, incluindo exclusão de despesa, empresa, perfil e desfazer
   importação com estorno vinculado. (CA8)

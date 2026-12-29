@@ -43,7 +43,7 @@ Regras duras: chave, nomes, documentos e relatórios reais nunca são impressos 
 
 ## Telas
 
-- [ ] T10 — "Importar movimentações" na conexão Mercado Pago; texto, aviso de arquivo e totais por mês na janela.
+- [x] T10 — "Importar movimentações" na conexão Mercado Pago; texto, aviso de arquivo e totais por mês na janela.
   **Pronto quando:** `npm run build` passa. (CA1, CA12)
 
 - [x] T11 — Estorno de venda conhecida pela `line_key`; testes **antes**.

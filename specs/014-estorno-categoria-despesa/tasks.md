@@ -14,7 +14,7 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
 - [x] T02 — Regra em `core/reversal.ts`, campos novos em `types.ts` e `core/__tests__/reversal.test.ts` registrado
   em `scripts/run-tests.ts`. **Pronto quando:** testes de categorias oferecidas, ordem das candidatas, cópia da
   despesa e limite da soma passam. (CA1, CA7, CA8)
-- [ ] T03 — Cálculos lendo o estorno como despesa negativa: DRE, rankings, `computePeriodMetrics`, resultado do
+- [x] T03 — Cálculos lendo o estorno como despesa negativa: DRE, rankings, `computePeriodMetrics`, resultado do
   projeto e base de imposto. **Pronto quando:** testes de compra + estorno = 0 (caixa e competência), Receita Bruta,
   cartões, saldo igual e entrada comum inalterada passam, e cada teste de `'income'` em `src/` e `server/` foi
   conferido. (CA2, CA3, CA4, CA9, CA10, CA11)
@@ -37,3 +37,7 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
 
 ## Notas de execução
 (decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)
+
+- T03: os demais testes de `'income'` em `src/` e `server/` são saldo, caixa, exibição ou papel de importação, e não mudam
+  (saldo das contas, caixa antes do projeto, risco de caixa em 45 dias, agenda, conciliação).
+- T03: a base de imposto virou a função `revenueTaxBase` (`healthEngine.ts`), para ter teste.

@@ -47,6 +47,7 @@ import type {
   VaultEntityType,
   VaultEntry,
 } from './types';
+import { resultEntry } from './reversal';
 import { calculateAmortizationSchedule, roundCurrency } from '../health/healthEngine';
 import { computeForecastLineTotals } from '../projects/projectCalculator';
 
@@ -924,19 +925,21 @@ export function computePeriodMetrics(
       continue;
     }
 
-    if (tx.transaction_type === 'income') {
-      inflows += tx.amount;
+    // O estorno abate as Saídas em vez de somar nas Entradas (spec 014)
+    const entry = resultEntry(tx);
+    if (entry.type === 'income') {
+      inflows += entry.amount;
       if (effectiveStatus === 'paid') {
-        inflowsRealized += tx.amount;
+        inflowsRealized += entry.amount;
       } else {
-        inflowsPending += tx.amount;
+        inflowsPending += entry.amount;
       }
-    } else if (tx.transaction_type === 'expense') {
-      outflows += tx.amount;
+    } else if (entry.type === 'expense') {
+      outflows += entry.amount;
       if (effectiveStatus === 'paid') {
-        outflowsRealized += tx.amount;
+        outflowsRealized += entry.amount;
       } else {
-        outflowsPending += tx.amount;
+        outflowsPending += entry.amount;
       }
     }
 

@@ -1,5 +1,6 @@
 import { addMonthsISO, formatMonthLabelPT, getMonthRangeISO, getTodayISO } from '../../lib/utils';
 import { computeAccountBalances, getScopedIds, getTransactionReferenceDate } from '../core/repository';
+import { resultEntry } from '../core/reversal';
 import type { GlossaryKey } from '../core/glossary';
 import type {
   AccountingRegime,
@@ -450,7 +451,7 @@ function classifyTransactionGroup(
   if (cat?.group_type) {
     return cat.group_type;
   }
-  return tx.transaction_type === 'income' ? 'operational_revenue' : 'variable_expense';
+  return resultEntry(tx).type === 'income' ? 'operational_revenue' : 'variable_expense';
 }
 
 function aggregateDreForWindow(params: {
@@ -488,6 +489,7 @@ function aggregateDreForWindow(params: {
 
     const cat = tx.category_id ? params.categoryMap.get(tx.category_id) : undefined;
     const groupType = classifyTransactionGroup(tx, cat);
+    const entry = resultEntry(tx); // o estorno entra como despesa negativa (spec 014)
 
     if (groupType === 'financial_movement') continue;
 
@@ -503,37 +505,37 @@ function aggregateDreForWindow(params: {
     groupMap.set(catKey, {
       code: catCode,
       label: catLabel,
-      amount: roundCurrency((prevCat?.amount ?? 0) + tx.amount),
+      amount: roundCurrency((prevCat?.amount ?? 0) + entry.amount),
     });
 
     switch (groupType) {
       case 'operational_revenue':
-        if (tx.transaction_type === 'income') {
-          buckets.operationalRevenue = roundCurrency(buckets.operationalRevenue + tx.amount);
+        if (entry.type === 'income') {
+          buckets.operationalRevenue = roundCurrency(buckets.operationalRevenue + entry.amount);
         } else {
-          buckets.taxDeduction = roundCurrency(buckets.taxDeduction + tx.amount);
+          buckets.taxDeduction = roundCurrency(buckets.taxDeduction + entry.amount);
         }
         break;
       case 'tax_deduction':
-        buckets.taxDeduction = roundCurrency(buckets.taxDeduction + tx.amount);
+        buckets.taxDeduction = roundCurrency(buckets.taxDeduction + entry.amount);
         break;
       case 'direct_cost':
-        buckets.directCost = roundCurrency(buckets.directCost + tx.amount);
+        buckets.directCost = roundCurrency(buckets.directCost + entry.amount);
         break;
       case 'fixed_expense':
-        buckets.fixedExpense = roundCurrency(buckets.fixedExpense + tx.amount);
+        buckets.fixedExpense = roundCurrency(buckets.fixedExpense + entry.amount);
         break;
       case 'variable_expense':
-        buckets.variableExpense = roundCurrency(buckets.variableExpense + tx.amount);
+        buckets.variableExpense = roundCurrency(buckets.variableExpense + entry.amount);
         break;
       case 'financial_income':
-        buckets.financialIncome = roundCurrency(buckets.financialIncome + tx.amount);
+        buckets.financialIncome = roundCurrency(buckets.financialIncome + entry.amount);
         break;
       case 'financial_expense':
-        buckets.financialExpense = roundCurrency(buckets.financialExpense + tx.amount);
+        buckets.financialExpense = roundCurrency(buckets.financialExpense + entry.amount);
         break;
       case 'capex':
-        buckets.capex = roundCurrency(buckets.capex + tx.amount);
+        buckets.capex = roundCurrency(buckets.capex + entry.amount);
         break;
     }
   }
@@ -867,6 +869,27 @@ export function computeDreReport(input: {
   };
 }
 
+/** Entradas da empresa no período (competência), base sugerida do imposto. Estorno não é faturamento (spec 014). */
+export function revenueTaxBase(
+  transactions: readonly Transaction[],
+  companyId: string,
+  startDate: string,
+  endDate: string
+): number {
+  return roundCurrency(
+    transactions
+      .filter(
+        (tx) =>
+          tx.company_id === companyId &&
+          tx.status !== 'canceled' &&
+          resultEntry(tx).type === 'income' &&
+          tx.competence_date >= startDate &&
+          tx.competence_date <= endDate
+      )
+      .reduce((sum, tx) => sum + tx.amount, 0)
+  );
+}
+
 // ============================================================================
 // Ranking Multidimensional de Rentabilidade — Winners & Losers (Paid Only)
 // ============================================================================
@@ -928,6 +951,7 @@ export function computeWinnersAndLosers(input: {
 
     const cat = tx.category_id ? categoryMap.get(tx.category_id) : undefined;
     if (cat?.group_type === 'financial_movement') continue;
+    const entry = resultEntry(tx);
 
     // 1. Produto / Serviço
     if (tx.product_service_id && productMap.has(tx.product_service_id)) {
@@ -937,13 +961,13 @@ export function computeWinnersAndLosers(input: {
         taxes: 0,
         txCount: 0,
       };
-      if (tx.transaction_type === 'income') {
-        prev.revenue = roundCurrency(prev.revenue + tx.amount);
-      } else if (tx.transaction_type === 'expense') {
+      if (entry.type === 'income') {
+        prev.revenue = roundCurrency(prev.revenue + entry.amount);
+      } else if (entry.type === 'expense') {
         if (cat?.group_type === 'tax_deduction') {
-          prev.taxes = roundCurrency(prev.taxes + tx.amount);
+          prev.taxes = roundCurrency(prev.taxes + entry.amount);
         } else {
-          prev.directCosts = roundCurrency(prev.directCosts + tx.amount);
+          prev.directCosts = roundCurrency(prev.directCosts + entry.amount);
         }
       }
       prev.txCount += 1;
@@ -953,10 +977,10 @@ export function computeWinnersAndLosers(input: {
     // 2. Projeto
     if (tx.project_id && projectMap.has(tx.project_id)) {
       const prev = projAcc.get(tx.project_id) ?? { revenue: 0, costs: 0, txCount: 0 };
-      if (tx.transaction_type === 'income') {
-        prev.revenue = roundCurrency(prev.revenue + tx.amount);
-      } else if (tx.transaction_type === 'expense') {
-        prev.costs = roundCurrency(prev.costs + tx.amount);
+      if (entry.type === 'income') {
+        prev.revenue = roundCurrency(prev.revenue + entry.amount);
+      } else if (entry.type === 'expense') {
+        prev.costs = roundCurrency(prev.costs + entry.amount);
       }
       prev.txCount += 1;
       projAcc.set(tx.project_id, prev);
@@ -970,13 +994,13 @@ export function computeWinnersAndLosers(input: {
         opEx: 0,
         txCount: 0,
       };
-      if (tx.transaction_type === 'income') {
-        prev.revenue = roundCurrency(prev.revenue + tx.amount);
-      } else if (tx.transaction_type === 'expense') {
+      if (entry.type === 'income') {
+        prev.revenue = roundCurrency(prev.revenue + entry.amount);
+      } else if (entry.type === 'expense') {
         if (cat?.group_type === 'direct_cost' || cat?.group_type === 'tax_deduction') {
-          prev.directAndTax = roundCurrency(prev.directAndTax + tx.amount);
+          prev.directAndTax = roundCurrency(prev.directAndTax + entry.amount);
         } else {
-          prev.opEx = roundCurrency(prev.opEx + tx.amount);
+          prev.opEx = roundCurrency(prev.opEx + entry.amount);
         }
       }
       prev.txCount += 1;

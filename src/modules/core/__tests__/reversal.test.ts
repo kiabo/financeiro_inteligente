@@ -8,6 +8,11 @@ import {
   validateReversal,
 } from '../reversal.ts';
 import type { Category, CategoryGroupType, Transaction } from '../types.ts';
+import { computeDreReport, computeWinnersAndLosers, revenueTaxBase } from '../../health/healthEngine.ts';
+import { calculateProjectFeasibility } from '../../projects/projectCalculator.ts';
+import { computeAccountBalances, computePeriodMetrics } from '../repository.ts';
+import { splitWorkspace } from '../workspaceSpace.ts';
+import { mixedWorkspace, tx as row } from './fixtures/mixedWorkspace.ts';
 
 const category = (id: string, group: CategoryGroupType, extra: Partial<Category> = {}): Category => ({
   id, tenant_id: 't', company_id: 'c1', parent_id: 'root', code: id, name: id, group_type: group,
@@ -21,6 +26,38 @@ const tx = (id: string, extra: Partial<Transaction> = {}): Transaction => ({
   payment_date: '2026-12-09', installment_group_id: null, installment_number: null, installment_total: null,
   is_recurring: false, recurrence_frequency: null, notes: null, created_at: '', updated_at: '', ...extra,
 });
+
+/** Empresa com uma venda de 5.000, a compra de 23,20 e a devolução dela (marcada ou não como estorno). */
+function scenario(marked: boolean) {
+  const view = splitWorkspace(mixedWorkspace().mixed, 'business');
+  const company = view.companies[0]!;
+  const account = view.accounts.find((a) => a.company_id === company.id)!;
+  const fix = view.categories.find((c) => c.group_type === 'fixed_expense')!;
+  const project = view.projects[0]!;
+  const tags = { category_id: fix.id, product_service_id: 'prd', project_id: project.id, amount: 23.2 };
+  const sale = row('venda', company.id, account.id, { transaction_type: 'income', category_id: 'rev', amount: 5000 });
+  const purchase = row('compra', company.id, account.id, tags);
+  const back = row('volta', company.id, account.id, {
+    ...tags, transaction_type: 'income', is_reversal: marked, reversal_of_id: marked ? 'compra' : null,
+    category_id: marked ? fix.id : null,
+  });
+  return { view, company, account, fix, project, sale, purchase, back, list: [sale, purchase, back] };
+}
+
+const context = (companyId: string) => ({ scope: 'company' as const, companyId });
+
+function dre(s: ReturnType<typeof scenario>, list: Transaction[], regime: 'cash' | 'competence') {
+  const report = computeDreReport({
+    transactions: list, categories: s.view.categories, companies: s.view.companies, accounts: s.view.accounts,
+    activeContext: context(s.company.id), regime, startDate: '2026-12-01', endDate: '2026-12-31',
+    compareStartDate: '2026-11-01', compareEndDate: '2026-11-30',
+  });
+  const expenses = report.lines.find((l) => l.id === 'operating_expenses')!;
+  return { gross: report.grossRevenueCurrent, net: report.netResultCurrent, expenses: expenses.currentAmount };
+}
+
+const period = (s: ReturnType<typeof scenario>, list: Transaction[]) =>
+  computePeriodMetrics(list, s.view.companies, s.view.accounts, context(s.company.id), 'cash', '2026-12-01', '2026-12-31', '2026-12-28');
 
 export function runReversalTests() {
   const cases: TestCase[] = [
@@ -93,6 +130,55 @@ export function runReversalTests() {
       for (const wrong of [{ company_id: 'c2' }, { status: 'canceled' as const }, { transaction_type: 'income' as const }]) {
         assert(validateReversal(entry, tx('d', wrong), [])?.includes('precisa ser uma saída'), JSON.stringify(wrong));
       }
+    }],
+    ['DRE: compra e devolução somam zero, e a Receita Bruta não inclui a devolução (CA2, CA3)', () => {
+      const s = scenario(true);
+      for (const regime of ['cash', 'competence'] as const) {
+        const d = dre(s, s.list, regime);
+        assertEqual(d.expenses, 0, `despesas (${regime})`);
+        assertEqual(d.gross, 5000, `receita bruta (${regime})`);
+        assertEqual(d.net, 5000, `resultado (${regime})`);
+      }
+      assertEqual(dre(s, scenario(false).list, 'cash').gross, 5023.2, 'sem a marca, somava na receita');
+    }],
+
+    ['período só com estorno: a categoria fica negativa', () => {
+      const s = scenario(true);
+      assertEqual(dre(s, [s.back], 'cash').expenses, -23.2, 'despesas');
+      assertEqual(period(s, [s.back]).outflows, -23.2, 'saídas');
+    }],
+
+    ['cartões: o estorno abate as Saídas; resultado e saldo não mudam (CA4, CA11)', () => {
+      const s = scenario(true);
+      const [marked, plain] = [period(s, s.list), period(s, scenario(false).list)];
+      assertEqual(marked.inflows, 5000, 'entradas');
+      assertEqual(marked.outflows, 0, 'saídas');
+      assertEqual(marked.periodResult, plain.periodResult, 'resultado');
+      assertEqual(marked.projectedBalance, plain.projectedBalance, 'saldo projetado');
+      const balance = (list: Transaction[]) =>
+        computeAccountBalances(s.view.accounts, list, s.view.companies, context(s.company.id))[0]!.current_balance;
+      assertEqual(balance(s.list), balance(scenario(false).list), 'saldo da conta');
+    }],
+
+    ['rankings, projeto e base de imposto não contam o estorno como receita (CA10)', () => {
+      const s = scenario(true);
+      const rankings = computeWinnersAndLosers({
+        transactions: s.list, categories: s.view.categories, productsServices: s.view.productsServices,
+        projects: s.view.projects, companies: s.view.companies, accounts: s.view.accounts,
+        activeContext: context(s.company.id), startDate: '2026-12-01', endDate: '2026-12-31',
+      });
+      assertEqual(rankings.companies[0]!.revenue, 5000, 'receita da empresa');
+      assertEqual(rankings.companies[0]!.operatingExpenses, 0, 'despesas da empresa');
+      assertEqual(rankings.products[0]!.revenue, 0, 'receita do produto');
+      assertEqual(rankings.products[0]!.directCosts, 0, 'custo do produto');
+      assertEqual(rankings.projects[0]!.realizedRevenue, 0, 'receita do projeto');
+      assertEqual(rankings.projects[0]!.realizedCosts, 0, 'custo do projeto');
+      const feasibility = calculateProjectFeasibility({
+        project: s.project, forecastItems: [], transactions: s.list, companyCashBeforeProject: 0, todayISO: '2026-12-28',
+      });
+      assertEqual(feasibility.realizedRevenueTotal, 0, 'receita realizada');
+      assertEqual(feasibility.realizedOutflowsTotal, 0, 'saída realizada');
+      assertEqual(revenueTaxBase(s.list, s.company.id, '2026-12-01', '2026-12-31'), 5000, 'base de imposto');
     }],
   ];
   return runCases(cases);

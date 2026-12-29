@@ -1,6 +1,6 @@
 # Tasks 015 — Dinheiro transferido não vira receita; desfazer reconhece o que a importação criou
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Plan:** `specs/015-transferencia-e-desfazer/plan.md` (aprovado em 2026-12-29)
 - **Branch:** `feat/015-transferencia-e-desfazer`
 - **Aprovado em:** 2026-12-29 ("sim, escreva e execute")
@@ -17,8 +17,9 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(015): desc
   **Pronto quando:** venda da lista aparece em "criados por ela", mesmo sem linha. (CA4, CA5)
 - [x] T05 — `docs/architecture.md`. **Pronto quando:** descreve a regra de transferência e a lista de criados.
 - [x] T06 — Aplicar a `0016` no Supabase pelo navegador (autorizado). **Pronto quando:** consulta de leitura mostra a coluna e a função nova.
-- [ ] T07 — Publicar `dev` → `main`. **Pronto quando:** `tsc`, testes e build passam, o deploy termina e o cfo responde.
-- [ ] T08 — Verificação final no cfo contra todos os critérios, com conta "ZZ Teste" apagada depois. (CA1–CA8)
+- [x] T07 — Publicar `dev` → `main`. **Pronto quando:** `tsc`, testes e build passam, o deploy termina e o cfo responde.
+- [x] T08 — Verificação final no cfo contra todos os critérios, com conta "ZZ Teste" apagada depois. (CA1–CA8)
 
 ## Notas de execução
-(decisões e descobertas durante a implementação; mudança de escopo → parar e atualizar a spec)
+- T07: PRs #57 (dev) e #58 (main).
+- T08: há vendas reais do Asaas desde 27/10/2026; o teste dele usou só períodos anteriores.

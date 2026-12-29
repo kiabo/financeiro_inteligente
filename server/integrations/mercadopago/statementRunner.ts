@@ -367,11 +367,12 @@ async function createSale(ctx: Context, movement: MercadoPagoMovement, payment: 
     });
     if (manual) return;
   }
-  await upsertPayment(deps.txStore, {
+  const outcome = await upsertPayment(deps.txStore, {
     tenantId: run.tenant_id,
     source: 'mercadopago',
     ref,
     intent: 'settled',
     planned: planned.map((row) => ({ ...row })),
   });
+  if (outcome.action === 'created') await deps.statements.recordCreated(run.tenant_id, run.import_id!, outcome.ids);
 }

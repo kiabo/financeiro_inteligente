@@ -1,6 +1,6 @@
 import type { OperationType } from '../../../src/modules/integrations/operationTypes.ts';
 import { maskDocuments } from '../history/maskDocuments.ts';
-import { mercadoPagoPayerName } from '../webhooks/adapters/mercadopago.ts';
+import { isMercadoPagoTransferIn, mercadoPagoPayerName } from '../webhooks/adapters/mercadopago.ts';
 import { roundMoney, toISODateBR, toNumberOrNull } from '../webhooks/utils.ts';
 
 /**
@@ -75,8 +75,7 @@ export function mapMercadoPagoMovements(payment: Obj, ownAccountId: string, toda
       .filter((f) => f.fee_payer !== 'payer')
       .reduce((s, f) => s + money(f.amount), 0);
     const net = toNumberOrNull(details.net_received_amount) === null ? roundMoney(gross - fees) : money(details.net_received_amount);
-    const fromBank = asObj(asObj(payment.point_of_interaction).business_info).sub_unit === 'money_inflows';
-    const transfer = fromBank || payer === ownAccountId || operation === 'money_transfer' || operation === 'account_fund';
+    const transfer = isMercadoPagoTransferIn(payment, ownAccountId);
     const base = { key: `mercadopago:${id}`, date, amount: net, counterparty: mercadoPagoPayerName(payment), sourceType };
     if (transfer) {
       const fallback = payment.payment_method_id === 'pix' ? 'Pix recebido' : 'Dinheiro recebido';

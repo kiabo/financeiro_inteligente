@@ -1,5 +1,11 @@
 import { asaasBaseFields } from '../webhooks/adapters/asaas.ts';
-import { isMercadoPagoReceipt, MERCADOPAGO_OWN_PAYMENT_REASON, normalizeMercadoPagoPayment } from '../webhooks/adapters/mercadopago.ts';
+import {
+  isMercadoPagoReceipt,
+  isMercadoPagoTransferIn,
+  MERCADOPAGO_OWN_PAYMENT_REASON,
+  MERCADOPAGO_TRANSFER_REASON,
+  normalizeMercadoPagoPayment,
+} from '../webhooks/adapters/mercadopago.ts';
 import type { NormalizedPaymentEvent } from '../webhooks/types.ts';
 import { roundMoney, toISODateBR, toNumberOrNull } from '../webhooks/utils.ts';
 
@@ -134,7 +140,8 @@ export function mapAsaasPayment(payment: Obj, customerName: string | null, now: 
 /**
  * Pagamento do Mercado Pago (item de `GET /v1/payments/search`; mesma estrutura de `GET /v1/payments/{id}`).
  * `ownAccountId` é o id da conta dona do token: a busca também devolve pagamentos em que a conta é a PAGADORA
- * (compras), que não são receita. Só entram os que têm esta conta como recebedora (`collector_id`).
+ * (compras), que não são receita. Só entram os que têm esta conta como recebedora (`collector_id`) e não são
+ * dinheiro transferido (spec 015).
  */
 export function mapMercadoPagoPayment(payment: Obj, now: Date, ownAccountId: string): HistoryPayment {
   const { normalized, status, paymentRef } = normalizeMercadoPagoPayment(payment, '', now);
@@ -142,6 +149,9 @@ export function mapMercadoPagoPayment(payment: Obj, now: Date, ownAccountId: str
 
   if (!isMercadoPagoReceipt(payment, ownAccountId)) {
     return ignored('mercadopago', status, paymentRef, MERCADOPAGO_OWN_PAYMENT_REASON, now);
+  }
+  if (isMercadoPagoTransferIn(payment, ownAccountId)) {
+    return ignored('mercadopago', status, paymentRef, MERCADOPAGO_TRANSFER_REASON, now);
   }
 
   const gross = roundMoney(toNumberOrNull(payment.transaction_amount) ?? 0);

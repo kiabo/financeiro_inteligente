@@ -65,6 +65,19 @@ export interface NormalizedMercadoPagoPayment {
   net: number | null;
 }
 
+export const MERCADOPAGO_TRANSFER_REASON = 'dinheiro transferido para a conta, não é venda (entra por "Importar movimentações")';
+
+/**
+ * Dinheiro que entra sem venda: de outro banco, da própria conta ou transferido por alguém. O Mercado Pago não diz
+ * se é do titular ou de um cliente, então não vira receita sozinho (spec 015). Regra única dos três caminhos.
+ */
+export function isMercadoPagoTransferIn(payment: Obj, ownAccountId: string): boolean {
+  const operation = payment.operation_type;
+  const payer = String(payment.payer_id ?? asObj(payment.payer).id ?? '');
+  const fromBank = asObj(asObj(payment.point_of_interaction).business_info).sub_unit === 'money_inflows';
+  return fromBank || payer === ownAccountId || operation === 'money_transfer' || operation === 'account_fund';
+}
+
 /** Nome do pagador (first_name + last_name), sem e-mail nem documento. Ausente → null. */
 export function mercadoPagoPayerName(payment: Obj): string | null {
   const payer = asObj(payment.payer);
@@ -203,11 +216,17 @@ export function createMercadoPagoAdapter(
       }
       const payment = await fetcher(dataId, secrets.apiAccessToken);
       const { normalized: event, status, paymentRef, feeSum, net } = normalizeMercadoPagoPayment(payment, dataId, ctx.now);
-      // Compra da própria conta não é receita nem estorno: ela entra pelo extrato (spec 011).
-      // Se a conta não puder ser identificada, o erro faz o Mercado Pago reenviar o aviso.
-      const normalized: NormalizedPaymentEvent = isMercadoPagoReceipt(payment, await identifyAccount(secrets.apiAccessToken))
-        ? event
-        : { ...event, kind: 'ignored', grossAmount: 0, feeAmount: null, netAmount: null, counterpartyName: null, ignoredReason: MERCADOPAGO_OWN_PAYMENT_REASON };
+      // Compra da própria conta (spec 011) e dinheiro transferido (spec 015) não são receita nem estorno: entram
+      // pelo extrato. Se a conta não puder ser identificada, o erro faz o Mercado Pago reenviar o aviso.
+      const ownId = await identifyAccount(secrets.apiAccessToken);
+      const skip = !isMercadoPagoReceipt(payment, ownId)
+        ? MERCADOPAGO_OWN_PAYMENT_REASON
+        : isMercadoPagoTransferIn(payment, ownId)
+          ? MERCADOPAGO_TRANSFER_REASON
+          : null;
+      const normalized: NormalizedPaymentEvent = skip
+        ? { ...event, kind: 'ignored', grossAmount: 0, feeAmount: null, netAmount: null, counterpartyName: null, ignoredReason: skip }
+        : event;
 
       // Idempotência por (pagamento, status): "created" e "updated" do mesmo status não duplicam
       return {

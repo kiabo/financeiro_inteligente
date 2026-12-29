@@ -24,7 +24,7 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
 - [x] T05 — **Conciliação**: a mesma opção ao criar a partir de linha de entrada (`reconciliationPlan.ts`,
   `ReconciliationView.tsx`), sem "Salvar como regra". **Pronto quando:** testes em `extrato.test.ts` cobrem a
   gravação da marca e a recusa em linha de saída. (CA5, CA6, CA8)
-- [ ] T06 — Exibição: identificação "Estorno" na lista (computador e celular) e total negativo na DRE sem parecer
+- [x] T06 — Exibição: identificação "Estorno" na lista (computador e celular) e total negativo na DRE sem parecer
   gasto. **Pronto quando:** as duas telas mostram isso no modo demonstração. (CA2)
 - [ ] T07 — Restauração de backup preenche `is_reversal`, `off_statement` e `created_transaction_ids` ausentes; parágrafo
   em `docs/architecture.md`. **Pronto quando:** teste restaura um backup sem esses campos no SQL gerado, e

@@ -1,6 +1,6 @@
 # Tasks 014 — Estorno na categoria da despesa original
 
-- **Status:** em-andamento
+- **Status:** concluído
 - **Plan:** `specs/014-estorno-categoria-despesa/plan.md` (aprovado em 2026-12-29)
 - **Branch:** `feat/014-estorno-categoria-despesa`
 - **Aprovado em:** 2026-12-29 ("aprovo as tarefas da spec 014")
@@ -31,8 +31,8 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
   `npx tsc --noEmit && npm test && npm run build` passam.
 - [x] T08 — Aplicar a `0017` no Supabase pelo navegador (já autorizado), depois de T01. **Pronto quando:** as colunas
   e as funções novas aparecem no banco.
-- [ ] T09 — PR para `dev` e promoção para `main`. **Pronto quando:** o deploy passa no healthcheck.
-- [ ] T10 — Verificação no cfo (`/sdd-verify 014`), com conta "ZZ Teste" para os casos que criam dados, apagada ao
+- [x] T09 — PR para `dev` e promoção para `main`. **Pronto quando:** o deploy passa no healthcheck.
+- [x] T10 — Verificação no cfo (`/sdd-verify 014`), com conta "ZZ Teste" para os casos que criam dados, apagada ao
   final. **Pronto quando:** CA1–CA11 registrados na spec com evidência, ou marcados como não verificados e o motivo.
 
 ## Notas de execução
@@ -43,3 +43,5 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
 - T03: a base de imposto virou a função `revenueTaxBase` (`healthEngine.ts`), para ter teste.
 - T08 (2026-12-29): `0017` aplicada no Supabase pelo SQL Editor (conteúdo conferido por hash) e verificada por consulta de
   leitura: colunas, gatilho, restrição, função do extrato e permissão de `authenticated`.
+- T09 (2026-12-29): PRs #61 (`dev`) e #62 (`main`); deploy da `main` passou e o cfo respondeu 200.
+- T10 (2026-12-29): CA1–CA11 registrados na spec; CA4 com ressalva sobre o valor do saldo escrito no critério.

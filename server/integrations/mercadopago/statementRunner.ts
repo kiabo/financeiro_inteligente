@@ -33,7 +33,7 @@ type Obj = Record<string, unknown>;
 
 export interface MercadoPagoStatementSource {
   identifyAccount(): Promise<string>;
-  searchUpdated(params: { start: string; end: string; offset: number; limit?: number }): Promise<{ items: Obj[]; hasMore: boolean }>;
+  searchUpdated(params: { start: string; end: string; offset: number; limit?: number }): Promise<{ items: Obj[]; hasMore: boolean; advance?: number }>;
   getPayment(id: string): Promise<Obj>;
 }
 
@@ -246,7 +246,7 @@ export async function stepMercadoPagoRun(
       ...run.cursor,
       providerAccountId: ownId,
       window: exhausted ? run.cursor.window + 1 : run.cursor.window,
-      offset: exhausted ? 0 : run.cursor.offset + page.items.length,
+      offset: exhausted ? 0 : run.cursor.offset + (page.advance ?? page.items.length),
     };
     run = await deps.runs.update(tenantId, run.id, {
       cursor,

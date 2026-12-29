@@ -289,6 +289,8 @@ export class AsaasClient extends ReadOnlyClient {
 // ----------------------------------------------------------------------------
 /** Menor que qualquer teto citado na documentação (T01). */
 export const MERCADOPAGO_PAGE_SIZE = 50;
+/** Leituras de cada página do extrato: a consulta do Mercado Pago responde ora com tudo, ora com parte (spec 011) */
+export const MERCADOPAGO_SEARCH_READS = 6;
 
 export interface MercadoPagoPage {
   items: Array<Record<string, unknown>>;
@@ -341,19 +343,30 @@ export class MercadoPagoClient extends ReadOnlyClient {
   /**
    * Extrato (spec 011): pagamentos atualizados entre `start` e `end` (inclusive), o que alcança o que foi
    * criado, liberado ou estornado no intervalo. Traz recebimentos e pagamentos feitos pela conta.
+   * A mesma consulta pode devolver só parte dos pagamentos (visto na conta real: 5 ou 9 no mesmo mês), por isso
+   * a página é lida várias vezes e o resultado é juntado. `advance` é o quanto avançar até a próxima página.
    */
-  searchUpdated(params: { start: string; end: string; offset: number; limit?: number }): Promise<MercadoPagoPage> {
-    return this.search(
-      {
-        sort: 'date_created',
-        criteria: 'asc',
-        range: 'date_last_updated',
-        begin_date: `${params.start}T00:00:00.000-03:00`,
-        end_date: `${params.end}T23:59:59.999-03:00`,
-      },
-      params.offset,
-      params.limit ?? MERCADOPAGO_PAGE_SIZE
-    );
+  async searchUpdated(params: { start: string; end: string; offset: number; limit?: number }): Promise<MercadoPagoPage & { advance: number }> {
+    const query = {
+      sort: 'date_created',
+      criteria: 'asc',
+      range: 'date_last_updated',
+      begin_date: `${params.start}T00:00:00.000-03:00`,
+      end_date: `${params.end}T23:59:59.999-03:00`,
+    };
+    const byId = new Map<string, Record<string, unknown>>();
+    let total: number | null = null;
+    let hasMore = false;
+    let advance = 0;
+    for (let read = 0; read < MERCADOPAGO_SEARCH_READS; read += 1) {
+      const page = await this.search(query, params.offset, params.limit ?? MERCADOPAGO_PAGE_SIZE);
+      for (const item of page.items) byId.set(String(item.id), item);
+      if (page.total !== null) total = Math.max(total ?? 0, page.total);
+      hasMore ||= page.hasMore;
+      advance = Math.max(advance, page.items.length);
+    }
+    const items = [...byId.values()].sort((a, b) => String(a.date_created ?? '').localeCompare(String(b.date_created ?? '')));
+    return { items, total, hasMore, advance };
   }
 
   /** Um pagamento, com os estornos dele. */

@@ -11,7 +11,7 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
   `0012`, rollback comentado) e `supabase/tests/0017_test.sql`. **Pronto quando:** num Postgres descartável a
   migration roda duas vezes sem erro e o teste passa, incluindo exclusão de despesa, empresa, perfil e desfazer
   importação com estorno vinculado. (CA8)
-- [ ] T02 — Regra em `core/reversal.ts`, campos novos em `types.ts` e `core/__tests__/reversal.test.ts` registrado
+- [x] T02 — Regra em `core/reversal.ts`, campos novos em `types.ts` e `core/__tests__/reversal.test.ts` registrado
   em `scripts/run-tests.ts`. **Pronto quando:** testes de categorias oferecidas, ordem das candidatas, cópia da
   despesa e limite da soma passam. (CA1, CA7, CA8)
 - [ ] T03 — Cálculos lendo o estorno como despesa negativa: DRE, rankings, `computePeriodMetrics`, resultado do

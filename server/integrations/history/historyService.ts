@@ -10,6 +10,7 @@ import {
   type RunKind,
 } from './historyRunner.ts';
 import { startStatementRun, stepStatementRun, type StatementDeps } from './statementRunner.ts';
+import { startMercadoPagoRun, stepMercadoPagoRun, type MercadoPagoStatementDeps } from '../mercadopago/statementRunner.ts';
 import { startSicoobRun, stepSicoobRun, type SicoobDeps } from '../sicoob/sicoobRunner.ts';
 import type { IntegrationConnectionRow } from '../webhooks/webhookCore.ts';
 
@@ -24,6 +25,8 @@ export interface HistoryServiceDeps extends HistoryDeps {
   findLatest(tenantId: string, connectionId: string, kind: RunKind): Promise<import('./historyRunner.ts').RunRecord | null>;
   /** Dependências da importação do extrato (spec 009) */
   statement: StatementDeps;
+  /** Dependências da importação do extrato do Mercado Pago (spec 011) */
+  mercadopago: MercadoPagoStatementDeps;
   /** Dependências da importação do extrato do Sicoob (spec 010) */
   sicoob: SicoobDeps;
 }
@@ -59,7 +62,8 @@ export async function startHistoryImport(
     start: text(params.body.period_start),
     end: text(params.body.period_end),
   };
-  return kind === 'statement' ? startStatementRun(deps.statement, input) : startRun(deps, input);
+  if (kind === 'payments') return startRun(deps, input);
+  return connection.provider === 'mercadopago' ? startMercadoPagoRun(deps.mercadopago, input) : startStatementRun(deps.statement, input);
 }
 
 export async function stepHistoryImport(deps: HistoryServiceDeps, params: { tenantId: string; runId: string }): Promise<PublicRun> {
@@ -68,7 +72,8 @@ export async function stepHistoryImport(deps: HistoryServiceDeps, params: { tena
   const connection = await requireConnection(deps, params.tenantId, run.connection_id);
   if (run.provider === 'sicoob') return stepSicoobRun(deps.sicoob, { tenantId: params.tenantId, runId: params.runId, connection });
   const input = { tenantId: params.tenantId, runId: params.runId, connection, apiKey: deps.getApiKey(connection) };
-  return run.kind === 'statement' ? stepStatementRun(deps.statement, input) : stepRun(deps, input);
+  if (run.kind !== 'statement') return stepRun(deps, input);
+  return run.provider === 'mercadopago' ? stepMercadoPagoRun(deps.mercadopago, input) : stepStatementRun(deps.statement, input);
 }
 
 export const getHistoryImport = (deps: HistoryServiceDeps, params: { tenantId: string; runId: string }) => getRun(deps, params);

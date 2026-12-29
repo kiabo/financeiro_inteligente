@@ -2,7 +2,7 @@
 
 - **Status:** aprovado
 - **Criada em:** 2026-12-27
-- **Atualizada em:** 2026-12-28
+- **Atualizada em:** 2026-12-29 (fonte trocada para a consulta direta de pagamentos)
 - **Aprovada em:** 2026-12-28 ("aprovo a spec 011, só a conta da empresa por enquanto")
 - **Responsável pela aprovação:** usuário
 
@@ -28,9 +28,9 @@ importação de histórico, não existe no aviso automático. Se o Mercado Pago 
 
 ### Importar
 1. Numa conexão Mercado Pago com chave de API há a ação **"Importar movimentações"**: o titular escolhe o **período** (máx. 12 meses) e a **conta** (da empresa da conexão).
-2. O Mercado Pago gera o extrato como um relatório, que leva alguns minutos: a tela mostra "preparando", permite sair e retomar ou cancelar, e importa quando fica pronto.
-3. Cada movimentação que altera o saldo vira **uma linha** na Conciliação Bancária daquela conta, com data, valor, descrição e tipo da lista única (spec 008).
-   Tipo desconhecido entra como "Outros": **nenhuma linha é descartada**.
+2. A importação consulta os pagamentos da conta e termina em instantes; se for interrompida, dá para retomar ou cancelar.
+3. Cada movimentação que altera o saldo **e que a consulta devolve** vira **uma linha** na Conciliação Bancária daquela conta, com data, valor, descrição e tipo da lista única (spec 008).
+   Tipo desconhecido entra como "Outros". O que foi pago com cartão de crédito ou boleto não altera o saldo e não vira linha.
 4. Linhas anteriores à data de início da conta são ignoradas. O resumo mostra: novas, já importadas, resolvidas sozinhas, a classificar e ignoradas.
 5. Reimportar o mesmo período, ou um sobreposto, não repete linha nem lançamento.
 6. Se o período já tiver linhas vindas de arquivo (PDF, OFX, CSV) na mesma conta, a tela avisa **antes de gravar** e oferece desfazer aquela importação (como no Sicoob).
@@ -39,32 +39,33 @@ importação de histórico, não existe no aviso automático. Se o Mercado Pago 
 
 ### Resolvido sozinho (há certeza)
 9. Recebimento já no sistema (aviso automático ou "Importar histórico"): a linha é ligada a ele, sem criar outro.
-10. Recebimento que ainda não está no sistema: a receita é criada e ligada à linha.
-11. Taxas cobradas pelo Mercado Pago: ligadas à taxa já lançada ou criadas como despesa de taxas de meios de pagamento. Mesmo quando o Mercado Pago mostrar o
-    recebimento já descontado, o sistema registra a receita cheia e a taxa, e o efeito no saldo é o do Mercado Pago.
+10. **Venda** que ainda não está no sistema: a receita é criada e ligada à linha.
+11. Taxas cobradas pelo Mercado Pago numa venda: a receita fica cheia, a taxa vira despesa de taxas de meios de pagamento e o efeito no saldo é o do Mercado Pago.
 12. As regras do titular (spec 008) valem nas linhas que sobram.
 
 ### Fica na fila de revisão
-13. Compras, assinaturas, Pix enviado, transferências, saques, bloqueios, contestações e estornos sem cobrança conhecida, com o tipo sugerido.
-    Onde o Mercado Pago informar para quem foi, a linha mostra o nome.
+13. Compras, assinaturas, Pix enviado, transferências e estornos sem cobrança conhecida, com o tipo sugerido.
+    **Dinheiro que entra vindo de outro banco** (transferência ou Pix por chave, por exemplo da própria empresa) não vira receita sozinho: vai para a fila.
+    Onde o Mercado Pago informar para quem foi (nas compras, a descrição), a linha mostra.
 
 ### Conferir o saldo
-14. A tela da conta mostra o saldo do sistema na data da última linha e, quando o relatório informar o saldo, o do Mercado Pago e a diferença (como na 008).
+14. A consulta não informa o saldo do Mercado Pago: o titular compara o saldo do sistema com o do aplicativo.
+    Movimentos que a consulta não traz são lançados à mão.
 
 ### Aviso automático
 15. Um aviso do Mercado Pago sobre um pagamento **feito pela própria conta** não cria receita nem estorno. A compra entra pelo extrato e vai para a fila.
 
 ## Critérios de aceite
-- [ ] CA1: importar um período cria uma linha por movimentação; contagem, soma das entradas e soma das saídas conferem com o extrato mostrado no Mercado Pago, **incluindo** compras e Pix enviados.
+- [ ] CA1: importar um período cria uma linha por movimentação que a consulta devolve, **incluindo** compras e Pix enviados, com os valores do extrato mostrado no Mercado Pago (IOF incluído).
 - [ ] CA2: reimportar o mesmo período, ou um sobreposto, resulta em 0 linhas e 0 lançamentos novos.
-- [ ] CA3: um recebimento já no sistema é ligado a ele; um aviso automático ou "Importar histórico" posterior não duplica.
-- [ ] CA4: cada taxa aparece uma única vez como despesa, e o recebimento menos a taxa é igual ao que entrou no saldo.
-- [ ] CA5: compra, Pix enviado e transferência ficam na fila até o titular decidir (salvo regra dele).
-- [ ] CA6: com a fila vazia e o saldo inicial correto, a diferença entre o saldo do sistema e o do Mercado Pago é R$ 0,00.
+- [ ] CA3: uma venda já no sistema é ligada a ela; um aviso automático ou "Importar histórico" posterior não duplica.
+- [ ] CA4: cada taxa de venda aparece uma única vez como despesa, e a venda menos a taxa é igual ao que entrou no saldo.
+- [ ] CA5: compra, Pix enviado e transferência (inclusive dinheiro que entra de outro banco) ficam na fila até o titular decidir (salvo regra dele).
+- [ ] CA6: (retirado em 2026-12-29: a consulta direta não informa o saldo do Mercado Pago.)
 - [ ] CA7: linhas anteriores à data de início da conta não entram.
-- [ ] CA8: nada é pago, transferido, estornado nem alterado em cobranças no Mercado Pago; chave inválida ou relatório que falha mostra mensagem clara e permite tentar de novo.
-- [ ] CA9: nomes e textos das linhas não saem para IA externa; o log não os guarda; CPF, CNPJ e dados bancários de terceiros não são armazenados.
-- [ ] CA10: testes automáticos cobrem tipos, ligação com recebimentos, taxas, repetição e relatório ainda em preparo, com respostas de exemplo.
+- [ ] CA8: o sistema só lê: nada é criado, pago, transferido nem alterado no Mercado Pago; chave inválida ou consulta que falha mostra mensagem clara e permite tentar de novo.
+- [ ] CA9: nomes e textos das linhas não saem para IA externa; o log não os guarda; CPF, CNPJ, e-mail e dados bancários de terceiros não são armazenados.
+- [ ] CA10: testes automáticos cobrem tipos, ligação com vendas, taxas e repetição, com respostas de exemplo.
 - [ ] CA11: um aviso automático de pagamento feito pela própria conta não cria lançamento (teste automático).
 - [ ] CA12: havendo linhas de arquivo na mesma conta e período, a tela avisa antes de gravar.
 - [ ] CA13: desfazer a importação remove as linhas; lançamentos que já existiam continuam.
@@ -79,10 +80,9 @@ importação de histórico, não existe no aviso automático. Se o Mercado Pago 
 
 ## Restrições e princípios aplicáveis
 - Constituição nº 1 (privacidade), nº 3 (chave cifrada), nº 4 (idempotência), nº 5 (dinheiro `NUMERIC`), nº 6 (testes), nº 8 (sem jargão), nº 10 (conta real).
-- **Exceção ao "só leitura":** pedir o relatório exige criar uma configuração de relatório e o próprio relatório na conta Mercado Pago. Não mexe em dinheiro,
-  mas grava algo na conta. **Aprovada pelo usuário em 2026-12-28.**
+- A integração **só lê**. No teste de 2026-12-28 foram criados uma configuração de relatório (sem agendamento) e alguns relatórios na conta; o sistema não os usa.
 - Se precisar de migration, será só aditiva e aplicada **manualmente** no Supabase antes da publicação.
-- Relatórios reais e chaves **nunca** entram no repositório.
+- Respostas reais e chaves **nunca** entram no repositório.
 
 ## Pontos para o plan (não são perguntas ao usuário)
 - Fonte candidata: relatório de [dinheiro em conta](https://www.mercadopago.com.br/developers/en/docs/reports/account-money/introduction) (`/v1/account/settlement_report`), descrito como os movimentos que afetaram o saldo.
@@ -102,6 +102,8 @@ Nenhuma.
 2. Entra **só a conta da empresa**, por enquanto.
 3. As compras saem do **saldo** da conta: têm que aparecer na importação (CA1).
 4. Hoje não usa cofrinho.
+5. **2026-12-29:** usar a **consulta direta de pagamentos** em vez do relatório ("consulta direta"), sabendo que no teste ela trouxe 19 de 20 movimentos
+   (faltou um Pix pago por QR, lançado à mão) e que não informa o saldo do Mercado Pago.
 
 ## Registro de verificação
 (preenchido por `/sdd-verify`: critério, resultado, evidência, data)

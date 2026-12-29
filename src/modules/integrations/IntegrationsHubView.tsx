@@ -558,7 +558,7 @@ export const IntegrationsHubView: React.FC<IntegrationsHubViewProps> = ({
                       Importar histórico
                     </Button>
                   )}
-                  {c.provider === 'asaas' && (
+                  {supportsApiKey(c.provider) && (
                     <Button
                       size="sm"
                       variant="outline"

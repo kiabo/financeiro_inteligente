@@ -79,6 +79,44 @@ export class SupabaseStatementStore implements StatementStore {
     if (error) throw new Error(error.message);
   }
 
+  async recordCreated(tenantId: string, importId: string, transactionIds: string[]): Promise<void> {
+    if (transactionIds.length === 0) return;
+    const imports = () => getSupabaseAdmin().from('bank_statement_imports');
+    const current = await imports().select('created_transaction_ids').eq('id', importId).eq('tenant_id', tenantId).single();
+    if (current.error) throw new Error(current.error.message);
+    const known = (current.data as { created_transaction_ids: string[] | null }).created_transaction_ids ?? [];
+    const { error } = await imports()
+      .update({ created_transaction_ids: [...new Set([...known, ...transactionIds])] })
+      .eq('id', importId)
+      .eq('tenant_id', tenantId);
+    if (error) throw new Error(error.message);
+  }
+
+  /** Contagens por consulta própria: uma leitura comum para em mil linhas (spec 011). */
+  async importStats(tenantId: string, importId: string): Promise<{ lines: number; resolved: number; nextIndex: number }> {
+    const count = () =>
+      getSupabaseAdmin()
+        .from('reconciliation_items')
+        .select('id', { count: 'exact', head: true })
+        .eq('tenant_id', tenantId)
+        .eq('import_id', importId);
+    const [all, open, top] = await Promise.all([
+      count(),
+      count().eq('resolution', 'pending'),
+      getSupabaseAdmin()
+        .from('reconciliation_items')
+        .select('line_index')
+        .eq('tenant_id', tenantId)
+        .eq('import_id', importId)
+        .order('line_index', { ascending: false })
+        .limit(1),
+    ]);
+    const error = all.error ?? open.error ?? top.error;
+    if (error) throw new Error(error.message);
+    const highest = (top.data as Array<{ line_index: number }> | null)?.[0]?.line_index;
+    return { lines: all.count ?? 0, resolved: (all.count ?? 0) - (open.count ?? 0), nextIndex: highest === undefined ? 0 : highest + 1 };
+  }
+
   async findLines(tenantId: string, accountId: string, lineKeys: string[]): Promise<StatementLineRecord[]> {
     if (lineKeys.length === 0) return [];
     const { data, error } = await getSupabaseAdmin()

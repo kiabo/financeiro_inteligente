@@ -1,9 +1,10 @@
 # Plan 014 — Estorno na categoria da despesa original
 
-- **Status:** rascunho
+- **Status:** aprovado
 - **Spec:** `specs/014-estorno-categoria-despesa/spec.md` (aprovada em 2026-12-28)
 - **Criado em:** 2026-12-28
-- **Aprovado em:** —
+- **Aprovado em:** 2026-12-29 ("aprovo o plano da spec 014")
+- **Revisado em 2026-12-29:** migration renumerada de `0016` para `0017` (a `0016` é da spec 015); a restauração de backup também preenche `created_transaction_ids`.
 
 ## Abordagem
 
@@ -72,12 +73,13 @@ Não mudam: `computeAccountBalances`, views SQL de saldo, `reconciliationEngine`
   A leitura já usa `select('*')`.
 - `server/integrations/backupService.ts` → `buildRestoreSql`: preencher `is_reversal: false` e
   `off_statement: false` nas linhas de `transactions` que não tiverem o campo. Sem isso, um backup anterior à
-  `0016` falha na restauração (coluna `NOT NULL` recebe nulo); o mesmo já vale hoje para `off_statement`.
+  `0017` falha na restauração (coluna `NOT NULL` recebe nulo); o mesmo já vale hoje para `off_statement`
+  e para `bank_statement_imports.created_transaction_ids` (`0016`, spec 015), que entra na mesma correção com `[]`.
 - `docs/architecture.md`: parágrafo sobre o estorno.
 
 ## Banco de dados
 
-`supabase/migrations/0016_estorno.sql`, idempotente, só acrescenta:
+`supabase/migrations/0017_estorno.sql`, idempotente, só acrescenta:
 
 ```sql
 ALTER TABLE public.transactions
@@ -101,9 +103,9 @@ ALTER TABLE public.transactions
 - RLS e FORCE RLS já cobrem a tabela. Nenhuma migration restringe colunas de `transactions` por `GRANT`; conferir no
   teste que `authenticated` grava as duas novas.
 - Rollback comentado no fim do arquivo.
-- `supabase/tests/0016_test.sql`: padrões aceitos e recusados, soma acima da despesa, vínculo com outro tenant e
+- `supabase/tests/0017_test.sql`: padrões aceitos e recusados, soma acima da despesa, vínculo com outro tenant e
   outra empresa, linha do extrato com e sem os campos novos, excluir a despesa, excluir empresa e perfil que tenham
-  despesa com estorno vinculado.
+  despesa com estorno vinculado, e desfazer importação (`undo_statement_import`) que apague essa despesa.
 
 **Aplicação:** manual, no SQL Editor do Supabase, **antes** do merge na `dev` (h-cfo e cfo usam o mesmo banco). O
 usuário autorizou o agente a fazer isso pelo navegador, depois de testar num Postgres descartável local
@@ -117,7 +119,7 @@ Sem rota nova. `resolve_statement_line` aceita em `create` os campos opcionais `
 ## Riscos e mitigação
 
 - **Exclusão em cascata com o vínculo** (empresa ou perfil): o `SET NULL` dispara os gatilhos de integridade durante
-  a exclusão e pode recusá-la. Coberto no `0016_test.sql`; se falhar, trocar o `ON DELETE SET NULL` por limpeza em
+  a exclusão e pode recusá-la. Coberto no `0017_test.sql`; se falhar, trocar o `ON DELETE SET NULL` por limpeza em
   gatilho e atualizar este plano.
 - **Cálculo esquecido** somando o estorno como receita: antes de fechar, procurar `transaction_type === 'income'` em
   `src/` e `server/` e justificar cada ponto.
@@ -156,5 +158,4 @@ Automática (`npm test`): suíte nova `src/modules/core/__tests__/reversal.test.
 ## Entrega
 
 Branch `feat/014-estorno-categoria-despesa` saindo da `dev`. Ordem: migration testada → código e testes → aplicar a
-`0016` → PR para `dev` → promover para `main` (com `tsc`, testes e build passando) → `/sdd-verify` no cfo. Os arquivos
-desta spec ainda não têm commit; entram no primeiro commit da branch.
+`0017` → PR para `dev` → promover para `main` (com `tsc`, testes e build passando) → `/sdd-verify` no cfo.

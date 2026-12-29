@@ -13,7 +13,7 @@ import {
   type ParsedStatement,
   type StatementLine,
 } from './reconciliationEngine';
-import type { StatementActions } from './reconciliationPlan';
+import type { StatementActions, PaymentSource } from './reconciliationPlan';
 import { normalizeStatementText, selectNewLines, splitByStartDate } from './statementLines';
 import { planLineRules, ruleCandidates, type NewStatementRule, type StatementRule } from './statementRules';
 import type {
@@ -353,8 +353,13 @@ const chunks = <T,>(list: readonly T[], size = 100): T[][] =>
   Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 
 /** Lê direto do banco (inclui o outro lado de movimentos entre empresa e Pessoal). */
-export async function fetchImportUndoData(importId: string): Promise<{ itemIds: Set<string>; links: UndoLink[]; transactions: UndoTransaction[] }> {
+export async function fetchImportUndoData(
+  importId: string
+): Promise<{ itemIds: Set<string>; recordedIds: Set<string>; links: UndoLink[]; transactions: UndoTransaction[] }> {
   const sb = requireSupabase();
+  const own = await sb.from('bank_statement_imports').select('created_transaction_ids').eq('id', importId).single();
+  if (own.error) throw new Error(own.error.message);
+  const recordedIds = new Set((own.data as { created_transaction_ids: string[] | null }).created_transaction_ids ?? []);
   const items = await fetchAllRows<{ id: string }, { message: string }>((from, to) =>
     sb.from('reconciliation_items').select('id').eq('import_id', importId).order('id').range(from, to)
   );
@@ -384,7 +389,7 @@ export async function fetchImportUndoData(importId: string): Promise<{ itemIds: 
   };
 
   const mine = await linksBy('item_id', [...itemIds]);
-  const linked = await transactionsBy('id', [...new Set(mine.map((l) => l.transaction_id))]);
+  const linked = await transactionsBy('id', [...new Set([...mine.map((l) => l.transaction_id), ...recordedIds])]);
   const groups = [...new Set(linked.flatMap((t) => (t.cross_movement_id ? [String(t.cross_movement_id)] : [])))];
   const rows = new Map([...linked, ...(await transactionsBy('cross_movement_id', groups))].map((t) => [String(t.id), t]));
   const transactions = [...rows.values()].map((t) => ({
@@ -394,7 +399,7 @@ export async function fetchImportUndoData(importId: string): Promise<{ itemIds: 
     amount: num(t.amount),
     date: String(t.payment_date ?? t.due_date ?? ''),
   }));
-  return { itemIds, links: await linksBy('transaction_id', [...rows.keys()]), transactions };
+  return { itemIds, recordedIds, links: await linksBy('transaction_id', [...rows.keys()]), transactions };
 }
 
 export async function undoStatementImport(importId: string, deleteCreated: boolean): Promise<{ deleted: number; kept: number }> {
@@ -483,29 +488,33 @@ export interface ChargeIncome {
 }
 
 /**
- * Spec 009: receitas das cobranças do Asaas que ainda não têm estorno lançado, pela chave do pagamento.
- * Usado para deixar o estorno do extrato pronto para confirmar.
+ * Specs 009 e 011: receitas que ainda não têm estorno lançado, pela chave do pagamento no provedor.
+ * Usado para deixar o estorno do extrato pronto para confirmar. A chave do resultado é `origem:pagamento`.
  */
-export async function fetchRefundableCharges(paymentRefs: readonly string[]): Promise<Map<string, ChargeIncome>> {
+export async function fetchRefundableCharges(
+  payments: ReadonlyArray<{ source: PaymentSource; ref: string }>
+): Promise<Map<string, ChargeIncome>> {
   const out = new Map<string, ChargeIncome>();
-  const refs = [...new Set(paymentRefs)];
-  if (refs.length === 0) return out;
+  if (payments.length === 0) return out;
   const sb = requireSupabase();
   const refunded = new Set<string>();
-  for (let i = 0; i < refs.length; i += 100) {
-    const { data, error } = await sb
-      .from('transactions')
-      .select('external_ref, external_role, description, counterparty_name, product_service_id, project_id')
-      .eq('external_source', 'asaas')
-      .in('external_ref', refs.slice(i, i + 100))
-      .in('external_role', ['income', 'refund']);
-    if (error) throw new Error(error.message);
-    for (const row of (data ?? []) as Array<ChargeIncome & { external_ref: string; external_role: string }>) {
-      if (row.external_role === 'refund') refunded.add(row.external_ref);
-      else out.set(row.external_ref, row);
+  for (const source of new Set(payments.map((p) => p.source))) {
+    const refs = [...new Set(payments.filter((p) => p.source === source).map((p) => p.ref))];
+    for (let i = 0; i < refs.length; i += 100) {
+      const { data, error } = await sb
+        .from('transactions')
+        .select('external_ref, external_role, description, counterparty_name, product_service_id, project_id')
+        .eq('external_source', source)
+        .in('external_ref', refs.slice(i, i + 100))
+        .in('external_role', ['income', 'refund']);
+      if (error) throw new Error(error.message);
+      for (const row of (data ?? []) as Array<ChargeIncome & { external_ref: string; external_role: string }>) {
+        if (row.external_role === 'refund') refunded.add(`${source}:${row.external_ref}`);
+        else out.set(`${source}:${row.external_ref}`, row);
+      }
     }
   }
-  refunded.forEach((ref) => out.delete(ref));
+  refunded.forEach((key) => out.delete(key));
   return out;
 }
 

@@ -49,12 +49,12 @@ const COUNTERS: Array<{ key: keyof HistoryImportRun['counts']; label: string }> 
 ];
 
 /** Resumo do extrato; "a classificar" é o que entrou e não foi resolvido sozinho. */
-const statementSummary = (run: HistoryImportRun, byRule: number): Array<{ label: string; value: number }> => [
+const statementSummary = (run: HistoryImportRun, byRule: number, ignoredLabel: boolean): Array<{ label: string; value: number }> => [
   { label: 'Linhas novas', value: run.counts.created },
   { label: 'Resolvidas sozinhas', value: run.counts.updated + byRule },
   { label: 'A classificar', value: Math.max(0, run.counts.created - run.counts.updated - byRule) },
   { label: 'Já importadas', value: run.counts.ignored },
-  { label: 'Fora do período da conta', value: run.counts.marked_apart },
+  { label: ignoredLabel ? 'Ignoradas (antes do início da conta)' : 'Fora do período da conta', value: run.counts.marked_apart },
   { label: 'Erros', value: run.counts.failed },
 ];
 
@@ -80,6 +80,8 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
   const provider =
     connection?.provider === 'asaas' || connection?.provider === 'mercadopago' || connection?.provider === 'sicoob' ? connection.provider : null;
   const sicoob = provider === 'sicoob';
+  // O extrato do Mercado Pago vem da consulta de pagamentos, que não traz tudo nem o saldo (spec 011)
+  const mercadoPagoStatement = statement && provider === 'mercadopago';
   // O extrato do Sicoob é de uma conta só: a da conexão
   const fixedAccount = sicoob ? (connection?.account_id ?? '') : '';
   const providerName = connection ? PROVIDER_LABELS[connection.provider] : 'provedor';
@@ -122,20 +124,21 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
   const periodError = periodCheck && !periodCheck.ok ? periodCheck.message : null;
 
   // Antes de gravar: há linhas de arquivo na mesma conta e período?
+  const fileCheckAccount = fixedAccount || (mercadoPagoStatement ? accountId : '');
   useEffect(() => {
     setFileImports([]);
-    if (!fixedAccount || run || periodError) return;
+    if (!fileCheckAccount || run || periodError) return;
     let cancelled = false;
-    fetchFileImportsInPeriod(fixedAccount, start, end)
+    fetchFileImportsInPeriod(fileCheckAccount, start, end)
       .then((found) => !cancelled && setFileImports(found))
       .catch(() => !cancelled && setError('Não foi possível conferir se já há extrato de arquivo neste período.'));
     return () => {
       cancelled = true;
     };
-  }, [fixedAccount, start, end, run, periodError, fileCheck]);
+  }, [fileCheckAccount, start, end, run, periodError, fileCheck]);
 
   // Ao terminar: totais por mês, para conferir com o aplicativo do banco
-  const completedImport = sicoob && run?.status === 'completed' ? run.import_id : null;
+  const completedImport = (sicoob || mercadoPagoStatement) && run?.status === 'completed' ? run.import_id : null;
   useEffect(() => {
     setMonths([]);
     if (!completedImport) return;
@@ -239,7 +242,9 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
             {statement ? 'Importar movimentações' : 'Importar histórico'} — {connection?.label}
           </DialogTitle>
           <DialogDescription>
-            {sicoob
+            {mercadoPagoStatement
+              ? 'Busca no Mercado Pago os pagamentos do período: cada movimentação do saldo vira uma linha na Conciliação Bancária. Vendas e taxas são resolvidas sozinhas; compras, Pix e transferências ficam para você classificar. Importar o mesmo período de novo não duplica.'
+              : sicoob
               ? `Busca no ${providerName} o extrato da conta no período: cada movimentação vira uma linha na Conciliação Bancária. As suas regras são aplicadas e o resto fica para você classificar. Importar o mesmo período de novo não duplica.`
               : statement
               ? `Busca no ${providerName} o extrato da conta no período: cada movimentação vira uma linha na Conciliação Bancária. Recebimentos de cobranças, taxas e antecipações são resolvidos sozinhos; o resto fica para você classificar. Importar o mesmo período de novo não duplica.`
@@ -290,6 +295,7 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
                   <p className="text-[11px] text-[#72787D]">
                     {statement ? 'Movimentações do período' : 'Cobranças criadas no período'}, no máximo 12 meses por importação.
                     {sicoob ? ' O banco guarda um histórico limitado; meses sem extrato aparecem como aviso.' : ''}
+                    {mercadoPagoStatement ? ' O Mercado Pago pode não informar algum movimento (já visto: Pix pago por QR code): compare o saldo com o do aplicativo. Se faltar algo, importe o mesmo período de novo (não duplica) ou lance à mão.' : ''}
                   </p>
                 )}
               </div>
@@ -372,7 +378,7 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
               </div>
 
               <div className={`grid grid-cols-2 gap-2 ${statement ? 'sm:grid-cols-3' : 'sm:grid-cols-5'}`}>
-                {(statement ? statementSummary(run, rules?.byRule ?? 0) : COUNTERS.map((c) => ({ label: c.label, value: run.counts[c.key] }))).map((c) => (
+                {(statement ? statementSummary(run, rules?.byRule ?? 0, mercadoPagoStatement) : COUNTERS.map((c) => ({ label: c.label, value: run.counts[c.key] }))).map((c) => (
                   <div key={c.label} className="rounded-[6px] border border-[#E2E8F0] px-2.5 py-2 dark:border-[#1E2F3F]">
                     <p className="text-[18px] font-semibold tabular-nums">{c.value}</p>
                     <p className="text-[11px] leading-4 text-[#72787D]">{c.label}</p>
@@ -382,7 +388,9 @@ export const HistoryImportModal: React.FC<HistoryImportModalProps> = ({ connecti
 
               {months.length > 0 && (
                 <div className="space-y-1">
-                  <p className="text-[12px] font-semibold">Por mês, para conferir com o aplicativo do banco</p>
+                  <p className="text-[12px] font-semibold">
+                    Por mês, para conferir com o aplicativo {mercadoPagoStatement ? 'do Mercado Pago' : 'do banco'}
+                  </p>
                   <ul className="space-y-0.5 text-[12px] tabular-nums text-[#42484C] dark:text-[#9DB0C2]">
                     {months.map((m) => (
                       <li key={m.month}>

@@ -83,6 +83,19 @@ async function makeService(connection: IntegrationConnectionRow | null, seenKeys
   const deps: HistoryServiceDeps = {
     runs,
     statement,
+    mercadopago: {
+      runs,
+      txStore,
+      statements,
+      createSource: (apiKey) => {
+        seenKeys.push(apiKey);
+        return { identifyAccount: async () => '777', searchUpdated: async () => ({ items: [], hasMore: false }), getPayment: async () => ({}) };
+      },
+      loadCatalog: async () => ({ categories: [], products: [] }),
+      audit: async () => undefined,
+      now: () => NOW,
+      hash: (text) => `sha:${text}`,
+    },
     sicoob: {
       runs,
       statements: { getAccount: statements.getAccount.bind(statements), createImport: statements.createImport.bind(statements), updateImport: statements.updateImport.bind(statements), findLines: statements.findLines.bind(statements), insertLines: statements.insertLines.bind(statements) },
@@ -145,6 +158,15 @@ const cases: TestCase[] = [
     assertEqual(payments.kind, 'payments', 'padrão');
     const latest = await latestHistoryImport(deps, { tenantId: T, connectionId: 'conn-1', kind: 'statement' });
     assertEqual(latest?.id, run.id, 'a última de cada tipo');
+  }],
+  ['Mercado Pago: o extrato usa o executor do Mercado Pago (spec 011)', async () => {
+    const connection = connectionRow({ provider: 'mercadopago', label: 'Mercado Pago', credentials_encrypted: await sealedKey(API_KEY) });
+    const { deps, statements } = await makeService(connection);
+    let run = await startHistoryImport(deps, { tenantId: T, connectionId: 'conn-1', body: { ...body, kind: 'statement' } });
+    for (let i = 0; i < 20 && run.status === 'running'; i += 1) run = await stepHistoryImport(deps, { tenantId: T, runId: run.id });
+    assertEqual(run.provider, 'mercadopago', 'provedor');
+    assertEqual(run.status, 'completed', 'concluiu');
+    assertEqual(statements.imports.length, 1, 'um extrato');
   }],
   ['conexão devolvida ao navegador: só api_key_configured; nenhum campo cifrado nem a chave (CA1)', async () => {
     const sealed = await sealedKey(API_KEY);

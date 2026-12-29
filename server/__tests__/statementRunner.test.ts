@@ -194,6 +194,31 @@ const cases: TestCase[] = [
     eq(env.statements.imports[0]!.source_opening_balance, undefined);
   }],
 
+  // ---------------------------------------------------------------- o que o desfazer pode apagar (spec 015)
+  ['anota as vendas que criou e não a que já existia (spec 015, CA4, CA5, CA7)', async () => {
+    const env = setup();
+    await importedCharge(env, 'pay_ant');
+    const before = rows(env).map((r) => r.id);
+    await runImport(env);
+    const imp = env.statements.imports[0]!;
+    const created = rows(env).filter((r) => r.external_ref === 'pay_new' && r.external_role === 'income').map((r) => r.id);
+    eq((imp.created_transaction_ids ?? []).join(), created.join(), 'só a venda nova');
+    env.statements.undo(imp.id);
+    eq(rows(env).map((r) => r.id).join(), before.join(), 'fica só o que já existia');
+    await runImport(env);
+    eq(rows(env).filter((r) => r.external_ref === 'pay_new' && r.external_role === 'income').length, 1, 'recriada uma vez');
+  }],
+  ['venda a receber criada pela linha da taxa também é anotada, mesmo sem linha própria (spec 015, CA7)', async () => {
+    const env = setup();
+    env.source.entries = statement().filter((e) => e.id === 'ftn_02');
+    env.source.charges.pay_new = charge('pay_new', 100, { status: 'CONFIRMED', creditDate: undefined, paymentDate: undefined, estimatedCreditDate: '2026-12-30' });
+    await runImport(env);
+    const income = rows(env).find((r) => r.external_ref === 'pay_new' && r.external_role === 'income')!;
+    eq(income.status, 'pending', 'a receber');
+    assert((env.statements.imports[0]!.created_transaction_ids ?? []).includes(income.id), 'anotada');
+    eq(env.statements.links.filter((l) => l.transaction_id === income.id).length, 0, 'sem linha');
+  }],
+
   // ---------------------------------------------------------------- repetição
   ['reimportar o mesmo período ou um sobreposto: 0 linhas e 0 lançamentos novos (CA2)', async () => {
     const env = setup();

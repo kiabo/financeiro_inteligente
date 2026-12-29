@@ -1,3 +1,4 @@
+import { MercadoPagoClient } from '../../history/providerClients.ts';
 import {
   WebhookSignatureError,
   type NormalizedPaymentEvent,
@@ -32,6 +33,22 @@ export const defaultMercadoPagoFetcher: MercadoPagoFetcher = async (paymentId, a
   return (await res.json()) as Obj;
 };
 
+export type MercadoPagoAccountIdentifier = (accessToken: string) => Promise<string>;
+
+const defaultMercadoPagoAccountIdentifier: MercadoPagoAccountIdentifier = (accessToken) =>
+  new MercadoPagoClient(accessToken).identifyAccount();
+
+export const MERCADOPAGO_OWN_PAYMENT_REASON = 'pagamento feito por esta conta (não é recebimento)';
+
+/**
+ * Só é recebimento o pagamento que tem a conta da chave como recebedora (`collector_id`). Sem essa informação,
+ * não é. Regra única do aviso automático, da importação de histórico e da do extrato.
+ */
+export function isMercadoPagoReceipt(payment: Obj, ownAccountId: string): boolean {
+  const collector = payment.collector_id;
+  return collector !== undefined && collector !== null && String(collector) === ownAccountId;
+}
+
 function resolveDataId(ctx: { query: Record<string, string | undefined> }, payload: Obj): string {
   const fromQuery = ctx.query['data.id'] ?? ctx.query.id;
   const fromBody = asObj(payload.data).id;
@@ -46,6 +63,19 @@ export interface NormalizedMercadoPagoPayment {
   paymentRef: string;
   feeSum: number;
   net: number | null;
+}
+
+export const MERCADOPAGO_TRANSFER_REASON = 'dinheiro transferido para a conta, não é venda (entra por "Importar movimentações")';
+
+/**
+ * Dinheiro que entra sem venda: de outro banco, da própria conta ou transferido por alguém. O Mercado Pago não diz
+ * se é do titular ou de um cliente, então não vira receita sozinho (spec 015). Regra única dos três caminhos.
+ */
+export function isMercadoPagoTransferIn(payment: Obj, ownAccountId: string): boolean {
+  const operation = payment.operation_type;
+  const payer = String(payment.payer_id ?? asObj(payment.payer).id ?? '');
+  const fromBank = asObj(asObj(payment.point_of_interaction).business_info).sub_unit === 'money_inflows';
+  return fromBank || payer === ownAccountId || operation === 'money_transfer' || operation === 'account_fund';
 }
 
 /** Nome do pagador (first_name + last_name), sem e-mail nem documento. Ausente → null. */
@@ -111,7 +141,10 @@ export function normalizeMercadoPagoPayment(payment: Obj, fallbackId: string, no
   return { normalized, status, paymentRef: base.paymentRef, feeSum, net };
 }
 
-export function createMercadoPagoAdapter(fetcher: MercadoPagoFetcher = defaultMercadoPagoFetcher): PaymentProviderAdapter {
+export function createMercadoPagoAdapter(
+  fetcher: MercadoPagoFetcher = defaultMercadoPagoFetcher,
+  identifyAccount: MercadoPagoAccountIdentifier = defaultMercadoPagoAccountIdentifier
+): PaymentProviderAdapter {
   return {
     provider: 'mercadopago',
     displayName: 'Mercado Pago',
@@ -182,7 +215,18 @@ export function createMercadoPagoAdapter(fetcher: MercadoPagoFetcher = defaultMe
         throw new Error('Conexão Mercado Pago sem access token: não é possível consultar o pagamento.');
       }
       const payment = await fetcher(dataId, secrets.apiAccessToken);
-      const { normalized, status, paymentRef, feeSum, net } = normalizeMercadoPagoPayment(payment, dataId, ctx.now);
+      const { normalized: event, status, paymentRef, feeSum, net } = normalizeMercadoPagoPayment(payment, dataId, ctx.now);
+      // Compra da própria conta (spec 011) e dinheiro transferido (spec 015) não são receita nem estorno: entram
+      // pelo extrato. Se a conta não puder ser identificada, o erro faz o Mercado Pago reenviar o aviso.
+      const ownId = await identifyAccount(secrets.apiAccessToken);
+      const skip = !isMercadoPagoReceipt(payment, ownId)
+        ? MERCADOPAGO_OWN_PAYMENT_REASON
+        : isMercadoPagoTransferIn(payment, ownId)
+          ? MERCADOPAGO_TRANSFER_REASON
+          : null;
+      const normalized: NormalizedPaymentEvent = skip
+        ? { ...event, kind: 'ignored', grossAmount: 0, feeAmount: null, netAmount: null, counterpartyName: null, ignoredReason: skip }
+        : event;
 
       // Idempotência por (pagamento, status): "created" e "updated" do mesmo status não duplicam
       return {

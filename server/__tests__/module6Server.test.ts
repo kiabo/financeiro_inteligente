@@ -105,8 +105,8 @@ const cases: TestCase[] = [
     let fetchedWith = '';
     const adapter = createMercadoPagoAdapter(async (id, token) => {
       fetchedWith = `${id}|${token}`;
-      return { id: 123456, status: 'approved', transaction_amount: 200, fee_details: [{ amount: 9.98 }], transaction_details: { net_received_amount: 190.02 }, date_approved: '2026-11-25T10:00:00-03:00', money_release_date: '2026-11-25T10:00:00-03:00', description: 'Pedido' };
-    });
+      return { id: 123456, collector_id: 777, status: 'approved', transaction_amount: 200, fee_details: [{ amount: 9.98 }], transaction_details: { net_received_amount: 190.02 }, date_approved: '2026-11-25T10:00:00-03:00', money_release_date: '2026-11-25T10:00:00-03:00', description: 'Pedido' };
+    }, async () => '777');
     adapter.verifySignature(ctx, { signingSecret: 'mp-secret', apiAccessToken: 'APP_USR' }, {});
     const r = await adapter.resolve(JSON.parse(body), ctx, { signingSecret: 'mp-secret', apiAccessToken: 'APP_USR' }, {});
     assertEqual(fetchedWith, '123456|APP_USR', 'consulta a API com o token');
@@ -119,6 +119,92 @@ const cases: TestCase[] = [
     const sig = hmac('mp-secret', `id:111;request-id:req-1;ts:${ts};`);
     const ctx = ctxOf('{"type":"payment","data":{"id":"222"}}', { 'x-signature': `ts=${ts},v1=${sig}`, 'x-request-id': 'req-1' }, { 'data.id': '222' });
     await assertRejects(() => createMercadoPagoAdapter().verifySignature(ctx, { signingSecret: 'mp-secret' }, {}), /inválida/, 'id adulterado');
+  }],
+
+  ['Mercado Pago: compra da própria conta e estorno de compra são ignorados (spec 011, CA11)', async () => {
+    const body = { type: 'payment', data: { id: '555' } };
+    const ctx = ctxOf(JSON.stringify(body), {}, { 'data.id': '555' });
+    const secrets = { signingSecret: 'mp-secret', apiAccessToken: 'APP_USR' };
+    for (const status of ['approved', 'pending', 'refunded', 'charged_back']) {
+      // Conta 777 é a dona da chave; quem recebe é a 999 (loja) ou ninguém informado
+      for (const collector of [999, undefined]) {
+        const adapter = createMercadoPagoAdapter(
+          async () => ({ id: 555, collector_id: collector, status, transaction_amount: 80, transaction_amount_refunded: status === 'refunded' ? 80 : 0 }),
+          async () => '777'
+        );
+        const r = await adapter.resolve(body, ctx, secrets, {});
+        assertEqual(r.normalized.kind, 'ignored', `${status} de compra não lança nada`);
+        assertEqual(r.normalized.ignoredReason, 'pagamento feito por esta conta (não é recebimento)', 'motivo');
+        assertEqual(r.externalEventId, `mp:payment:555:${status}`, 'mesma chave de repetição');
+        assertClose(r.normalized.grossAmount, 0, 'sem valor');
+      }
+    }
+  }],
+  ['Mercado Pago: dinheiro transferido para a conta não vira receita nem estorno (spec 015, CA1)', async () => {
+    const body = { type: 'payment', data: { id: '557' } };
+    const ctx = ctxOf(JSON.stringify(body), {}, { 'data.id': '557' });
+    const secrets = { signingSecret: 'mp-secret', apiAccessToken: 'APP_USR' };
+    const transfers = [
+      { operation_type: 'regular_payment', point_of_interaction: { business_info: { sub_unit: 'money_inflows' } } },
+      { operation_type: 'money_transfer' },
+      { operation_type: 'account_fund' },
+      { operation_type: 'regular_payment', payer_id: 777 },
+    ];
+    for (const status of ['approved', 'pending', 'refunded']) {
+      for (const transfer of transfers) {
+        const adapter = createMercadoPagoAdapter(
+          async () => ({ id: 557, collector_id: 777, status, transaction_amount: 80, ...transfer }),
+          async () => '777'
+        );
+        const r = await adapter.resolve(body, ctx, secrets, {});
+        assertEqual(r.normalized.kind, 'ignored', `${status} ${transfer.operation_type}`);
+        assert(/transferido/.test(r.normalized.ignoredReason ?? ''), 'motivo claro');
+        assertClose(r.normalized.grossAmount, 0, 'sem valor');
+      }
+    }
+  }],
+  ['Mercado Pago: venda por QR Code, link ou maquininha continua virando receita (spec 015, CA3)', async () => {
+    const body = { type: 'payment', data: { id: '558' } };
+    for (const [operation, sub] of [['regular_payment', 'qr'], ['regular_payment', 'checkout_pro'], ['pos_payment', 'point']]) {
+      const adapter = createMercadoPagoAdapter(
+        async () => ({
+          id: 558, collector_id: 777, payer: { id: '456' }, status: 'approved', transaction_amount: 80,
+          operation_type: operation, point_of_interaction: { business_info: { sub_unit: sub } },
+        }),
+        async () => '777'
+      );
+      const r = await adapter.resolve(body, ctxOf(JSON.stringify(body), {}, { 'data.id': '558' }), { signingSecret: 's', apiAccessToken: 'APP_USR' }, {});
+      assertEqual(r.normalized.kind, 'payment_settled', `${operation}/${sub}`);
+      assertClose(r.normalized.grossAmount, 80, 'valor');
+    }
+  }],
+  ['Mercado Pago: estorno de recebimento desta conta continua lançando (spec 011)', async () => {
+    const body = { type: 'payment', data: { id: '556' } };
+    let askedWith = '';
+    const adapter = createMercadoPagoAdapter(
+      async () => ({ id: 556, collector_id: 777, status: 'refunded', transaction_amount: 80, transaction_amount_refunded: 80 }),
+      async (token) => {
+        askedWith = token;
+        return '777';
+      }
+    );
+    const r = await adapter.resolve(body, ctxOf(JSON.stringify(body), {}, { 'data.id': '556' }), { signingSecret: 's', apiAccessToken: 'APP_USR' }, {});
+    assertEqual(r.normalized.kind, 'refund', 'estorno de recebimento');
+    assertEqual(askedWith, 'APP_USR', 'identifica a conta com a chave da conexão');
+  }],
+  ['Mercado Pago: sem identificar a conta, o aviso falha para ser reenviado (spec 011)', async () => {
+    const body = { type: 'payment', data: { id: '557' } };
+    const adapter = createMercadoPagoAdapter(
+      async () => ({ id: 557, collector_id: 777, status: 'approved', transaction_amount: 80 }),
+      async () => {
+        throw new Error('Não foi possível identificar a conta');
+      }
+    );
+    await assertRejects(
+      () => adapter.resolve(body, ctxOf(JSON.stringify(body), {}, { 'data.id': '557' }), { signingSecret: 's', apiAccessToken: 'APP_USR' }, {}),
+      /identificar a conta/,
+      'não lança sem saber de quem é'
+    );
   }],
 
   // ---------------------------------------------------------------- Asaas / Custom

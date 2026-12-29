@@ -15,15 +15,19 @@ Status: `rascunho` → `aprovado` → `em-andamento` → `concluído`.
 | 008 | [Importação completa das operações financeiras](008-importacao-completa-operacoes/spec.md) | concluído | concluído | concluído |
 | 009 | [Asaas: movimentações da conta](009-asaas-movimentacoes/spec.md) | concluído | concluído | concluído |
 | 010 | [Banco por API: Sicoob](010-bancos-por-api/spec.md) | concluído | concluído | concluído |
-| 011 | [Mercado Pago: movimentações da conta](011-mercado-pago-movimentacoes/spec.md) | aprovado | aprovado | — |
+| 011 | [Mercado Pago: movimentações da conta](011-mercado-pago-movimentacoes/spec.md) | concluído | concluído | concluído |
 | 012 | [Contas pessoais separadas das empresas](012-contas-pessoais/spec.md) | concluído | concluído | concluído |
 | 013 | [Categoria de refeições e tela de categorias das empresas](013-categorias-empresas/spec.md) | concluído | concluído | concluído |
-| 014 | [Estorno na categoria da despesa original](014-estorno-categoria-despesa/spec.md) | aprovado | rascunho | — |
+| 014 | [Estorno na categoria da despesa original](014-estorno-categoria-despesa/spec.md) | aprovado | aprovado | rascunho |
+| 015 | [Dinheiro transferido não vira receita; desfazer reconhece o que a importação criou](015-transferencia-e-desfazer/spec.md) | concluído | concluído | concluído |
 
 Ordem sugerida: 001 → 004 concluídas; depois 007 (pequena), 006, 005 e 008 (grande; vira várias specs: 009 Asaas, 010 banco por API (Sicoob; o C6 depois), 011 Mercado Pago).
 
 ## Estado atual (2026-11-27) e próximos passos
-- **2026-12-28 (011):** spec aprovada, só com a conta Mercado Pago da empresa. Próximo passo: plano; a primeira tarefa dele é gerar um relatório real e conferir se as compras aparecem.
+- **2026-12-29 (014):** plano aprovado (migration `0017`); tarefas em rascunho (10), aguardando aprovação.
+- **2026-12-29 (015):** concluída e verificada no cfo (migration `0016` aplicada). Dinheiro transferido no Mercado Pago não vira receita no aviso nem no histórico; desfazer apaga o que a importação criou.
+- **2026-12-29 (011):** concluída e verificada no cfo. A fonte é a consulta direta de pagamentos (o relatório é completo, mas demora); ela é instável e é lida várias vezes.
+- **2026-12-28 (011):** spec aprovada, só com a conta Mercado Pago da empresa. Plano aprovado; tarefas aprovadas em 2026-12-28.
 - **2026-12-27 (010):** spec, plano e tarefas aprovados (só Sicoob). Construída na branch `feat/010-extrato-sicoob` (T01–T13); `0015` aplicada e publicada em `dev` e `main` (PRs #39 e #40); concluída em 2026-12-28, com CA1–CA9 verificados no cfo com a conta real. O C6 fica para depois.
 - **2026-12-27 (tarde):** correção fora de spec do botão "Testar" (não grava mais lançamento) em produção e conferida no cfo. 006 verificada: CA2, CA3, CA6 e CA7 ok; CA4 falhou e foi corrigido (T16, T17, aprovadas); faltam CA1, CA5 e CA8 (encerrada no mesmo dia: o usuário dispensou o teste do alerta, e o que faltava ficou aceito por teste automático). 005: concluída, em produção e verificada no cfo (migration `0014`). 010 (reescrita para API do Sicoob e do C6, porque não exportam OFX) e 011: specs em rascunho.
 - **2026-12-27:** 009 (extrato do Asaas) e 013 (categorias das empresas) concluídas e em produção (migrations `0012` e `0013`); a migration da 005 passa a `0014`.

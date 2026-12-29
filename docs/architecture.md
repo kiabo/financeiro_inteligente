@@ -12,7 +12,7 @@
 | `src/modules/integrations/` | Central de webhooks, conciliação (OFX/CSV/PDF), OCR de recibos, alertas, agenda e backup |
 | `src/modules/settings/`, `vault/` | Empresas, contas e grupos; cofre de privacidade; segurança e SQL |
 | `server.ts`, `server/` | Express: `/api/cfo/*`, `/api/mcp`, webhooks, automação; `authMiddleware` valida o JWT |
-| `server/integrations/` | `webhookRoutes`, `webhooks/` (adaptadores Asaas, Mercado Pago, Stripe, JSON custom), `history/` + `historyRoutes` (importação de histórico por API), `sicoob/` (extrato do Sicoob), `dbBackup/` (backup do banco e uso do plano), `authz.ts`, `alerts/`, `google/`, `backupService`, `dailyJobs` |
+| `server/integrations/` | `webhookRoutes`, `webhooks/` (adaptadores Asaas, Mercado Pago, Stripe, JSON custom), `history/` + `historyRoutes` (importação de histórico por API), `mercadopago/` (extrato do Mercado Pago), `sicoob/` (extrato do Sicoob), `dbBackup/` (backup do banco e uso do plano), `authz.ts`, `alerts/`, `google/`, `backupService`, `dailyJobs` |
 | `server/crypto/secretBox.ts` | AES-256-GCM para credenciais e backups |
 | `supabase/migrations/` | `0001`…`0015`, aplicadas manualmente |
 | `deploy/receive.sh`, `Dockerfile`, `.github/workflows/deploy.yml` | Pipeline de deploy |
@@ -82,6 +82,16 @@ Conexão `sicoob`, sem webhook, ligada a uma conta de uma empresa. `server/integ
 - **Rotas** (`sicoobRoutes.ts`, JWT aal2): `POST /api/integrations/connections/sicoob`, `PUT …/:id/sicoob` (trocar certificado), `POST …/:id/sicoob/test` (consulta o saldo, não grava). A edição comum (`PATCH`) só muda nome e situação.
 - **Importação** (`sicoobRunner.ts`, pelas rotas de histórico, `kind = 'statement'`): um mês por passo; `line_key = sicoob:{transactionId}` (estável entre consultas, conferido na conta real). Nada é lançado pelo servidor: tudo vai para a fila e as regras do titular rodam no navegador. O trecho do documento do favorecido é descartado (`maskDocuments.ts` cobre o resto). Mês sem extrato vira aviso; o saldo do banco é gravado quando o período chega a hoje.
 - **Desfazer importação** (qualquer origem): a tela calcula o que sai e o que fica (`importUndo.ts`) e a função `undo_statement_import` (0015, `SECURITY INVOKER`) apaga numa transação. Lançamento que já existia nunca é apagado.
+- **O que a importação criou** (spec 015): a ligação `origin = 'created'` e, para a venda gravada com a chave do pagamento (inclusive a receber do Asaas, sem linha), a lista `bank_statement_imports.created_transaction_ids` (0016), anotada pelos executores (`recordCreated`).
+
+## Extrato do Mercado Pago (spec 011)
+"Importar movimentações" na conexão Mercado Pago. `server/integrations/mercadopago/`, pelas rotas de histórico (`kind = 'statement'`). Só `GET`.
+- **Fonte:** a consulta de pagamentos (`/v1/payments/search`, `range=date_last_updated`; os meses do período e, no último, até hoje). Traz o que a conta recebe e o que ela paga, em segundos, mas **não traz tudo**: visto um Pix pago por QR que só o relatório de liberações mostra. Também não informa o saldo. O relatório (completo, de minutos a mais de uma hora) foi descartado pelo usuário; o resultado do teste está no plano da spec 011.
+- **Consulta instável:** a mesma busca pode devolver só parte dos pagamentos (visto: 5 ou 9 no mesmo mês). `searchUpdated` lê cada página 15 vezes (cerca de 0,3 s cada) e junta por id; se ainda faltar algo, reimportar completa sem duplicar. "Importar histórico" lê uma vez só.
+- **Linhas** (`mapper.ts`): o pago com o saldo sai por `total_paid_amount` (com IOF) na data de criação; cartão, boleto e não aprovado ficam fora. Recebimento entra pelo líquido na data de liberação. Dinheiro transferido (`isMercadoPagoTransferIn`: `business_info.sub_unit = money_inflows`, pagador igual à conta, `money_transfer` ou `account_fund`) vai para a fila, nunca vira receita sozinho. Estorno é linha própria.
+- **Sozinhas:** venda (receita cheia com a chave do webhook e do histórico, mais a taxa 2.2), e a ligação de receita ou estorno já lançados. O resto vai para a fila e as regras do titular rodam no navegador.
+- **Chave:** `mercadopago:{id}` e `mercadopago:{id}:refund:{estorno}`. Documento, e-mail e id de pessoa não saem do mapeador.
+- **Aviso automático e "Importar histórico":** pagamento sem `collector_id` desta conta é ignorado (compra não vira receita), e o dinheiro transferido também (spec 015, mesma função). Um cliente que paga por Pix por chave ou transferência só aparece por "Importar movimentações".
 
 ## Empresas e Pessoal (spec 012)
 O titular tem um perfil **Pessoal** (linha de `companies` com `kind = 'personal'`, CPF no lugar do CNPJ, token `PES_01`, um por login). As duas visões nunca se somam.

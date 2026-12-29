@@ -12,6 +12,7 @@ export function runImportUndoTests() {
     ['desfazer: apaga só o criado por esta importação (010 CA7)', () => {
       const plan = planImportUndo({
         itemIds: new Set(['l1', 'l2', 'l3', 'l4']),
+        recordedIds: new Set(),
         links: [
           link('l1', 'criado'),
           link('l2', 'existente', 'linked'),
@@ -30,11 +31,23 @@ export function runImportUndoTests() {
     ['desfazer: o par entre empresa e Pessoal sai junto e é avisado (010 CA7)', () => {
       const plan = planImportUndo({
         itemIds: new Set(['l1']),
+        recordedIds: new Set(),
         links: [link('l1', 'empresa')],
         transactions: [t('empresa', 'g1'), t('pessoal', 'g1'), t('solto')],
       });
       assertEqual(ids(plan.deletable), 'empresa', 'sai');
       assertEqual(ids(plan.pairs), 'pessoal', 'par');
+    }],
+    ['desfazer: o anotado pela importação é criado, com ou sem linha (015 CA4, CA5)', () => {
+      const plan = planImportUndo({
+        itemIds: new Set(['l1', 'l2']),
+        recordedIds: new Set(['venda', 'a-receber', 'venda-usada', 'apagada']),
+        links: [link('l1', 'venda', 'linked'), link('l2', 'existente', 'linked'), link('outra-1', 'venda-usada', 'linked')],
+        transactions: [t('venda'), t('a-receber'), t('venda-usada'), t('existente')],
+      });
+      assertEqual(ids(plan.deletable), 'a-receber,venda', 'saem');
+      assertEqual(ids(plan.keptShared), 'venda-usada', 'usada em outra importação fica');
+      assertEqual(ids(plan.keptExisting), 'existente', 'o que já existia fica');
     }],
     ['resumo por mês: quantidade, entradas e saídas em centavos exatos (010 CA2)', () => {
       const months = summarizeByMonth([

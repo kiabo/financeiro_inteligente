@@ -18,6 +18,7 @@ export interface MemoryImport {
   source_balance?: number;
   source_balance_date?: string;
   source_opening_balance?: number;
+  created_transaction_ids?: string[];
 }
 
 /**
@@ -50,6 +51,34 @@ export class MemoryStatementStore implements StatementStore {
 
   async updateImport(_tenantId: string, importId: string, patch: Partial<MemoryImport>) {
     Object.assign(this.imports.find((i) => i.id === importId)!, patch);
+  }
+
+  async recordCreated(_tenantId: string, importId: string, ids: string[]) {
+    const found = this.imports.find((i) => i.id === importId)!;
+    found.created_transaction_ids = [...new Set([...(found.created_transaction_ids ?? []), ...ids])];
+  }
+
+  /** O que "Desfazer importação" faz com a opção de apagar: os anotados, as linhas, as ligações e o extrato. */
+  undo(importId: string) {
+    const lineIds = new Set(this.lines.filter((l) => l.import_id === importId).map((l) => l.id));
+    const gone = new Set([
+      ...(this.imports.find((i) => i.id === importId)!.created_transaction_ids ?? []),
+      // criados por `resolve`
+      ...this.links.filter((l) => lineIds.has(l.line_id) && l.transaction_id.startsWith('man-')).map((l) => l.transaction_id),
+    ]);
+    this.tx.rows.splice(0, this.tx.rows.length, ...this.tx.rows.filter((r) => !gone.has(r.id)));
+    this.links = this.links.filter((l) => !lineIds.has(l.line_id));
+    this.lines = this.lines.filter((l) => !lineIds.has(l.id));
+    this.imports = this.imports.filter((i) => i.id !== importId);
+  }
+
+  async importStats(tenantId: string, importId: string) {
+    const mine = this.lines.filter((l) => l.tenant_id === tenantId && l.import_id === importId);
+    return {
+      lines: mine.length,
+      resolved: mine.filter((l) => l.resolution !== 'pending').length,
+      nextIndex: mine.reduce((max, l) => Math.max(max, l.line_index + 1), 0),
+    };
   }
 
   async findLines(tenantId: string, accountId: string, lineKeys: string[]) {

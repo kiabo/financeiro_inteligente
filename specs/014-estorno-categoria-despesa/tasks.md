@@ -26,7 +26,7 @@ Uma tarefa por vez, em ordem. Marque `[x]` ao concluir. Commit: `feat(014): desc
   gravação da marca e a recusa em linha de saída. (CA5, CA6, CA8)
 - [x] T06 — Exibição: identificação "Estorno" na lista (computador e celular) e total negativo na DRE sem parecer
   gasto. **Pronto quando:** as duas telas mostram isso no modo demonstração. (CA2)
-- [ ] T07 — Restauração de backup preenche `is_reversal`, `off_statement` e `created_transaction_ids` ausentes; parágrafo
+- [x] T07 — Restauração de backup preenche `is_reversal`, `off_statement` e `created_transaction_ids` ausentes; parágrafo
   em `docs/architecture.md`. **Pronto quando:** teste restaura um backup sem esses campos no SQL gerado, e
   `npx tsc --noEmit && npm test && npm run build` passam.
 - [ ] T08 — Aplicar a `0017` no Supabase pelo navegador (já autorizado), depois de T01. **Pronto quando:** as colunas

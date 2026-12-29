@@ -326,6 +326,15 @@ export async function verifyLatestDriveBackup(tenantId: string): Promise<BackupV
 }
 
 /**
+ * Colunas obrigatórias criadas depois: um backup antigo não as traz, e `jsonb_populate_recordset`
+ * gravaria nulo por cima do padrão da coluna.
+ */
+const RESTORE_DEFAULTS: Record<string, Record<string, unknown>> = {
+  transactions: { off_statement: false, is_reversal: false },
+  bank_statement_imports: { created_transaction_ids: [] },
+};
+
+/**
  * Gera um script SQL de restauração (para colar no SQL Editor do Supabase).
  * Usa jsonb_populate_recordset para converter tipos automaticamente e
  * session_replication_role = replica para não regenerar tokens analíticos nem disparar auditoria.
@@ -350,7 +359,7 @@ export function buildRestoreSql(dump: BackupDump): string {
     if (!t || t.count === 0) continue;
     // Lotes de 500 linhas para não gerar statements gigantes
     for (let i = 0; i < t.rows.length; i += 500) {
-      const chunk = JSON.stringify(t.rows.slice(i, i + 500));
+      const chunk = JSON.stringify(t.rows.slice(i, i + 500).map((row) => ({ ...RESTORE_DEFAULTS[table], ...row })));
       if (chunk.includes(`$${tag}$`)) throw new Error('Conflito improvável de delimitador SQL; gere novamente.');
       lines.push(
         `INSERT INTO public.${table} SELECT * FROM jsonb_populate_recordset(NULL::public.${table}, $${tag}$${chunk}$${tag}$::jsonb) ON CONFLICT DO NOTHING;`

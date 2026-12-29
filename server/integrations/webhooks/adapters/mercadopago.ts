@@ -1,3 +1,4 @@
+import { MercadoPagoClient } from '../../history/providerClients.ts';
 import {
   WebhookSignatureError,
   type NormalizedPaymentEvent,
@@ -31,6 +32,22 @@ export const defaultMercadoPagoFetcher: MercadoPagoFetcher = async (paymentId, a
   }
   return (await res.json()) as Obj;
 };
+
+export type MercadoPagoAccountIdentifier = (accessToken: string) => Promise<string>;
+
+const defaultMercadoPagoAccountIdentifier: MercadoPagoAccountIdentifier = (accessToken) =>
+  new MercadoPagoClient(accessToken).identifyAccount();
+
+export const MERCADOPAGO_OWN_PAYMENT_REASON = 'pagamento feito por esta conta (não é recebimento)';
+
+/**
+ * Só é recebimento o pagamento que tem a conta da chave como recebedora (`collector_id`). Sem essa informação,
+ * não é. Regra única do aviso automático, da importação de histórico e da do extrato.
+ */
+export function isMercadoPagoReceipt(payment: Obj, ownAccountId: string): boolean {
+  const collector = payment.collector_id;
+  return collector !== undefined && collector !== null && String(collector) === ownAccountId;
+}
 
 function resolveDataId(ctx: { query: Record<string, string | undefined> }, payload: Obj): string {
   const fromQuery = ctx.query['data.id'] ?? ctx.query.id;
@@ -111,7 +128,10 @@ export function normalizeMercadoPagoPayment(payment: Obj, fallbackId: string, no
   return { normalized, status, paymentRef: base.paymentRef, feeSum, net };
 }
 
-export function createMercadoPagoAdapter(fetcher: MercadoPagoFetcher = defaultMercadoPagoFetcher): PaymentProviderAdapter {
+export function createMercadoPagoAdapter(
+  fetcher: MercadoPagoFetcher = defaultMercadoPagoFetcher,
+  identifyAccount: MercadoPagoAccountIdentifier = defaultMercadoPagoAccountIdentifier
+): PaymentProviderAdapter {
   return {
     provider: 'mercadopago',
     displayName: 'Mercado Pago',
@@ -182,7 +202,12 @@ export function createMercadoPagoAdapter(fetcher: MercadoPagoFetcher = defaultMe
         throw new Error('Conexão Mercado Pago sem access token: não é possível consultar o pagamento.');
       }
       const payment = await fetcher(dataId, secrets.apiAccessToken);
-      const { normalized, status, paymentRef, feeSum, net } = normalizeMercadoPagoPayment(payment, dataId, ctx.now);
+      const { normalized: event, status, paymentRef, feeSum, net } = normalizeMercadoPagoPayment(payment, dataId, ctx.now);
+      // Compra da própria conta não é receita nem estorno: ela entra pelo extrato (spec 011).
+      // Se a conta não puder ser identificada, o erro faz o Mercado Pago reenviar o aviso.
+      const normalized: NormalizedPaymentEvent = isMercadoPagoReceipt(payment, await identifyAccount(secrets.apiAccessToken))
+        ? event
+        : { ...event, kind: 'ignored', grossAmount: 0, feeAmount: null, netAmount: null, counterpartyName: null, ignoredReason: MERCADOPAGO_OWN_PAYMENT_REASON };
 
       // Idempotência por (pagamento, status): "created" e "updated" do mesmo status não duplicam
       return {
